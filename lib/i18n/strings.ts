@@ -750,6 +750,8 @@ const en = {
     title: 'Drill',
   },
   puzzles: {
+    toMove: (color: 'white' | 'black'): string =>
+      color === 'white' ? 'White to move' : 'Black to move',
     mateIn: (n: number) => `Mate in ${n}`,
     defendMateIn: (n: number) => `Stop mate in ${n}`,
     defendPrompt: 'Your opponent threatens mate. Find the move that stops it.',
@@ -1629,6 +1631,8 @@ const es: Strings = {
     title: 'Entrenar',
   },
   puzzles: {
+    toMove: (color: 'white' | 'black') =>
+      color === 'white' ? 'Juegan las blancas' : 'Juegan las negras',
     mateIn: (n: number) => `Mate en ${n}`,
     defendMateIn: (n: number) => `Evita el mate en ${n}`,
     defendPrompt: 'Tu rival amenaza mate. Encuentra la jugada que lo evita.',

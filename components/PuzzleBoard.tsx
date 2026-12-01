@@ -253,6 +253,11 @@ export function PuzzleBoard({
           </div>
         </div>
 
+        {!finished && isLive && (
+          <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+            {s.puzzles.toMove(turnColor)}
+          </p>
+        )}
         {saves && !finished && (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.puzzles.defendPrompt}</p>
         )}
