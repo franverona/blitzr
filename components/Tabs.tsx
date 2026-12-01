@@ -78,6 +78,7 @@ export function Tabs<T extends string>({
               aria-selected={active}
               aria-controls={panelId}
               tabIndex={active ? 0 : -1}
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => onSelect(tab.id)}
               className={tabClass(active, orientation === 'vertical')}
             >
