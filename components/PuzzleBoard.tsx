@@ -193,31 +193,8 @@ export function PuzzleBoard({
 
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-center">
-      {/* lg+: 5.5rem ≈ chrome above/below the board (padding, ◀/▶ row, coordinates). */}
-      <div className="flex w-full max-w-160 shrink-0 flex-col gap-3 lg:max-w-[min(52rem,calc(100dvh-5.5rem))] xl:max-w-[min(56rem,calc(100dvh-5.5rem))] 2xl:max-w-[min(60rem,calc(100dvh-5.5rem))]">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
-            {!finished && isLive ? s.puzzles.toMove(turnColor) : ' '}
-          </p>
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => goToPly(viewPly - 1)}
-              disabled={viewPly === 0 || !!pendingPromotion}
-              aria-label={s.board.navLabels.previous}
-              className={buttonClass({ size: 'xs' })}
-            >
-              ◀
-            </button>
-            <button
-              onClick={() => goToPly(viewPly + 1)}
-              disabled={viewPly === maxViewPly || !!pendingPromotion}
-              aria-label={s.board.navLabels.next}
-              className={buttonClass({ size: 'xs' })}
-            >
-              ▶
-            </button>
-          </div>
-        </div>
+      {/* lg+: 3.5rem ≈ chrome around the board (padding, coordinates). */}
+      <div className="flex w-full max-w-160 shrink-0 flex-col gap-3 lg:max-w-[min(52rem,calc(100dvh-3.5rem))] xl:max-w-[min(56rem,calc(100dvh-3.5rem))] 2xl:max-w-[min(60rem,calc(100dvh-3.5rem))]">
         <BoardCoordinates
           show={boardColors.showCoordinates}
           orientation={orientation}
@@ -253,6 +230,10 @@ export function PuzzleBoard({
       </div>
 
       <div className="flex w-full flex-col gap-3 lg:max-w-xs lg:flex-1 xl:max-w-sm">
+        <div className="flex flex-wrap gap-2">
+          <PuzzleLink id={previousId} label={s.puzzlesPage.previous} direction="previous" />
+          <PuzzleLink id={nextId} label={s.puzzlesPage.next} direction="next" />
+        </div>
         {header}
         <div className="flex w-full flex-col overflow-hidden rounded border border-zinc-300 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none">
           <p className="border-b border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
@@ -272,6 +253,11 @@ export function PuzzleBoard({
           </div>
         </div>
 
+        {!finished && isLive && (
+          <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+            {s.puzzles.toMove(turnColor)}
+          </p>
+        )}
         {saves && !finished && (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.puzzles.defendPrompt}</p>
         )}
@@ -324,8 +310,24 @@ export function PuzzleBoard({
           >
             {s.puzzles.reveal}
           </button>
-          <PuzzleLink id={previousId} label={s.puzzlesPage.previous} d="M15 6l-6 6 6 6" />
-          <PuzzleLink id={nextId} label={s.puzzlesPage.next} d="M9 6l6 6-6 6" />
+          <button
+            onClick={() => goToPly(viewPly - 1)}
+            disabled={viewPly === 0 || !!pendingPromotion}
+            aria-label={s.board.navLabels.previous}
+            title={s.board.navLabels.previous}
+            className={NAV_BUTTON_CLASS}
+          >
+            <Chevron d={PREVIOUS_PATH} />
+          </button>
+          <button
+            onClick={() => goToPly(viewPly + 1)}
+            disabled={viewPly === maxViewPly || !!pendingPromotion}
+            aria-label={s.board.navLabels.next}
+            title={s.board.navLabels.next}
+            className={NAV_BUTTON_CLASS}
+          >
+            <Chevron d={NEXT_PATH} />
+          </button>
         </div>
       </div>
     </div>
@@ -333,12 +335,14 @@ export function PuzzleBoard({
 }
 
 const NAV_BUTTON_CLASS = `px-3 text-sm whitespace-nowrap disabled:pointer-events-none ${navButtonClass(false)}`
+const PREVIOUS_PATH = 'M15 6l-6 6 6 6'
+const NEXT_PATH = 'M9 6l6 6-6 6'
 
-function PuzzleLink({ id, label, d }: { id: number | null; label: string; d: string }) {
-  const icon = (
+function Chevron({ d, className = 'size-5' }: { d: string; className?: string }) {
+  return (
     <svg
       viewBox="0 0 24 24"
-      className="size-5"
+      className={className}
       fill="none"
       stroke="currentColor"
       strokeWidth={3}
@@ -349,22 +353,43 @@ function PuzzleLink({ id, label, d }: { id: number | null; label: string; d: str
       <path d={d} />
     </svg>
   )
+}
+
+function PuzzleLink({
+  id,
+  label,
+  direction,
+}: {
+  id: number | null
+  label: string
+  direction: 'previous' | 'next'
+}) {
+  const icon = (
+    <Chevron d={direction === 'previous' ? PREVIOUS_PATH : NEXT_PATH} className="size-4" />
+  )
+  const content =
+    direction === 'previous' ? (
+      <>
+        {icon}
+        {label}
+      </>
+    ) : (
+      <>
+        {label}
+        {icon}
+      </>
+    )
+  const className = `flex items-center gap-1 ${buttonClass({ size: 'xs' })}`
   if (id === null) {
     return (
-      <span
-        role="link"
-        aria-disabled
-        aria-label={label}
-        title={label}
-        className={`${NAV_BUTTON_CLASS} pointer-events-none opacity-40`}
-      >
-        {icon}
+      <span role="link" aria-disabled className={`${className} pointer-events-none opacity-40`}>
+        {content}
       </span>
     )
   }
   return (
-    <Link href={`/puzzles/${id}`} aria-label={label} title={label} className={NAV_BUTTON_CLASS}>
-      {icon}
+    <Link href={`/puzzles/${id}`} className={className}>
+      {content}
     </Link>
   )
 }
