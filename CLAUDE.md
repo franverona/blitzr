@@ -117,18 +117,7 @@ Every game has a `site` (`chesscom` | `lichess`). `siteUsername(site)` reads `CH
   (Chess960 included), "Add game by PGN" refuses one, and `ensureSchema()` deletes any left from
   before. Daily games are kept. Opening features also need `startsFromStandardPosition()` (a
   Lichess "From Position" game is standard rules from a FEN).
-- **Chess.com** (`https://api.chess.com/pub`): always send a descriptive `User-Agent`. Avatars are
-  fetched live, never stored, failing soft to a letter badge. Quirks: "Play vs Coach" games link to
-  an unrelated game (link hidden) and are filed as time class `coach` (the API says `daily`, the
-  PGN export has none; `ensureSchema()` retags old ones); "Play Bots" games never appear in the API
-  (add by PGN); "Play vs Bot" PGNs hold a bare bot name that can collide with a real user
-  (`fetchBotAvatar()`).
-- **Lichess** (`https://lichess.org/api`) has no monthly archives, so `listPendingArchives()` makes
-  `lichess:YYYY-MM` keys. A month with an unfinished (correspondence) game stays `partial`. A 429
-  waits a full minute, as Lichess asks. Re-fetching a Lichess game refreshes its PGN, opening and
-  time class (`upsertGames()`); every other game is insert-only. No profile pictures. Game ids are
-  `lichess:<id>`, and Next hands `[id]` params over percent-encoded, so game routes decode them
-  (`decodeGameIdParam()`).
+- Per-site API quirks live in `lib/chesscom/CLAUDE.md` and `lib/lichess/CLAUDE.md`.
 
 ## Games that aren't synced
 
@@ -167,18 +156,8 @@ Every game has a `site` (`chesscom` | `lichess`). `siteUsername(site)` reads `CH
 
 ## Puzzles and lessons
 
-- Puzzles are hardcoded (`lib/puzzleSet.ts`, server only); client code imports only
-  `lib/mateProblems.ts`, so the puzzle data never ships to the browser. Ids key `puzzle_progress`,
-  so the import scripts keep existing ids when re-run.
-- **Polgár puzzles are local only** (copyrighted): `scripts/import-polgar-mates.mjs` writes the
-  gitignored `data/polgar-mates.json`.
-- Lesson content is hand-authored (`lib/openingTheory.ts`, `lib/endgameTheory.ts`,
-  `lib/positionTheory.ts`); `/learn`'s Defenses tab is the opening lessons framed for Black. Play's
-  goal is mate, promotion, or a lesson's `playGoal` (a draw to hold). `lesson_progress` is keyed by
-  slug (keep slugs stable) and stores the quiz and the strongest Play win; a lesson is done with
-  both (openings: the quiz). Read every `sourceUrl` live before citing it. **Summaries are paraphrased, never copied**
-  (Wikibooks is CC BY-SA, this repo is MIT). A new endgame or position line passes
-  `node scripts/check-lessons.mjs <slug>` (tablebase, ≤ 7 pieces; network, so not in CI).
+Authoring rules are in the `lessons` skill (`.claude/skills/lessons/`); load it before editing
+lessons or puzzles.
 
 ## i18n
 
