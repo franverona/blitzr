@@ -7,7 +7,7 @@ import { type DeleteGameTarget, useDeleteGame } from './DeleteGameButton'
 import { ErrorText } from './ErrorText'
 import { useAnalysisContext } from './GameAnalysisPanel'
 import { IconButton } from './IconButton'
-import { Spinner } from './Spinner'
+import { ProgressRing } from './ProgressRing'
 
 const ITEM_CLASS =
   'flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-sm whitespace-nowrap hover:bg-zinc-100 focus-visible:bg-zinc-100 disabled:opacity-50 disabled:hover:bg-transparent dark:hover:bg-zinc-800 dark:focus-visible:bg-zinc-800'
@@ -16,7 +16,7 @@ const PANEL_CLASS =
 
 /**
  * "⋯" menu with the game page's actions. Analyze opens a submenu of strengths on hover or focus
- * (to the left: the menu sits at the viewport's right edge). The trigger spins while it runs.
+ * (to the left: the menu sits at the viewport's right edge). The trigger shows its progress while it runs.
  */
 export function GameActionsMenu({
   canAnalyze,
@@ -61,7 +61,11 @@ export function GameActionsMenu({
         title={s.gamePage.actions}
         className={`text-base ${error ? 'border-rose-400 dark:border-rose-700' : ''}`}
       >
-        {progress ? <Spinner className="size-3" /> : '⋯'}
+        {progress ? (
+          <ProgressRing done={progress.done} total={progress.total} className="size-5" />
+        ) : (
+          '⋯'
+        )}
       </IconButton>
       <div
         id={panelId}
