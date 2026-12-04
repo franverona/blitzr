@@ -1,6 +1,7 @@
+import { defaultPieces } from 'react-chessboard'
 import { getStrings } from '@/lib/i18n/strings'
 import type { SanPiece } from '@/lib/san'
-import { PieceGlyph } from './PieceGlyph'
+import { squarePercent } from './GameEndBadge'
 import { useSettings } from './SettingsProvider'
 
 export type PromotionPiece = 'q' | 'r' | 'b' | 'n'
@@ -13,36 +14,46 @@ const PROMOTION_PIECES: { promotion: PromotionPiece; glyph: SanPiece }[] = [
   { promotion: 'n', glyph: 'N' },
 ]
 
-/** Overlay for a board wrapper with `relative`. */
+/** Overlay for a square board wrapper with `relative`: a column of pieces on the promotion square. */
 export function PromotionPicker({
   color,
+  square,
+  orientation,
   onChoose,
 }: {
   color: 'white' | 'black'
+  square: string
+  orientation: 'white' | 'black'
   onChoose: (promotion: PromotionPiece) => void
 }) {
   const s = getStrings()
   const { pieces } = useSettings()
+  const { left, top } = squarePercent(square, orientation)
+  // Grows toward the board's middle: down from the top edge, up from the bottom one.
+  const fromTop = top < 50
   return (
-    <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/50">
-      <div className="flex flex-col items-center gap-2 rounded-lg bg-white p-4 shadow-xl dark:bg-zinc-900">
-        <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
-          {s.puzzles.choosePromotion}
-        </p>
-        <div className="flex gap-2">
-          {PROMOTION_PIECES.map(({ promotion, glyph }) => {
-            const Piece = pieces?.[`${color[0]}${glyph}`]
-            return (
-              <button
-                key={promotion}
-                onClick={() => onChoose(promotion)}
-                className="h-12 w-12 rounded border border-zinc-300 bg-white p-1 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700"
-              >
-                {Piece ? <Piece /> : <PieceGlyph piece={glyph} color={color} />}
-              </button>
-            )
-          })}
-        </div>
+    <div className="absolute inset-0 z-20 bg-black/50">
+      <div
+        role="group"
+        aria-label={s.puzzles.choosePromotion}
+        className={`absolute flex w-[12.5%] overflow-hidden rounded bg-white shadow-xl dark:bg-zinc-800 ${fromTop ? 'flex-col' : 'flex-col-reverse'}`}
+        style={{
+          left: `${left}%`,
+          ...(fromTop ? { top: `${top}%` } : { bottom: `${100 - top - 12.5}%` }),
+        }}
+      >
+        {PROMOTION_PIECES.map(({ promotion, glyph }) => {
+          const Piece = (pieces ?? defaultPieces)[`${color[0]}${glyph}`]
+          return (
+            <button
+              key={promotion}
+              onClick={() => onChoose(promotion)}
+              className="aspect-square w-full hover:bg-zinc-200 dark:hover:bg-zinc-600"
+            >
+              <Piece />
+            </button>
+          )
+        })}
       </div>
     </div>
   )

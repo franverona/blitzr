@@ -513,6 +513,8 @@ function DrillDeck({
           {pendingPromotion && (
             <PromotionPicker
               color={prompt.color}
+              square={pendingPromotion.to}
+              orientation={prompt.color}
               onChoose={(piece) => attemptMove(pendingPromotion.from, pendingPromotion.to, piece)}
             />
           )}

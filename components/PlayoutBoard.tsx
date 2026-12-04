@@ -373,7 +373,14 @@ export function PlayoutBoard({
               showNotation: false,
             }}
           />
-          {pendingPromotion && <PromotionPicker color={myColor} onChoose={choosePromotion} />}
+          {pendingPromotion && (
+            <PromotionPicker
+              color={myColor}
+              square={pendingPromotion.to}
+              orientation={myColor}
+              onChoose={choosePromotion}
+            />
+          )}
         </div>
       </BoardCoordinates>
 
