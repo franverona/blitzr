@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Chess } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import { BoardCoordinates } from './BoardCoordinates'
@@ -34,6 +35,7 @@ export function PuzzleBoard({
   nextId: number | null
 }) {
   const s = getStrings()
+  const router = useRouter()
   const boardColors = useSettings()
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<Feedback>(null)
@@ -43,6 +45,9 @@ export function PuzzleBoard({
   const [revealed, setRevealed] = useState(false)
   // The board already shows it solved, so a failed save would otherwise only surface on reload.
   const [saveFailed, setSaveFailed] = useState(false)
+  const [saved, setSaved] = useState(false)
+  // Played on the board, then taken back after WRONG_MOVE_SHOWN_MS.
+  const [wrongMove, setWrongMove] = useState<{ fen: string; from: string; to: string } | null>(null)
   const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(
     null,
   )
@@ -73,7 +78,8 @@ export function PuzzleBoard({
   }, [problem.fen, line, maxViewPly])
 
   const fen = positions[viewPly]
-  useMoveSound(fen)
+  const boardFen = wrongMove?.fen ?? fen
+  useMoveSound(boardFen)
   const turnColor = fen.split(' ')[1] === 'b' ? 'black' : 'white'
   const isLive = viewPly === ply
 
@@ -81,6 +87,7 @@ export function PuzzleBoard({
     // The promotion overlay refers to the current position's squares.
     if (pendingPromotion) return
     setSelectedSquare(null)
+    setWrongMove(null)
     setViewPly(Math.max(0, Math.min(maxViewPly, p)))
   }
 
@@ -97,12 +104,26 @@ export function PuzzleBoard({
       if (now - lastNavAtRef.current < BOARD_ANIMATION_DURATION_MS) return
       lastNavAtRef.current = now
       setSelectedSquare(null)
+      setWrongMove(null)
       const delta = e.key === 'ArrowLeft' ? -1 : 1
       setViewPly((vp) => Math.max(0, Math.min(maxViewPly, vp + delta)))
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [maxViewPly, pendingPromotion])
+
+  useEffect(() => {
+    if (!wrongMove) return
+    const timer = setTimeout(() => setWrongMove(null), WRONG_MOVE_SHOWN_MS)
+    return () => clearTimeout(timer)
+  }, [wrongMove])
+
+  const autoAdvanceTo = saved && boardColors.autoAdvancePuzzles ? nextId : null
+  useEffect(() => {
+    if (autoAdvanceTo === null) return
+    const timer = setTimeout(() => router.push(`/puzzles/${autoAdvanceTo}`), AUTO_ADVANCE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [autoAdvanceTo, router])
 
   const legalMoves = useMemo(
     () => (isLive && selectedSquare ? legalDestinations(fen, selectedSquare) : []),
@@ -114,7 +135,7 @@ export function PuzzleBoard({
   )
 
   function attemptMove(from: string, to: string, promotion?: PromotionPiece): boolean {
-    if (finished || !isLive) return false
+    if (finished || !isLive || wrongMove) return false
     // Without an explicit piece, a promotion move opens the picker instead.
     if (!promotion) {
       if (pendingPromotion) return false
@@ -146,16 +167,20 @@ export function PuzzleBoard({
       }
     } else {
       setFeedback('incorrect')
+      setWrongMove({ fen: chess.fen(), from: move.from, to: move.to })
     }
     return true
   }
 
   function saveSolved() {
     setSaveFailed(false)
-    markPuzzleSolved(problem.id).catch((err) => {
-      console.error(err)
-      setSaveFailed(true)
-    })
+    markPuzzleSolved(problem.id).then(
+      () => setSaved(true),
+      (err) => {
+        console.error(err)
+        setSaveFailed(true)
+      },
+    )
   }
 
   function handleDrop({
@@ -170,7 +195,7 @@ export function PuzzleBoard({
   }
 
   function handleSquareClick({ square, piece }: { square: string; piece: unknown | null }) {
-    if (finished || !isLive || pendingPromotion) return
+    if (finished || !isLive || pendingPromotion || wrongMove) return
     if (selectedSquare) {
       if (selectedSquare === square) {
         setSelectedSquare(null)
@@ -203,9 +228,9 @@ export function PuzzleBoard({
           <div className="relative w-full overflow-hidden rounded shadow-lg">
             <Chessboard
               options={{
-                position: fen,
+                position: boardFen,
                 boardOrientation: orientation,
-                allowDragging: !finished && isLive && !pendingPromotion,
+                allowDragging: !finished && isLive && !pendingPromotion && !wrongMove,
                 onPieceDrop: handleDrop,
                 onSquareClick: handleSquareClick,
                 animationDurationInMs: BOARD_ANIMATION_DURATION_MS,
@@ -214,6 +239,7 @@ export function PuzzleBoard({
                     isSelected={isLive && square === selectedSquare}
                     isLegalMove={legalMoveMap.has(square)}
                     isCapture={legalMoveMap.get(square) ?? false}
+                    isWrongMove={square === wrongMove?.from || square === wrongMove?.to}
                   >
                     {children}
                   </LegalMoveSquare>
@@ -300,6 +326,7 @@ export function PuzzleBoard({
           <button
             onClick={() => {
               setPendingPromotion(null)
+              setWrongMove(null)
               setRevealed(true)
               setViewPly(line.length)
               // Only queues it for a retry on Today, so a failed save just loses that.
@@ -334,6 +361,8 @@ export function PuzzleBoard({
   )
 }
 
+const WRONG_MOVE_SHOWN_MS = 800
+const AUTO_ADVANCE_DELAY_MS = 1200
 const NAV_BUTTON_CLASS = `px-3 text-sm whitespace-nowrap disabled:pointer-events-none ${navButtonClass(false)}`
 const PREVIOUS_PATH = 'M15 6l-6 6 6 6'
 const NEXT_PATH = 'M9 6l6 6-6 6'

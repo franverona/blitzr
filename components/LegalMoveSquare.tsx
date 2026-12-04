@@ -5,6 +5,7 @@ export function LegalMoveSquare({
   isLegalMove,
   isCapture,
   isHintOrigin,
+  isWrongMove,
 }: {
   children?: React.ReactNode
   isSelected: boolean
@@ -12,10 +13,12 @@ export function LegalMoveSquare({
   isCapture: boolean
   /** Drill hint level 2: the piece to move. */
   isHintOrigin?: boolean
+  /** A wrong puzzle move, shown before it's taken back. */
+  isWrongMove?: boolean
 }) {
   return (
     <div
-      className={`relative h-full w-full ${isSelected ? 'bg-yellow-300/40' : isHintOrigin ? 'bg-sky-400/40' : ''}`}
+      className={`relative h-full w-full ${isSelected ? 'bg-yellow-300/40' : isWrongMove ? 'bg-rose-500/45' : isHintOrigin ? 'bg-sky-400/40' : ''}`}
     >
       {children}
       {isLegalMove && !isCapture && (

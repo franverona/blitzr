@@ -227,6 +227,11 @@ export function SettingsForm({ initialSection }: { initialSection?: string }) {
                     label={(size) => size}
                   />
                 </SettingRow>
+                <Toggle
+                  label={s.settings.autoAdvancePuzzles}
+                  checked={settings.autoAdvancePuzzles}
+                  onChange={() => settings.setAutoAdvancePuzzles(!settings.autoAdvancePuzzles)}
+                />
               </>
             )}
 
