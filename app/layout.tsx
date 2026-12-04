@@ -117,6 +117,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               initialDrillSessionSize={getSessionSize(
                 (await cookies()).get('blitzr-drill-session-size')?.value,
               )}
+              initialAutoAdvancePuzzles={
+                (await cookies()).get('blitzr-auto-advance-puzzles')?.value === '1'
+              }
             >
               <BulkAnalysisProvider>
                 <SyncProvider autoSync={autoSync}>

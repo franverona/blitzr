@@ -155,6 +155,7 @@ const en = {
     sectionsLabel: 'Settings sections',
     drillSessionSize: 'Cards per drill session',
     drillSessionSizeHint: 'The most overdue cards come first',
+    autoAdvancePuzzles: 'Go to the next puzzle once solved',
     backup: 'Download backup',
     backupPreparing: 'Preparing…',
     backupHint:
@@ -1026,6 +1027,7 @@ const es: Strings = {
     sectionsLabel: 'Secciones de ajustes',
     drillSessionSize: 'Tarjetas por sesión de entrenamiento',
     drillSessionSizeHint: 'Primero las tarjetas más atrasadas',
+    autoAdvancePuzzles: 'Pasar al siguiente problema al resolverlo',
     backup: 'Descargar copia de seguridad',
     backupPreparing: 'Preparando…',
     backupHint:

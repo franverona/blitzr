@@ -31,6 +31,7 @@ const TRAINING_ORIENTATION_COOKIE = 'blitzr-training-orientation'
 const PLAY_SPEED_COOKIE = 'blitzr-play-speed'
 const DRILL_SESSION_SIZE_COOKIE = 'blitzr-drill-session-size'
 const PIECE_SET_COOKIE = 'blitzr-piece-set'
+const AUTO_ADVANCE_PUZZLES_COOKIE = 'blitzr-auto-advance-puzzles'
 
 function setCookie(name: string, value: string) {
   document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`
@@ -64,6 +65,8 @@ interface SettingsContextValue {
   setPlaySpeed: (speed: PlaySpeed) => void
   drillSessionSize: SessionSize
   setDrillSessionSize: (size: SessionSize) => void
+  autoAdvancePuzzles: boolean
+  setAutoAdvancePuzzles: (on: boolean) => void
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null)
@@ -88,6 +91,7 @@ export function SettingsProvider({
   initialTrainingOrientation,
   initialPlaySpeed,
   initialDrillSessionSize,
+  initialAutoAdvancePuzzles,
   children,
 }: {
   initialTheme: 'light' | 'dark'
@@ -101,6 +105,7 @@ export function SettingsProvider({
   initialTrainingOrientation: TrainingOrientation
   initialPlaySpeed: PlaySpeed
   initialDrillSessionSize: SessionSize
+  initialAutoAdvancePuzzles: boolean
   children: React.ReactNode
 }) {
   const [theme, setThemeState] = useState(initialTheme)
@@ -109,6 +114,7 @@ export function SettingsProvider({
   const [trainingOrientation, setTrainingOrientationState] = useState(initialTrainingOrientation)
   const [playSpeed, setPlaySpeedState] = useState(initialPlaySpeed)
   const [drillSessionSize, setDrillSessionSizeState] = useState(initialDrillSessionSize)
+  const [autoAdvancePuzzles, setAutoAdvancePuzzlesState] = useState(initialAutoAdvancePuzzles)
   const [showCoordinates, setShowCoordinatesState] = useState(initialShowCoordinates)
   const [hideEngineHints, setHideEngineHintsState] = useState(initialHideEngineHints)
   const [presetId, setPresetId] = useState(initialPresetId)
@@ -180,6 +186,11 @@ export function SettingsProvider({
     setCookie(DRILL_SESSION_SIZE_COOKIE, String(size))
   }
 
+  function setAutoAdvancePuzzles(on: boolean) {
+    setAutoAdvancePuzzlesState(on)
+    setCookie(AUTO_ADVANCE_PUZZLES_COOKIE, on ? '1' : '0')
+  }
+
   return (
     <SettingsContext.Provider
       value={{
@@ -208,6 +219,8 @@ export function SettingsProvider({
         setPlaySpeed,
         drillSessionSize,
         setDrillSessionSize,
+        autoAdvancePuzzles,
+        setAutoAdvancePuzzles,
       }}
     >
       {children}

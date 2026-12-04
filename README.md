@@ -35,7 +35,7 @@ any way that implies endorsement.
 - **Puzzles**: mate-in-N and defence puzzles
 - **Today**: what's due, what's unanalyzed, and how last week went
 - **Settings**: theme, board colors, piece set, notation, sounds, analysis strength, drill size,
-  backups. English and Spanish UI.
+  auto-advancing puzzles, backups. English and Spanish UI.
 
 ## Screenshots
 
