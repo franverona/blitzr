@@ -343,6 +343,8 @@ export function BoardView({
               {canMove && activePromotion && (
                 <PromotionPicker
                   color={displayFen.split(' ')[1] === 'b' ? 'black' : 'white'}
+                  square={activePromotion.to}
+                  orientation={boardOrientation}
                   onChoose={(piece) => {
                     setPendingPromotion(null)
                     attemptExploreMove(activePromotion.from, activePromotion.to, piece)

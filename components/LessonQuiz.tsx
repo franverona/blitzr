@@ -250,7 +250,14 @@ export function LessonQuiz({
                 arrows,
               }}
             />
-            {pendingPromotion && <PromotionPicker color={myColor} onChoose={choosePromotion} />}
+            {pendingPromotion && (
+              <PromotionPicker
+                color={myColor}
+                square={pendingPromotion.to}
+                orientation={boardOrientation}
+                onChoose={choosePromotion}
+              />
+            )}
           </div>
         </BoardCoordinates>
 

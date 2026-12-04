@@ -1,8 +1,7 @@
 import type { GameEndVariant } from '@/lib/gameEnd'
 
-// Percent offset of a square's top-left corner, used to position the
-// game-end badges.
-function squarePercent(square: string, orientation: 'white' | 'black') {
+// Percent offset of a square's top-left corner on a board wrapper.
+export function squarePercent(square: string, orientation: 'white' | 'black') {
   const file = square.charCodeAt(0) - 'a'.charCodeAt(0) // 0-7, a-h
   const rank = Number(square[1]) // 1-8
   const col = orientation === 'white' ? file : 7 - file

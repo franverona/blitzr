@@ -250,7 +250,14 @@ export function PuzzleBoard({
                 showNotation: false,
               }}
             />
-            {pendingPromotion && <PromotionPicker color={turnColor} onChoose={choosePromotion} />}
+            {pendingPromotion && (
+              <PromotionPicker
+                color={turnColor}
+                square={pendingPromotion.to}
+                orientation={orientation}
+                onChoose={choosePromotion}
+              />
+            )}
           </div>
         </BoardCoordinates>
       </div>
