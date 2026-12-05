@@ -1001,6 +1001,7 @@ export async function markPuzzleSolved(puzzleId: number): Promise<PuzzlePointsCh
 export async function recordPuzzleFail(puzzleId: number): Promise<PuzzlePointsChange> {
   if (!Number.isInteger(puzzleId) || !getMateProblem(puzzleId)) throw new Error('Invalid puzzle')
   const change = await getRepository().recordPuzzleFail(puzzleId)
+  revalidatePath('/puzzles')
   revalidatePath('/')
   return change
 }

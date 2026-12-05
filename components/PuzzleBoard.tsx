@@ -10,13 +10,14 @@ import { markPuzzleRevealed, markPuzzleSolved, recordPuzzleFail } from '@/app/ac
 import { getStrings } from '@/lib/i18n/strings'
 import { legalDestinations } from '@/lib/legalMoves'
 import { puzzleColorToMove, type MateProblem } from '@/lib/mateProblems'
-import { FAIL_POINTS, SOLVE_POINTS_PER_MOVE, type PuzzlePointsChange } from '@/lib/puzzlePoints'
+import type { PuzzlePointsChange } from '@/lib/puzzlePoints'
 import { BOARD_ANIMATION_DURATION_MS, resolveOrientation } from '@/lib/theme'
 import { useSettings, useMoveSound } from './SettingsProvider'
 import { LegalMoveSquare } from './LegalMoveSquare'
 import { MoveSequence } from './MoveSequence'
 import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
 import { ErrorText } from './ErrorText'
+import { PuzzlePoints } from './PuzzlePoints'
 import { buttonClass, navButtonClass } from './styles'
 
 type Feedback = 'incorrect' | null
@@ -287,26 +288,23 @@ export function PuzzleBoard({
         <div className="flex flex-wrap gap-2">
           <PuzzleLink id={previousId} label={s.puzzlesPage.previous} direction="previous" />
           <PuzzleLink id={nextId} label={s.puzzlesPage.next} direction="next" />
-          <p
-            className="ml-auto flex items-center gap-2 self-center text-sm font-medium tabular-nums"
-            title={s.puzzles.pointsHelp(SOLVE_POINTS_PER_MOVE, FAIL_POINTS)}
-          >
-            {pointsDelta && (
-              <span
-                key={pointsDelta.key}
-                className={
-                  pointsDelta.value > 0
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-red-600 dark:text-red-400'
-                }
-              >
-                {pointsDelta.value > 0 ? `+${pointsDelta.value}` : `−${-pointsDelta.value}`}
-              </span>
-            )}
-            {s.puzzles.points(points)}
-          </p>
         </div>
         {header}
+        <div className="flex items-center gap-2">
+          <PuzzlePoints points={points} />
+          {pointsDelta && (
+            <span
+              key={pointsDelta.key}
+              className={
+                pointsDelta.value > 0
+                  ? 'text-base font-semibold text-emerald-600 tabular-nums dark:text-emerald-400'
+                  : 'text-base font-semibold text-red-600 tabular-nums dark:text-red-400'
+              }
+            >
+              {pointsDelta.value > 0 ? `+${pointsDelta.value}` : `−${-pointsDelta.value}`}
+            </span>
+          )}
+        </div>
         <div className="flex w-full flex-col overflow-hidden rounded border border-zinc-300 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none">
           <p className="border-b border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
             {s.puzzles.movesLabel}

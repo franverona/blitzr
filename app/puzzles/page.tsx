@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
 import Link from 'next/link'
-import { getSolvedPuzzleIds } from '../actions'
+import { getPuzzlePoints, getSolvedPuzzleIds } from '../actions'
 import { MiniBoard } from '@/components/MiniBoard'
 import {
   PuzzleFilters,
@@ -14,6 +14,7 @@ import { allMateProblems } from '@/lib/puzzleSet'
 import { getTrainingOrientation, resolveOrientation } from '@/lib/theme'
 import { Badge } from '@/components/Badge'
 import { PageHeader } from '@/components/PageHeader'
+import { PuzzlePoints } from '@/components/PuzzlePoints'
 import { buttonClass } from '@/components/styles'
 
 // Each card is a live react-chessboard; rendering 200+ at once hit
@@ -53,7 +54,8 @@ export default async function PuzzlesPage({
   const kind: PuzzleKindFilter = kindParam === 'mate' || kindParam === 'defend' ? kindParam : 'all'
   const mateIn = mateInParam ? Number(mateInParam) : undefined
 
-  const solvedIds = new Set(await getSolvedPuzzleIds())
+  const [solvedIdList, points] = await Promise.all([getSolvedPuzzleIds(), getPuzzlePoints()])
+  const solvedIds = new Set(solvedIdList)
   const problems = allMateProblems()
   // Progress can include puzzles missing from this set (e.g. local Polgár on another machine).
   const solvedCount = problems.filter((p) => solvedIds.has(p.id)).length
@@ -93,7 +95,8 @@ export default async function PuzzlesPage({
         subtitle={<p className="text-sm text-zinc-600 dark:text-zinc-400">{s.puzzlesPage.intro}</p>}
         actions={
           problems.length > 0 && (
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <PuzzlePoints points={points} size="sm" />
               <div className="flex items-center gap-2">
                 <div className="h-1.5 w-24 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
                   <div
