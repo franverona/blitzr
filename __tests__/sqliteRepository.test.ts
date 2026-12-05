@@ -242,6 +242,19 @@ describe('SqliteGameRepository puzzle points', () => {
   })
 })
 
+describe('SqliteGameRepository.resetPuzzleProgress', () => {
+  it('clears solves, reveals and points', async () => {
+    await repo.markPuzzleSolved(1, 20)
+    await repo.markPuzzleSolved(2, 10)
+    await repo.markPuzzleRevealed(5)
+    await repo.resetPuzzleProgress()
+    expect(await repo.listSolvedPuzzleIds()).toEqual([])
+    expect(await repo.listRevealedPuzzleIds()).toEqual([])
+    expect(await repo.getPuzzlePoints()).toBe(0)
+    expect(await repo.markPuzzleSolved(1, 20)).toEqual({ delta: 20, total: 20 })
+  })
+})
+
 describe('SqliteGameRepository drill review days', () => {
   it('records each day once', async () => {
     await repo.recordDrillReviewDay('2026-10-18')

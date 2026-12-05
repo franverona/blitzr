@@ -665,6 +665,16 @@ export class SqliteGameRepository {
       .execute()
   }
 
+  /** Clears solves, reveals and points, so a re-solve can't pay out twice. */
+  async resetPuzzleProgress(): Promise<void> {
+    const db = await this.ready()
+    await db.transaction().execute(async (trx) => {
+      await trx.deleteFrom('puzzle_progress').execute()
+      await trx.deleteFrom('puzzle_reveals').execute()
+      await trx.deleteFrom('puzzle_points').execute()
+    })
+  }
+
   /** A consistent snapshot of the whole database. */
   async exportBackup(): Promise<Uint8Array<ArrayBuffer>> {
     const db = await this.ready()

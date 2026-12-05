@@ -37,7 +37,7 @@ any way that implies endorsement.
   and on Today
 - **Today**: what's due, what's unanalyzed, and how last week went
 - **Settings**: theme, board colors, piece set, notation, sounds, analysis strength, drill size,
-  auto-advancing puzzles, backups. English and Spanish UI.
+  auto-advancing puzzles, backups, resetting puzzle progress. English and Spanish UI.
 
 ## Screenshots
 
@@ -70,6 +70,9 @@ progress can't be rebuilt by re-syncing, so back up before updating: `pnpm backu
 `data/backups/`) or Settings → Data → **Download backup**. A schema change also saves
 `data/backups/pre-migration-<time>.db` first. To restore, stop Blitzr, delete `data/blitzr.db-wal`
 and `data/blitzr.db-shm` if present, and replace `data/blitzr.db`.
+
+Settings → Data → **Reset puzzle progress** marks every puzzle unsolved, sets your points to 0 and
+clears the queue of puzzles whose solution you viewed. Only a backup brings that progress back.
 
 ## Running as a background service (pm2)
 

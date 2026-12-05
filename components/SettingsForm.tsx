@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Chessboard, defaultPieces } from 'react-chessboard'
 import { BackupButton } from './BackupButton'
 import { BoardCoordinates } from './BoardCoordinates'
+import { ResetPuzzleProgressButton } from './ResetPuzzleProgressButton'
 import { SESSION_SIZES, type SessionSize } from '@/lib/drill'
 import { getStrings } from '@/lib/i18n/strings'
 import { ANALYSIS_STRENGTHS, type AnalysisStrength } from '@/lib/stockfish/analyze'
@@ -33,7 +34,13 @@ const ROW_PAD = 'py-4 text-sm first:pt-0 last:pb-0'
 const ROW_CLASS = `flex flex-col gap-2 ${ROW_PAD}`
 const HINT_CLASS = 'text-xs text-zinc-600 dark:text-zinc-500'
 
-export function SettingsForm({ initialSection }: { initialSection?: string }) {
+export function SettingsForm({
+  initialSection,
+  solvedPuzzles,
+}: {
+  initialSection?: string
+  solvedPuzzles: number
+}) {
   const s = getStrings()
   const settings = useSettings()
   const [section, setSection] = useState<Section>(
@@ -236,11 +243,19 @@ export function SettingsForm({ initialSection }: { initialSection?: string }) {
             )}
 
             {section === 'data' && (
-              <div className={ROW_CLASS}>
-                <BackupButton />
-                <p className={HINT_CLASS}>{s.settings.backupHint}</p>
-                <p className={HINT_CLASS}>{s.settings.backupRestoreHint}</p>
-              </div>
+              <>
+                <div className={ROW_CLASS}>
+                  <BackupButton />
+                  <p className={HINT_CLASS}>{s.settings.backupHint}</p>
+                  <p className={HINT_CLASS}>{s.settings.backupRestoreHint}</p>
+                </div>
+                <div className={ROW_CLASS}>
+                  <ResetPuzzleProgressButton />
+                  <p className={HINT_CLASS}>
+                    {s.settings.resetPuzzlesHint} {s.settings.resetPuzzlesSolved(solvedPuzzles)}.
+                  </p>
+                </div>
+              </>
             )}
           </div>
         </Card>
