@@ -163,6 +163,15 @@ const en = {
     backupRestoreHint:
       'To restore, stop Blitzr and replace data/blitzr.db with the downloaded file.',
     backupFailed: 'Couldn’t create the backup.',
+    resetPuzzles: 'Reset puzzle progress',
+    resetPuzzlesHint:
+      'Marks every puzzle unsolved, sets your points to 0 and empties the retry queue of puzzles whose solution you viewed.',
+    resetPuzzlesSolved: (n: number) => `${n} puzzle${n === 1 ? '' : 's'} solved`,
+    resetPuzzlesConfirm: 'This can’t be undone, unless you restore a backup.',
+    resetPuzzlesConfirmButton: 'Reset',
+    resetPuzzlesCancel: 'Cancel',
+    resetPuzzlesDone: 'Puzzle progress reset.',
+    resetPuzzlesFailed: 'Couldn’t reset puzzle progress.',
     sections: {
       appearance: 'Appearance',
       playback: 'Sound & playback',
@@ -1038,6 +1047,16 @@ const es: Strings = {
     backupRestoreHint:
       'Para restaurarla, detén Blitzr y reemplaza data/blitzr.db por el archivo descargado.',
     backupFailed: 'No se pudo crear la copia de seguridad.',
+    resetPuzzles: 'Reiniciar el progreso en problemas',
+    resetPuzzlesHint:
+      'Marca todos los problemas como no resueltos, pone tus puntos a 0 y vacía la cola de los que viste la solución.',
+    resetPuzzlesSolved: (n: number) =>
+      `${n} problema${n === 1 ? '' : 's'} resuelto${n === 1 ? '' : 's'}`,
+    resetPuzzlesConfirm: 'No se puede deshacer, salvo restaurando una copia de seguridad.',
+    resetPuzzlesConfirmButton: 'Reiniciar',
+    resetPuzzlesCancel: 'Cancelar',
+    resetPuzzlesDone: 'Progreso en problemas reiniciado.',
+    resetPuzzlesFailed: 'No se pudo reiniciar el progreso en problemas.',
     sections: {
       appearance: 'Apariencia',
       playback: 'Sonido y reproducción',

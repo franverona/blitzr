@@ -1010,6 +1010,25 @@ export async function getPuzzlePoints(): Promise<number> {
   return getRepository().getPuzzlePoints()
 }
 
+export async function resetPuzzleProgress(): Promise<ActionResult> {
+  try {
+    await getRepository().resetPuzzleProgress()
+  } catch (err) {
+    console.error(err)
+    return { ok: false, error: getStrings().settings.resetPuzzlesFailed }
+  }
+  revalidatePath('/puzzles', 'layout')
+  revalidatePath('/settings')
+  revalidatePath('/')
+  return { ok: true }
+}
+
+/** Solved puzzles in the current set, as /puzzles counts them. */
+export async function getSolvedPuzzleCount(): Promise<number> {
+  const solvedIds = new Set(await getRepository().listSolvedPuzzleIds())
+  return allMateProblems().filter((p) => solvedIds.has(p.id)).length
+}
+
 export async function getLessonProgress(): Promise<Record<string, LessonProgress>> {
   return getRepository().listLessonProgress()
 }
