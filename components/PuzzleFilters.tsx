@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { getStrings } from '@/lib/i18n/strings'
 import { startRouteProgress } from './RouteProgressBar'
 import { Select } from './Select'
-import { chipClass, INPUT_CLASS } from './styles'
+import { INPUT_CLASS, SEGMENTED_CLASS, segmentClass } from './styles'
 
 export type PuzzleStatusFilter = 'all' | 'solved' | 'unsolved'
 export type PuzzleColorFilter = 'all' | 'white' | 'black'
@@ -62,44 +62,37 @@ export function PuzzleFilters({
     return query ? `/puzzles?${query}` : '/puzzles'
   }
 
+  function group<T extends string>(
+    label: string,
+    tabs: { value: T; label: string }[],
+    current: T,
+    param: 'status' | 'color' | 'kind',
+    defaultValue: T,
+  ) {
+    return (
+      <div role="group" aria-label={label} className={SEGMENTED_CLASS}>
+        {tabs.map((tab) => {
+          const active = current === tab.value
+          return (
+            <Link
+              key={tab.value}
+              href={hrefFor({ [param]: tab.value === defaultValue ? undefined : tab.value })}
+              aria-current={active ? 'true' : undefined}
+              className={segmentClass(active)}
+            >
+              {tab.label}
+            </Link>
+          )
+        })}
+      </div>
+    )
+  }
+
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      {STATUS_TABS.map((tab) => {
-        const active = status === tab.value
-        return (
-          <Link
-            key={tab.value}
-            href={hrefFor({ status: tab.value === 'unsolved' ? undefined : tab.value })}
-            className={chipClass(active)}
-          >
-            {tab.label}
-          </Link>
-        )
-      })}
-      {COLOR_TABS.map((tab) => {
-        const active = color === tab.value
-        return (
-          <Link
-            key={tab.value}
-            href={hrefFor({ color: tab.value === 'all' ? undefined : tab.value })}
-            className={chipClass(active)}
-          >
-            {tab.label}
-          </Link>
-        )
-      })}
-      {KIND_TABS.map((tab) => {
-        const active = kind === tab.value
-        return (
-          <Link
-            key={tab.value}
-            href={hrefFor({ kind: tab.value === 'all' ? undefined : tab.value })}
-            className={chipClass(active)}
-          >
-            {tab.label}
-          </Link>
-        )
-      })}
+    <div className="flex flex-wrap items-center gap-3 text-sm">
+      {group(s.puzzlesPage.filters.statusGroup, STATUS_TABS, status, 'status', 'unsolved')}
+      {group(s.puzzlesPage.filters.colorGroup, COLOR_TABS, color, 'color', 'all')}
+      {group(s.puzzlesPage.filters.kindGroup, KIND_TABS, kind, 'kind', 'all')}
       {availableMateIns.length > 0 && (
         <Select
           value={mateIn ?? ''}
