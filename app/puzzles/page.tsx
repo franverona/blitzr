@@ -19,7 +19,7 @@ import { buttonClass } from '@/components/styles'
 
 // Each card is a live react-chessboard; rendering 200+ at once hit
 // "Maximum update depth exceeded".
-const PAGE_SIZE = 20
+const PAGE_SIZE = 28
 
 type PuzzlesSearchParams = {
   page?: string
@@ -48,7 +48,7 @@ export default async function PuzzlesPage({
 
   const page = Math.max(1, Number(pageParam) || 1)
   const status: PuzzleStatusFilter =
-    statusParam === 'solved' || statusParam === 'unsolved' ? statusParam : 'all'
+    statusParam === 'solved' || statusParam === 'all' ? statusParam : 'unsolved'
   const color: PuzzleColorFilter =
     colorParam === 'white' || colorParam === 'black' ? colorParam : 'all'
   const kind: PuzzleKindFilter = kindParam === 'mate' || kindParam === 'defend' ? kindParam : 'all'
@@ -133,14 +133,14 @@ export default async function PuzzlesPage({
           {filtered.length === 0 ? (
             <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.puzzlesPage.noneMatch}</p>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
               {pageItems.map((problem) => {
                 const isSolved = solvedIds.has(problem.id)
                 return (
                   <Link
                     key={problem.id}
                     href={`/puzzles/${problem.id}`}
-                    className={`flex flex-col gap-1 rounded-lg border bg-white p-3 shadow-sm hover:bg-zinc-50 dark:bg-transparent dark:shadow-none dark:hover:bg-zinc-900 ${
+                    className={`flex min-w-0 flex-col gap-0.5 rounded-lg border bg-white p-2 shadow-sm hover:bg-zinc-50 dark:bg-transparent dark:shadow-none dark:hover:bg-zinc-900 ${
                       isSolved
                         ? 'border-emerald-500 dark:border-emerald-800'
                         : 'border-zinc-300 dark:border-zinc-800'
@@ -150,7 +150,7 @@ export default async function PuzzlesPage({
                       fen={problem.fen}
                       boardOrientation={resolveOrientation(orientation, puzzleColorToMove(problem))}
                     />
-                    <div className="mt-2 flex items-center justify-between gap-2">
+                    <div className="mt-1.5 flex items-center justify-between gap-2">
                       <p className="text-xs text-zinc-600 dark:text-zinc-400">#{problem.id}</p>
                       <div className="flex items-center gap-1">
                         {isSolved && (
@@ -166,8 +166,10 @@ export default async function PuzzlesPage({
                         </Badge>
                       </div>
                     </div>
-                    <p className="text-sm font-medium">{problem.title}</p>
-                    <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                    <p className="truncate text-sm font-medium" title={problem.title}>
+                      {problem.title}
+                    </p>
+                    <p className="truncate text-xs text-zinc-600 dark:text-zinc-400">
                       {[
                         problem.source,
                         problem.year,

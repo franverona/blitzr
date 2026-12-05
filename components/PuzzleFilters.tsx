@@ -11,7 +11,7 @@ export type PuzzleStatusFilter = 'all' | 'solved' | 'unsolved'
 export type PuzzleColorFilter = 'all' | 'white' | 'black'
 export type PuzzleKindFilter = 'all' | 'mate' | 'defend'
 
-/** URL-driven filters; the server page does the filtering. */
+/** URL-driven filters; the server page does the filtering. Status defaults to unsolved. */
 export function PuzzleFilters({
   status,
   color,
@@ -69,7 +69,7 @@ export function PuzzleFilters({
         return (
           <Link
             key={tab.value}
-            href={hrefFor({ status: tab.value === 'all' ? undefined : tab.value })}
+            href={hrefFor({ status: tab.value === 'unsolved' ? undefined : tab.value })}
             className={chipClass(active)}
           >
             {tab.label}
