@@ -13,7 +13,7 @@ import { isLessonDone } from '@/lib/today'
 import { isApproximateElo, isBotElo } from '@/lib/botStrength'
 import type { Lesson, LessonProgress } from '@/lib/types'
 import { PageHeader } from '@/components/PageHeader'
-import { chipClass } from '@/components/styles'
+import { SEGMENTED_CLASS, segmentClass } from '@/components/styles'
 
 type Category = 'openings' | 'defenses' | 'endgames' | 'positions'
 type ColorFilter = 'all' | 'white' | 'black'
@@ -97,18 +97,21 @@ function FilterTabs<T extends string>({
   current,
   options,
   hrefFor,
+  label,
 }: {
   current: T
   options: { value: T; label: string }[]
   hrefFor: (value: T) => string
+  label: string
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div role="group" aria-label={label} className={SEGMENTED_CLASS}>
       {options.map((tab) => (
         <Link
           key={tab.value}
           href={hrefFor(tab.value)}
-          className={chipClass(current === tab.value)}
+          aria-current={current === tab.value ? 'true' : undefined}
+          className={segmentClass(current === tab.value)}
         >
           {tab.label}
         </Link>
@@ -175,6 +178,7 @@ export default async function LearnPage({
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <FilterTabs
+          label={s.learnPage.categoryFilter}
           current={category}
           options={[
             { value: 'openings', label: s.nav.openings },

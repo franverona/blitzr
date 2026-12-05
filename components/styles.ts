@@ -67,6 +67,19 @@ export function chipClass(active: boolean): string {
   }`
 }
 
+/** A row of mutually exclusive options (a segmented control); each one is `segmentClass()`. */
+export const SEGMENTED_CLASS =
+  'inline-flex rounded-md border border-zinc-300 bg-zinc-100 p-0.5 dark:border-zinc-700 dark:bg-zinc-900'
+
+/** One option of a `SEGMENTED_CLASS` row. Same height as `INPUT_CLASS` with its wrapper. */
+export function segmentClass(active: boolean): string {
+  return `rounded px-3 py-1 text-sm whitespace-nowrap transition-colors ${
+    active
+      ? 'bg-white font-medium text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-white dark:shadow-none'
+      : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+  }`
+}
+
 /** One tab of a `Tabs` bar (or a bar like it). */
 export function tabClass(active: boolean, vertical = false): string {
   return `${vertical ? '-mb-px border-b-2 whitespace-nowrap lg:mb-0 lg:-ml-px lg:border-b-0 lg:border-l-2 lg:text-left' : '-mb-px border-b-2'} px-4 py-2 text-sm font-medium transition-colors ${
