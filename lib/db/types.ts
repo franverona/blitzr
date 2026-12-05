@@ -1,3 +1,5 @@
+import type { Generated } from 'kysely'
+
 export interface GamesTable {
   id: string
   url: string
@@ -76,6 +78,14 @@ export interface PuzzleRevealsTable {
   revealed_at: string
 }
 
+/** One row per point change; `delta` is as applied, so the total is a plain sum. */
+export interface PuzzlePointsTable {
+  id: Generated<number>
+  puzzle_id: number
+  delta: number
+  created_at: string
+}
+
 export interface LessonProgressTable {
   slug: string
   quiz_completed_at: string | null
@@ -97,6 +107,7 @@ export interface DbSchema {
   drill_cards: DrillCardsTable
   puzzle_progress: PuzzleProgressTable
   puzzle_reveals: PuzzleRevealsTable
+  puzzle_points: PuzzlePointsTable
   drill_review_days: DrillReviewDaysTable
   lesson_progress: LessonProgressTable
 }

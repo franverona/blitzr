@@ -18,6 +18,7 @@ import { formatDateTime } from '@/lib/dates'
 import { getLocale } from '@/lib/i18n/locale'
 import { getStrings } from '@/lib/i18n/strings'
 import { puzzleColorToMove, puzzleKindLabel } from '@/lib/mateProblems'
+import { FAIL_POINTS, SOLVE_POINTS_PER_MOVE } from '@/lib/puzzlePoints'
 import { getMateProblem } from '@/lib/puzzleSet'
 import { getTrainingOrientation, resolveOrientation } from '@/lib/theme'
 import type { LossReason } from '@/lib/today'
@@ -229,6 +230,12 @@ export default async function TodayPage() {
                   </span>
                 </div>
               )}
+              <p
+                className="mt-1 text-sm font-medium tabular-nums"
+                title={s.puzzles.pointsHelp(SOLVE_POINTS_PER_MOVE, FAIL_POINTS)}
+              >
+                {s.puzzles.points(puzzles.points)}
+              </p>
             </div>
           </div>
         </Card>

@@ -35,6 +35,7 @@ import { listInboxFiles, splitPgnGames } from '@/lib/pgnInbox'
 import { buildOpeningFamilies, openingFamilyLabel, openingFamilyLabels } from '@/lib/openings'
 import { nextPuzzleByRating } from '@/lib/mateProblems'
 import { allMateProblems, getMateProblem } from '@/lib/puzzleSet'
+import { solvePoints, type PuzzlePointsChange } from '@/lib/puzzlePoints'
 import { OPENING_LESSONS, countGamesReachingLine, getOpeningLesson } from '@/lib/openingTheory'
 import { ENDGAME_LESSONS, getEndgameLesson } from '@/lib/endgameTheory'
 import { findGamesReachingMaterial } from '@/lib/endgameGames'
@@ -836,7 +837,7 @@ export async function getTodaySummary(): Promise<{
   } | null
   repertoire: ReturnType<typeof repertoireDeviations>
   /** `retry`: the next puzzle is one whose solution was revealed, coming back first. */
-  puzzles: { nextId: number | null; retry: boolean; solved: number; total: number }
+  puzzles: { nextId: number | null; retry: boolean; solved: number; total: number; points: number }
   lastSyncedAt: string | null
   /** Not yet stale by auto-sync's `isSyncStale()`. */
   syncIsFresh: boolean
@@ -850,6 +851,7 @@ export async function getTodaySummary(): Promise<{
     standardStartGames,
     solved,
     revealed,
+    puzzlePoints,
     reviewDays,
     syncStatus,
   ] = await Promise.all([
@@ -860,6 +862,7 @@ export async function getTodaySummary(): Promise<{
     cachedStandardStartGames(),
     repo.listSolvedPuzzleIds(),
     repo.listRevealedPuzzleIds(),
+    repo.getPuzzlePoints(),
     repo.listDrillReviewDays(),
     repo.getArchiveSyncStatus(),
   ])
@@ -949,6 +952,7 @@ export async function getTodaySummary(): Promise<{
       // Only puzzles in this set: progress can include ones missing from it (local Polgár).
       solved: problems.filter((p) => solvedIds.has(p.id)).length,
       total: problems.length,
+      points: puzzlePoints,
     },
     lastSyncedAt: syncedAts.at(-1) ?? null,
     worstBlunder: worst
@@ -985,11 +989,24 @@ export async function getSolvedPuzzleIds(): Promise<number[]> {
   return getRepository().listSolvedPuzzleIds()
 }
 
-export async function markPuzzleSolved(puzzleId: number): Promise<void> {
-  if (!Number.isInteger(puzzleId) || !getMateProblem(puzzleId)) throw new Error('Invalid puzzle')
-  await getRepository().markPuzzleSolved(puzzleId)
+export async function markPuzzleSolved(puzzleId: number): Promise<PuzzlePointsChange> {
+  const problem = Number.isInteger(puzzleId) ? getMateProblem(puzzleId) : undefined
+  if (!problem) throw new Error('Invalid puzzle')
+  const change = await getRepository().markPuzzleSolved(puzzleId, solvePoints(problem))
   revalidatePath('/puzzles')
   revalidatePath('/')
+  return change
+}
+
+export async function recordPuzzleFail(puzzleId: number): Promise<PuzzlePointsChange> {
+  if (!Number.isInteger(puzzleId) || !getMateProblem(puzzleId)) throw new Error('Invalid puzzle')
+  const change = await getRepository().recordPuzzleFail(puzzleId)
+  revalidatePath('/')
+  return change
+}
+
+export async function getPuzzlePoints(): Promise<number> {
+  return getRepository().getPuzzlePoints()
 }
 
 export async function getLessonProgress(): Promise<Record<string, LessonProgress>> {

@@ -159,6 +159,10 @@ Every game has a `site` (`chesscom` | `lichess`). `siteUsername(site)` reads `CH
 Authoring rules are in the `lessons` skill (`.claude/skills/lessons/`); load it before editing
 lessons or puzzles.
 
+**Points** (`lib/puzzlePoints.ts`) are a `puzzle_points` ledger of deltas as applied, clamped so
+the total never goes below 0, which makes it a plain `SUM`. Only a puzzle's first solve pays
+(`markPuzzleSolved()` checks its `puzzle_progress` insert); every wrong move costs points.
+
 ## i18n
 
 English and Spanish via `NEXT_PUBLIC_LOCALE` (rebuild to change). `es` is typed against

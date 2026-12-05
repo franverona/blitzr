@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { getSolvedPuzzleIds } from '@/app/actions'
+import { getPuzzlePoints, getSolvedPuzzleIds } from '@/app/actions'
 import { PuzzleBoard } from '@/components/PuzzleBoard'
 import { getStrings } from '@/lib/i18n/strings'
 import { puzzleKindLabel } from '@/lib/mateProblems'
@@ -14,7 +14,8 @@ export default async function PuzzlePage({ params }: { params: Promise<{ id: str
   if (!problem) notFound()
 
   const s = getStrings()
-  const solved = (await getSolvedPuzzleIds()).includes(problem.id)
+  const [solvedIds, points] = await Promise.all([getSolvedPuzzleIds(), getPuzzlePoints()])
+  const solved = solvedIds.includes(problem.id)
   const problems = allMateProblems()
   const index = problems.findIndex((p) => p.id === problem.id)
   const previous = index > 0 ? problems[index - 1] : null
@@ -69,6 +70,7 @@ export default async function PuzzlePage({ params }: { params: Promise<{ id: str
       header={header}
       previousId={previous?.id ?? null}
       nextId={next?.id ?? null}
+      initialPoints={points}
     />
   )
 }
