@@ -6,16 +6,18 @@ import { useRouter } from 'next/navigation'
 import { Chess } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import { BoardCoordinates } from './BoardCoordinates'
-import { markPuzzleRevealed, markPuzzleSolved } from '@/app/actions'
+import { markPuzzleRevealed, markPuzzleSolved, recordPuzzleFail } from '@/app/actions'
 import { getStrings } from '@/lib/i18n/strings'
 import { legalDestinations } from '@/lib/legalMoves'
 import { puzzleColorToMove, type MateProblem } from '@/lib/mateProblems'
+import type { PuzzlePointsChange } from '@/lib/puzzlePoints'
 import { BOARD_ANIMATION_DURATION_MS, resolveOrientation } from '@/lib/theme'
 import { useSettings, useMoveSound } from './SettingsProvider'
 import { LegalMoveSquare } from './LegalMoveSquare'
 import { MoveSequence } from './MoveSequence'
 import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
 import { ErrorText } from './ErrorText'
+import { PuzzlePoints } from './PuzzlePoints'
 import { buttonClass, navButtonClass } from './styles'
 
 type Feedback = 'incorrect' | null
@@ -27,12 +29,14 @@ export function PuzzleBoard({
   header,
   previousId,
   nextId,
+  initialPoints,
 }: {
   problem: MateProblem
   /** Title and meta, at the top of the sidebar (no header row, so the board gets the room). */
   header: React.ReactNode
   previousId: number | null
   nextId: number | null
+  initialPoints: number
 }) {
   const s = getStrings()
   const router = useRouter()
@@ -48,6 +52,9 @@ export function PuzzleBoard({
   const [saved, setSaved] = useState(false)
   // Played on the board, then taken back after WRONG_MOVE_SHOWN_MS.
   const [wrongMove, setWrongMove] = useState<{ fen: string; from: string; to: string } | null>(null)
+  const [points, setPoints] = useState(initialPoints)
+  // Keyed so the same delta twice in a row restarts its timer.
+  const [pointsDelta, setPointsDelta] = useState<{ value: number; key: number } | null>(null)
   const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(
     null,
   )
@@ -118,6 +125,17 @@ export function PuzzleBoard({
     return () => clearTimeout(timer)
   }, [wrongMove])
 
+  useEffect(() => {
+    if (!pointsDelta) return
+    const timer = setTimeout(() => setPointsDelta(null), POINTS_DELTA_SHOWN_MS)
+    return () => clearTimeout(timer)
+  }, [pointsDelta])
+
+  function applyPointsChange({ delta, total }: PuzzlePointsChange) {
+    setPoints(total)
+    if (delta !== 0) setPointsDelta((d) => ({ value: delta, key: (d?.key ?? 0) + 1 }))
+  }
+
   const autoAdvanceTo = saved && boardColors.autoAdvancePuzzles ? nextId : null
   useEffect(() => {
     if (autoAdvanceTo === null) return
@@ -168,6 +186,7 @@ export function PuzzleBoard({
     } else {
       setFeedback('incorrect')
       setWrongMove({ fen: chess.fen(), from: move.from, to: move.to })
+      recordPuzzleFail(problem.id).then(applyPointsChange, (err) => console.error(err))
     }
     return true
   }
@@ -175,7 +194,10 @@ export function PuzzleBoard({
   function saveSolved() {
     setSaveFailed(false)
     markPuzzleSolved(problem.id).then(
-      () => setSaved(true),
+      (change) => {
+        setSaved(true)
+        applyPointsChange(change)
+      },
       (err) => {
         console.error(err)
         setSaveFailed(true)
@@ -268,6 +290,21 @@ export function PuzzleBoard({
           <PuzzleLink id={nextId} label={s.puzzlesPage.next} direction="next" />
         </div>
         {header}
+        <div className="flex items-center gap-2">
+          <PuzzlePoints points={points} />
+          {pointsDelta && (
+            <span
+              key={pointsDelta.key}
+              className={
+                pointsDelta.value > 0
+                  ? 'text-base font-semibold text-emerald-600 tabular-nums dark:text-emerald-400'
+                  : 'text-base font-semibold text-red-600 tabular-nums dark:text-red-400'
+              }
+            >
+              {pointsDelta.value > 0 ? `+${pointsDelta.value}` : `−${-pointsDelta.value}`}
+            </span>
+          )}
+        </div>
         <div className="flex w-full flex-col overflow-hidden rounded border border-zinc-300 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none">
           <p className="border-b border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
             {s.puzzles.movesLabel}
@@ -369,6 +406,7 @@ export function PuzzleBoard({
 }
 
 const WRONG_MOVE_SHOWN_MS = 800
+const POINTS_DELTA_SHOWN_MS = 2000
 const AUTO_ADVANCE_DELAY_MS = 1200
 const NAV_BUTTON_CLASS = `px-3 text-sm whitespace-nowrap disabled:pointer-events-none ${navButtonClass(false)}`
 const PREVIOUS_PATH = 'M15 6l-6 6 6 6'

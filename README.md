@@ -32,7 +32,9 @@ any way that implies endorsement.
 - **Blunders**: cross-game stats (by opening, piece, tactic, phase, clock), won positions you didn't
   win, and an accuracy trend
 - **Learn**: opening, endgame and classic-position lessons with study, quiz and play-it-out modes
-- **Puzzles**: mate-in-N and defence puzzles
+- **Puzzles**: mate-in-N and defence puzzles, with a points total (+10 per mate move on a
+  puzzle's first solve, −5 per wrong move, never below 0) shown while solving, on the puzzle list
+  and on Today
 - **Today**: what's due, what's unanalyzed, and how last week went
 - **Settings**: theme, board colors, piece set, notation, sounds, analysis strength, drill size,
   auto-advancing puzzles, backups. English and Spanish UI.

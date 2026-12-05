@@ -25,7 +25,33 @@ import type {
   RepertoireNode,
 } from '../../types'
 import type { SortDir } from '../../gameSort'
+import { applyPoints, FAIL_POINTS, type PuzzlePointsChange } from '../../puzzlePoints'
 import { ensureSchema } from './migrate'
+
+async function puzzlePointsTotal(db: Kysely<DbSchema>): Promise<number> {
+  const row = await db
+    .selectFrom('puzzle_points')
+    .select((eb) => eb.fn.coalesce(eb.fn.sum<number>('delta'), sql<number>`0`).as('total'))
+    .executeTakeFirstOrThrow()
+  return Number(row.total)
+}
+
+/** A clamped penalty at 0 writes no row. */
+async function addPuzzlePoints(
+  db: Kysely<DbSchema>,
+  puzzleId: number,
+  delta: number,
+  total: number,
+  createdAt: string,
+): Promise<PuzzlePointsChange> {
+  if (delta !== 0) {
+    await db
+      .insertInto('puzzle_points')
+      .values({ puzzle_id: puzzleId, delta, created_at: createdAt })
+      .execute()
+  }
+  return { delta, total: total + delta }
+}
 
 function rowToGame(row: GamesTable): Game {
   return {
@@ -541,14 +567,33 @@ export class SqliteGameRepository {
     return rows.map((r) => r.puzzle_id)
   }
 
-  /** No-op if already solved, keeping the original solved_at. */
-  async markPuzzleSolved(puzzleId: number): Promise<void> {
+  /** Awards `points` on the first solve only; a repeat keeps the original solved_at. */
+  async markPuzzleSolved(puzzleId: number, points: number): Promise<PuzzlePointsChange> {
     const db = await this.ready()
-    await db
-      .insertInto('puzzle_progress')
-      .values({ puzzle_id: puzzleId, solved_at: new Date().toISOString() })
-      .onConflict((oc) => oc.column('puzzle_id').doNothing())
-      .execute()
+    return db.transaction().execute(async (trx) => {
+      const now = new Date().toISOString()
+      const inserted = await trx
+        .insertInto('puzzle_progress')
+        .values({ puzzle_id: puzzleId, solved_at: now })
+        .onConflict((oc) => oc.column('puzzle_id').doNothing())
+        .executeTakeFirst()
+      const total = await puzzlePointsTotal(trx)
+      if (Number(inserted.numInsertedOrUpdatedRows ?? 0) === 0) return { delta: 0, total }
+      return addPuzzlePoints(trx, puzzleId, applyPoints(total, points), total, now)
+    })
+  }
+
+  async recordPuzzleFail(puzzleId: number): Promise<PuzzlePointsChange> {
+    const db = await this.ready()
+    return db.transaction().execute(async (trx) => {
+      const total = await puzzlePointsTotal(trx)
+      const delta = applyPoints(total, -FAIL_POINTS)
+      return addPuzzlePoints(trx, puzzleId, delta, total, new Date().toISOString())
+    })
+  }
+
+  async getPuzzlePoints(): Promise<number> {
+    return puzzlePointsTotal(await this.ready())
   }
 
   async listLessonProgress(): Promise<Record<string, LessonProgress>> {

@@ -18,6 +18,7 @@ import { formatDateTime } from '@/lib/dates'
 import { getLocale } from '@/lib/i18n/locale'
 import { getStrings } from '@/lib/i18n/strings'
 import { puzzleColorToMove, puzzleKindLabel } from '@/lib/mateProblems'
+import { FAIL_POINTS, SOLVE_POINTS_PER_MOVE } from '@/lib/puzzlePoints'
 import { getMateProblem } from '@/lib/puzzleSet'
 import { getTrainingOrientation, resolveOrientation } from '@/lib/theme'
 import type { LossReason } from '@/lib/today'
@@ -224,8 +225,15 @@ export default async function TodayPage() {
                       style={{ width: `${(puzzles.solved / puzzles.total) * 100}%` }}
                     />
                   </div>
+                  {/* One line: BOARD_INFO_CLASS has a fixed height at xl. */}
                   <span className={mutedClassName}>
-                    {s.puzzlesPage.solvedCount(puzzles.solved, puzzles.total)}
+                    {s.puzzlesPage.solvedCount(puzzles.solved, puzzles.total)} ·{' '}
+                    <span
+                      className="font-medium text-zinc-900 tabular-nums dark:text-zinc-100"
+                      title={s.puzzles.pointsHelp(SOLVE_POINTS_PER_MOVE, FAIL_POINTS)}
+                    >
+                      {s.puzzles.points(puzzles.points)}
+                    </span>
                   </span>
                 </div>
               )}

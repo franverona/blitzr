@@ -766,6 +766,9 @@ const en = {
     revealedTitle: 'Solution',
     reveal: 'Reveal solution',
     solvedBadge: 'Solved',
+    points: (n: number) => (n === 1 ? '1 point' : `${n} points`),
+    pointsHelp: (perMove: number, fail: number) =>
+      `First solve: +${perMove} per move of the mate. Wrong move: −${fail}. Never below 0.`,
     rating: (rating: number) => `rated ${rating}`,
     viewOnLichess: 'View on Lichess',
     choosePromotion: 'Promote to:',
@@ -1649,6 +1652,9 @@ const es: Strings = {
     revealedTitle: 'Solución',
     reveal: 'Ver solución',
     solvedBadge: 'Resuelto',
+    points: (n: number) => (n === 1 ? '1 punto' : `${n} puntos`),
+    pointsHelp: (perMove: number, fail: number) =>
+      `Primera resolución: +${perMove} por cada jugada del mate. Jugada incorrecta: −${fail}. Nunca baja de 0.`,
     rating: (rating: number) => `dificultad ${rating}`,
     viewOnLichess: 'Ver en Lichess',
     choosePromotion: 'Coronar a:',
