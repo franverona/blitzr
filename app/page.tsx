@@ -225,17 +225,18 @@ export default async function TodayPage() {
                       style={{ width: `${(puzzles.solved / puzzles.total) * 100}%` }}
                     />
                   </div>
+                  {/* One line: BOARD_INFO_CLASS has a fixed height at xl. */}
                   <span className={mutedClassName}>
-                    {s.puzzlesPage.solvedCount(puzzles.solved, puzzles.total)}
+                    {s.puzzlesPage.solvedCount(puzzles.solved, puzzles.total)} ·{' '}
+                    <span
+                      className="font-medium text-zinc-900 tabular-nums dark:text-zinc-100"
+                      title={s.puzzles.pointsHelp(SOLVE_POINTS_PER_MOVE, FAIL_POINTS)}
+                    >
+                      {s.puzzles.points(puzzles.points)}
+                    </span>
                   </span>
                 </div>
               )}
-              <p
-                className="mt-1 text-sm font-medium tabular-nums"
-                title={s.puzzles.pointsHelp(SOLVE_POINTS_PER_MOVE, FAIL_POINTS)}
-              >
-                {s.puzzles.points(puzzles.points)}
-              </p>
             </div>
           </div>
         </Card>
