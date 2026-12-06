@@ -15,9 +15,11 @@ export function BulkAnalyzeButton({ unanalyzedGames }: { unanalyzedGames: number
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {hasUnanalyzedGames && progress === null && (
+      {progress === null && (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {s.bulkAnalyze.unanalyzed(unanalyzedGames)}
+          {hasUnanalyzedGames
+            ? s.bulkAnalyze.unanalyzed(unanalyzedGames)
+            : s.bulkAnalyze.allAnalyzed}
         </p>
       )}
       <button

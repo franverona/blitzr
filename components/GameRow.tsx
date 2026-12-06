@@ -102,7 +102,19 @@ export function GameRow({
       <Cell href={href} className="whitespace-nowrap" tabbable>
         <span title={formatDateTime(game.endTime)}>{date}</span>
       </Cell>
-      <Cell href={href}>{game.isMine ? <KnightIcon color={game.myColor} /> : '—'}</Cell>
+      <Cell href={href} className="gap-2 whitespace-nowrap">
+        {game.isMine ? (
+          <>
+            <KnightIcon color={game.myColor} />
+            {/* An unrated game's rating isn't meaningful. */}
+            {game.rated && myRating != null && (
+              <span className="text-zinc-500 tabular-nums dark:text-zinc-400">{myRating}</span>
+            )}
+          </>
+        ) : (
+          '—'
+        )}
+      </Cell>
       {/* A practice game was played here, on neither site. */}
       <Cell href={href}>{game.practiceOf ? '—' : <SiteIcon site={game.site} />}</Cell>
       <Cell href={href}>
@@ -135,15 +147,11 @@ export function GameRow({
             </Badge>
           )}
           {endLabel && (
-            <Badge tone="zinc" shape="tag" className="w-26 text-center leading-none">
+            <span className="w-26 text-center text-xs leading-none text-zinc-500 dark:text-zinc-400">
               {endLabel}
-            </Badge>
+            </span>
           )}
         </div>
-      </Cell>
-      <Cell href={href} className="justify-end text-zinc-500 tabular-nums dark:text-zinc-400">
-        {/* An unrated game's rating isn't meaningful. */}
-        {game.isMine && game.rated && myRating != null ? myRating : '—'}
       </Cell>
       <Cell href={href} className="justify-center">
         {accuracy ? (
