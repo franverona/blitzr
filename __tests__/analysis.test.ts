@@ -4,6 +4,7 @@ import {
   blunderSeverity,
   describeEval,
   evalBarPercent,
+  evalForSide,
   findBlunders,
   formatEval,
   formatSwing,
@@ -115,6 +116,15 @@ describe('formatEval', () => {
   it('formats mate scores for both sides', () => {
     expect(formatEval(mate(3))).toBe('M3')
     expect(formatEval(mate(-2))).toBe('-M2')
+  })
+})
+
+describe('evalForSide', () => {
+  it("keeps White's eval and flips Black's", () => {
+    expect(evalForSide(cp(-960), 'white')).toEqual(cp(-960))
+    expect(formatEval(evalForSide(cp(-960), 'black'))).toBe('+9.6')
+    expect(formatEval(evalForSide(mate(-3), 'black'))).toBe('M3')
+    expect(formatEval(evalForSide(cp(0), 'black'))).toBe('0.0')
   })
 })
 

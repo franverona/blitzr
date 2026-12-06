@@ -313,11 +313,11 @@ const en = {
       },
       {
         term: '+1.4 / -0.8',
-        body: '— how far ahead White (positive) or Black (negative) is, in a "pawns of advantage" unit. It blends material and position into one number, so +1.4 doesn\'t mean a literal extra pawn — just an edge worth about that much.',
+        body: '— how far ahead you (positive) or your opponent (negative) are, whichever color you played, in a "pawns of advantage" unit. It blends material and position into one number, so +1.4 doesn\'t mean a literal extra pawn — just an edge worth about that much.',
       },
       {
         term: 'M7 / -M3',
-        body: '— a forced checkmate in that many moves, found no matter how the other side responds. Once mate is found, the pawn number stops applying entirely.',
+        body: '— a forced checkmate in that many moves, found no matter how the other side responds: M7 is yours to deliver, -M3 is against you. Once mate is found, the pawn number stops applying entirely.',
       },
       {
         term: 'Blunder',
@@ -1204,11 +1204,11 @@ const es: Strings = {
       },
       {
         term: '+1.4 / -0.8',
-        body: 'cuánta ventaja tienen las blancas (positivo) o las negras (negativo), en una unidad de "peones de ventaja". Combina material y posición en un solo número, así que +1.4 no significa un peón extra literal — solo una ventaja de ese orden.',
+        body: 'cuánta ventaja tienes tú (positivo) o tu rival (negativo), jugaras con el color que jugaras, en una unidad de "peones de ventaja". Combina material y posición en un solo número, así que +1.4 no significa un peón extra literal — solo una ventaja de ese orden.',
       },
       {
         term: 'M7 / -M3',
-        body: 'un jaque mate forzado en esa cantidad de jugadas, sin importar cómo responda el rival. Una vez que se encuentra el mate, el número en peones deja de aplicarse por completo.',
+        body: 'un jaque mate forzado en esa cantidad de jugadas, sin importar cómo responda el rival: M7 lo das tú, -M3 te lo dan a ti. Una vez que se encuentra el mate, el número en peones deja de aplicarse por completo.',
       },
       {
         term: 'Error grave',

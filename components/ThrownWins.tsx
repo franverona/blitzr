@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { formatEval } from '@/lib/analysis'
+import { evalForSide, formatEval } from '@/lib/analysis'
 import { getStrings } from '@/lib/i18n/strings'
 import { plyLabel } from '@/lib/san'
 import { WINNING_WIN_PCT } from '@/lib/thrownWins'
@@ -31,7 +31,7 @@ export function ThrownWins({ wins, analyzedGames }: { wins: ThrownWin[]; analyze
               </Link>
               <span className="text-zinc-600 dark:text-zinc-400">
                 {s.thrownWins.peak(
-                  formatEval(w.peakEval),
+                  formatEval(evalForSide(w.peakEval, w.myColor)),
                   w.moveSan ? `${plyLabel(w.peakPly, w.initialFen)} ${w.moveSan}` : null,
                 )}
                 {w.throwPly !== null && w.throwSan && (

@@ -1,6 +1,6 @@
 import { getLocale } from './i18n/locale'
 import type { Locale } from './i18n/locale'
-import type { Blunder, PositionEval } from './types'
+import type { Blunder, MyColor, PositionEval } from './types'
 
 export type BlunderSeverity = 'serious' | 'severe'
 
@@ -90,6 +90,16 @@ export function findBlunders(
 export function biggestBlunder(blunders: Blunder[]): Blunder | null {
   if (blunders.length === 0) return null
   return blunders.reduce((worst, b) => (b.winDrop > worst.winDrop ? b : worst))
+}
+
+/** `evaluation` (White-relative) from `color`'s side: positive means `color` is better. */
+export function evalForSide(evaluation: PositionEval, color: MyColor): PositionEval {
+  if (color === 'white') return evaluation
+  return {
+    ...evaluation,
+    cp: evaluation.cp === null ? null : -evaluation.cp,
+    mate: evaluation.mate === null ? null : -evaluation.mate,
+  }
 }
 
 /** Formats an eval for display, e.g. "+1.4", "-0.3", "M3", "-M2". */

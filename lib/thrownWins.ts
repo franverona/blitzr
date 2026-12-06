@@ -44,6 +44,7 @@ export function findThrownWins(
         gameId: game.id,
         gameLabel: `vs ${opponent} · ${formatDate(game.endTime)}`,
         initialFen: game.initialFen,
+        myColor: game.myColor,
         result: game.myResult,
         peakPly,
         moveSan: peakPly > 0 ? (game.movesSan[peakPly - 1] ?? null) : null,

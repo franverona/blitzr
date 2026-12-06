@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { formatEval, formatSwing } from '@/lib/analysis'
+import { evalForSide, formatEval, formatSwing } from '@/lib/analysis'
 import { getStrings } from '@/lib/i18n/strings'
 import { plyLabel } from '@/lib/san'
 import type { SanPiece } from '@/lib/san'
@@ -207,8 +207,9 @@ export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
                 </Link>
                 <BlunderSeverityBadge winDrop={b.winDrop} />
                 <span className="text-zinc-600 dark:text-zinc-400">
-                  {plyLabel(b.ply, b.initialFen)} {b.moveSan}: {formatEval(b.evalBefore)} →{' '}
-                  {formatEval(b.evalAfter)} ({formatSwing(b)})
+                  {plyLabel(b.ply, b.initialFen)} {b.moveSan}:{' '}
+                  {formatEval(evalForSide(b.evalBefore, b.myColor))} →{' '}
+                  {formatEval(evalForSide(b.evalAfter, b.myColor))} ({formatSwing(b)})
                 </span>
               </div>
               <div className="text-xs text-zinc-600 dark:text-zinc-500">{b.moveDescription}</div>

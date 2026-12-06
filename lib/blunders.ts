@@ -222,6 +222,7 @@ export function buildBlunderStats(
         gameId: game.id,
         gameLabel,
         initialFen: game.initialFen,
+        myColor: game.myColor,
         ply: blunder.ply,
         moveSan: blunder.moveSan,
         swingCp: blunder.swingCp,
