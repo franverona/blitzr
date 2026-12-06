@@ -16,7 +16,7 @@ export function ThrownWins({ wins, analyzedGames }: { wins: ThrownWin[]; analyze
   if (analyzedGames === 0) return null
 
   return (
-    <section className="flex flex-col gap-2">
+    <section id="thrown" className="flex flex-col gap-2">
       <SectionLabel>
         <abbr title={s.thrownWins.tooltip(WINNING_WIN_PCT)}>{s.thrownWins.title}</abbr>
       </SectionLabel>

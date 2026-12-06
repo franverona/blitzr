@@ -99,7 +99,7 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
       : 0
 
   return (
-    <section className="flex flex-col gap-2">
+    <section id="trend" className="flex flex-col gap-2">
       <SectionLabel>{s.accuracyTrend.title}</SectionLabel>
 
       <div className="flex flex-wrap items-center justify-between gap-2">

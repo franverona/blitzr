@@ -737,12 +737,15 @@ const en = {
     title: 'Blunders',
     summary: (blunders: number, analyzed: number, total: number) =>
       `${blunders} ${blunders === 1 ? 'blunder' : 'blunders'} across ${analyzed} of ${total} synced games analyzed by Stockfish.`,
+    jumpTo: 'Jump to',
+    breakdown: 'Breakdown',
   },
   dateRangeFilter: {
     from: 'From',
     to: 'To',
     clear: 'Clear',
     presets: {
+      allTime: 'All time',
       today: 'Today',
       last3Days: 'Last 3 days',
       lastWeek: 'Last week',
@@ -1641,12 +1644,15 @@ const es: Strings = {
     title: 'Errores',
     summary: (blunders: number, analyzed: number, total: number) =>
       `${blunders} ${blunders === 1 ? 'error' : 'errores'} en ${analyzed} de ${total} partidas sincronizadas analizadas por Stockfish.`,
+    jumpTo: 'Ir a',
+    breakdown: 'Desglose',
   },
   dateRangeFilter: {
     from: 'Desde',
     to: 'Hasta',
     clear: 'Borrar',
     presets: {
+      allTime: 'Todo',
       today: 'Hoy',
       last3Days: 'Últimos 3 días',
       lastWeek: 'Última semana',

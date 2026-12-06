@@ -12,7 +12,6 @@ import { SectionLabel } from './Card'
 import { LINK_CLASS } from './styles'
 import { TableShell } from './TableShell'
 import { useSettings } from './SettingsProvider'
-import { EvalHelp } from './EvalHelp'
 import { PieceGlyph } from './PieceGlyph'
 
 // Castling is a king move.
@@ -64,7 +63,7 @@ export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
         </section>
       )}
 
-      <section className="flex flex-col gap-2">
+      <section id="by-opening" className="flex flex-col gap-2">
         <SectionLabel>{s.blunderStats.byOpening}</SectionLabel>
         <TableShell
           head={
@@ -89,7 +88,7 @@ export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
         </TableShell>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div id="breakdown" className="grid gap-6 lg:grid-cols-2">
         <section className="flex flex-col gap-2">
           <SectionLabel>{s.blunderStats.byPiece}</SectionLabel>
           <CountBars
@@ -171,7 +170,7 @@ export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
         )}
       </div>
 
-      <section className="flex flex-col gap-2">
+      <section id="worst" className="flex flex-col gap-2">
         <SectionLabel>{s.blunderStats.worstBlunders}</SectionLabel>
         <TableShell
           head={
@@ -216,8 +215,6 @@ export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
           ))}
         </TableShell>
       </section>
-
-      <EvalHelp />
     </div>
   )
 }

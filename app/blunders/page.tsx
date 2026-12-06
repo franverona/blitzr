@@ -2,8 +2,10 @@ import { getBlunderStats } from '../actions'
 import { AccuracyTrendChart } from '@/components/AccuracyTrendChart'
 import { BlunderStats } from '@/components/BlunderStats'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
+import { EvalHelp } from '@/components/EvalHelp'
 import { getStrings } from '@/lib/i18n/strings'
 import { PageHeader } from '@/components/PageHeader'
+import { LINK_CLASS } from '@/components/styles'
 import { ThrownWins } from '@/components/ThrownWins'
 
 export default async function BlundersPage({
@@ -15,18 +17,46 @@ export default async function BlundersPage({
   const stats = await getBlunderStats({ from, to })
   const s = getStrings()
 
+  // Only sections that render: BlunderStats shows none of its own without a blunder.
+  const hasBlunders = stats.analyzedGames > 0 && stats.totalBlunders > 0
+  const jumps = [
+    ...(stats.trend.length > 0 ? [{ id: 'trend', label: s.accuracyTrend.title }] : []),
+    ...(stats.analyzedGames > 0 ? [{ id: 'thrown', label: s.thrownWins.title }] : []),
+    ...(hasBlunders
+      ? [
+          { id: 'by-opening', label: s.blunderStats.byOpening },
+          { id: 'breakdown', label: s.blundersPage.breakdown },
+          { id: 'worst', label: s.blunderStats.worstBlunders },
+        ]
+      : []),
+  ]
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title={s.blundersPage.title}
         subtitle={
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {s.blundersPage.summary(stats.totalBlunders, stats.analyzedGames, stats.totalGames)}
-          </p>
+          <div className="flex flex-col gap-1.5">
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              {s.blundersPage.summary(stats.totalBlunders, stats.analyzedGames, stats.totalGames)}
+            </p>
+            <EvalHelp />
+          </div>
         }
       />
 
       <DateRangeFilter from={from} to={to} />
+
+      {jumps.length > 1 && (
+        <nav className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span className="text-zinc-600 dark:text-zinc-400">{s.blundersPage.jumpTo}:</span>
+          {jumps.map((jump) => (
+            <a key={jump.id} href={`#${jump.id}`} className={LINK_CLASS}>
+              {jump.label}
+            </a>
+          ))}
+        </nav>
+      )}
 
       {/* Outside BlunderStats' early returns: a clean stretch still has a trend. */}
       <AccuracyTrendChart points={stats.trend} />
