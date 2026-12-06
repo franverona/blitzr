@@ -102,6 +102,14 @@ export function formatEval(evaluation: PositionEval): string {
   return `${sign}${pawns.toFixed(1)}`
 }
 
+/** `formatEval()` short enough for the eval bar: no sign (the side it sits on says who's
+ *  ahead), and no decimal from 10 pawns up. */
+export function formatEvalBar(evaluation: PositionEval): string {
+  if (evaluation.mate !== null) return `M${Math.abs(evaluation.mate)}`
+  const pawns = Math.abs((evaluation.cp ?? 0) / 100)
+  return pawns >= 10 ? pawns.toFixed(0) : pawns.toFixed(1)
+}
+
 /** White's share of the eval bar, 0-100, using Lichess's win-chance curve. */
 export function evalBarPercent(evaluation: PositionEval): number {
   if (evaluation.mate !== null) return evaluation.mate > 0 ? 99 : 1
