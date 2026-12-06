@@ -2,6 +2,7 @@ import { getStrings } from '@/lib/i18n/strings'
 import { buildRepertoireIndex } from '@/lib/repertoire'
 import { plyLabel } from '@/lib/san'
 import type { RepertoireNode } from '@/lib/types'
+import { Card } from './Card'
 import { PieceMoveLabel } from './PieceMoveLabel'
 
 export function RepertoireTree({
@@ -18,10 +19,14 @@ export function RepertoireTree({
   const currentIds = new Set(currentPath.map((n) => n.id))
 
   if (roots.length === 0) {
+    const s = getStrings()
     return (
-      <p className="text-sm text-zinc-600 dark:text-zinc-500">
-        {getStrings().repertoire.noMovesYet}
-      </p>
+      <Card>
+        <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
+          {s.repertoire.noMovesYet}
+        </p>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.repertoire.helpP1}</p>
+      </Card>
     )
   }
 
