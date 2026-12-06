@@ -781,7 +781,6 @@ const en = {
     rating: (rating: number) => `rated ${rating}`,
     viewOnLichess: 'View on Lichess',
     choosePromotion: 'Promote to:',
-    movesLabel: 'Moves',
   },
   puzzlesPage: {
     title: 'Puzzles',
@@ -1681,7 +1680,6 @@ const es: Strings = {
     rating: (rating: number) => `dificultad ${rating}`,
     viewOnLichess: 'Ver en Lichess',
     choosePromotion: 'Coronar a:',
-    movesLabel: 'Jugadas',
   },
   puzzlesPage: {
     title: 'Problemas',

@@ -22,7 +22,7 @@ import { buttonClass, navButtonClass } from './styles'
 
 type Feedback = 'incorrect' | null
 
-// Fully manual: the solver plays every ply of the line, both sides. No hints.
+// The solver plays their own moves; the opponent's replies play themselves. No hints.
 // A defence puzzle is one ply: any of `problem.saves` solves it.
 export function PuzzleBoard({
   problem,
@@ -89,6 +89,8 @@ export function PuzzleBoard({
   useMoveSound(boardFen)
   const turnColor = fen.split(' ')[1] === 'b' ? 'black' : 'white'
   const isLive = viewPly === ply
+  // `moves` starts with the solver's key move, so odd plies are the opponent's.
+  const opponentToMove = !saves && !finished && ply % 2 === 1
 
   function goToPly(p: number) {
     // The promotion overlay refers to the current position's squares.
@@ -118,6 +120,16 @@ export function PuzzleBoard({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [maxViewPly, pendingPromotion])
+
+  useEffect(() => {
+    if (!opponentToMove) return
+    const timer = setTimeout(() => {
+      setSelectedSquare(null)
+      setPly(ply + 1)
+      setViewPly(ply + 1)
+    }, OPPONENT_REPLY_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [opponentToMove, ply])
 
   useEffect(() => {
     if (!wrongMove) return
@@ -153,7 +165,7 @@ export function PuzzleBoard({
   )
 
   function attemptMove(from: string, to: string, promotion?: PromotionPiece): boolean {
-    if (finished || !isLive || wrongMove) return false
+    if (finished || !isLive || wrongMove || opponentToMove) return false
     // Without an explicit piece, a promotion move opens the picker instead.
     if (!promotion) {
       if (pendingPromotion) return false
@@ -217,7 +229,7 @@ export function PuzzleBoard({
   }
 
   function handleSquareClick({ square, piece }: { square: string; piece: unknown | null }) {
-    if (finished || !isLive || pendingPromotion || wrongMove) return
+    if (finished || !isLive || pendingPromotion || wrongMove || opponentToMove) return
     if (selectedSquare) {
       if (selectedSquare === square) {
         setSelectedSquare(null)
@@ -235,9 +247,6 @@ export function PuzzleBoard({
     attemptMove(pendingPromotion.from, pendingPromotion.to, promotion)
   }
 
-  // Don't spoil moves not yet reached.
-  const shownMoves = line.slice(0, maxViewPly)
-
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-center">
       {/* lg+: 3.5rem ≈ chrome around the board (padding, coordinates). */}
@@ -252,7 +261,8 @@ export function PuzzleBoard({
               options={{
                 position: boardFen,
                 boardOrientation: orientation,
-                allowDragging: !finished && isLive && !pendingPromotion && !wrongMove,
+                allowDragging:
+                  !finished && isLive && !pendingPromotion && !wrongMove && !opponentToMove,
                 onPieceDrop: handleDrop,
                 onSquareClick: handleSquareClick,
                 animationDurationInMs: BOARD_ANIMATION_DURATION_MS,
@@ -305,25 +315,7 @@ export function PuzzleBoard({
             </span>
           )}
         </div>
-        <div className="flex w-full flex-col overflow-hidden rounded border border-zinc-300 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none">
-          <p className="border-b border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
-            {s.puzzles.movesLabel}
-          </p>
-          <div className="px-3 py-2 text-base">
-            {shownMoves.length > 0 ? (
-              <MoveSequence
-                fen={problem.fen}
-                moves={shownMoves}
-                currentIndex={viewPly > 0 ? viewPly - 1 : undefined}
-                onSelectIndex={(i) => goToPly(i + 1)}
-              />
-            ) : (
-              <span className="text-sm text-zinc-500 dark:text-zinc-500">—</span>
-            )}
-          </div>
-        </div>
-
-        {!finished && isLive && (
+        {!finished && isLive && !opponentToMove && (
           <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
             {s.puzzles.toMove(turnColor)}
           </p>
@@ -406,6 +398,7 @@ export function PuzzleBoard({
 }
 
 const WRONG_MOVE_SHOWN_MS = 800
+const OPPONENT_REPLY_DELAY_MS = 500
 const POINTS_DELTA_SHOWN_MS = 2000
 const AUTO_ADVANCE_DELAY_MS = 1200
 const NAV_BUTTON_CLASS = `px-3 text-sm whitespace-nowrap disabled:pointer-events-none ${navButtonClass(false)}`
