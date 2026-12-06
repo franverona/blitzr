@@ -94,9 +94,10 @@ export const LINK_CLASS = 'text-blue-600 hover:underline dark:text-blue-400'
 export const INPUT_CLASS =
   'rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900'
 
-/** The big ◀/▶ buttons under a board (game, lesson, puzzle). */
+/** The big ◀/▶ buttons under a board (game, lesson, puzzle). Disabled keeps the frame and dims
+ *  the icon: fading the whole button left an empty grey box. */
 export function navButtonClass(active: boolean): string {
-  return `flex h-10 flex-1 items-center justify-center rounded-lg border disabled:opacity-40 ${
+  return `flex h-10 flex-1 items-center justify-center rounded-lg border disabled:cursor-default disabled:border-zinc-200 disabled:bg-transparent disabled:text-zinc-400 disabled:hover:bg-transparent dark:disabled:border-zinc-800 dark:disabled:bg-transparent dark:disabled:text-zinc-600 dark:disabled:hover:bg-transparent ${
     active
       ? 'border-accent bg-accent/20 text-zinc-900 dark:text-white'
       : 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700'
