@@ -8,7 +8,7 @@ import { DrillFilters } from './DrillFilters'
 import { submitDrillAnswer, undoDrillAnswer } from '@/app/actions'
 import { isNearBestMove, keepsForcedMate } from '@/lib/drill'
 import { getStrings } from '@/lib/i18n/strings'
-import { legalDestinations } from '@/lib/legalMoves'
+import { legalDestinations, moveBetween } from '@/lib/legalMoves'
 import { hintPieceName } from '@/lib/san'
 import { StockfishEngine } from '@/lib/stockfish/client'
 import { terminalEval } from '@/lib/stockfish/analyze'
@@ -17,6 +17,7 @@ import { REVEAL_ARROW_COLOR } from '@/lib/theme'
 import type { BlunderReason, DrillPrompt, DrillSourceType, DrillUndo } from '@/lib/types'
 import { useSettings, useMoveSound } from './SettingsProvider'
 import { LegalMoveSquare } from './LegalMoveSquare'
+import { SideToMove } from './SideToMove'
 import { ErrorText } from './ErrorText'
 import { PlanBoardButton } from './PlanBoard'
 import { PlayerAvatar } from './PlayerAvatar'
@@ -477,6 +478,7 @@ function DrillDeck({
   const revealed = feedback === 'incorrect' || hintLevel >= 2 ? revealArrows(prompt) : []
   const arrows = feedback === 'incorrect' || hintLevel >= 3 ? revealed : []
   const hintOriginSquares = new Set(hintLevel >= 2 ? revealed.map((a) => a.startSquare) : [])
+  const lastMove = committedFen ? moveBetween(prompt.fen, committedFen) : prompt.lastMove
 
   return (
     <div className={LAYOUT_CLASS}>
@@ -499,6 +501,7 @@ function DrillDeck({
                   isLegalMove={legalMoveMap.has(square)}
                   isCapture={legalMoveMap.get(square) ?? false}
                   isHintOrigin={hintOriginSquares.has(square)}
+                  isLastMove={square === lastMove?.from || square === lastMove?.to}
                 >
                   {children}
                 </LegalMoveSquare>
@@ -547,6 +550,7 @@ function DrillDeck({
             {prompt.gameLabel}
           </a>
         </div>
+        {!feedback && <SideToMove color={prompt.color} />}
         <p className="font-medium">
           {prompt.sourceType === 'deviation'
             ? s.drill.findPreparedMove

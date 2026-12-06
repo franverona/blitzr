@@ -24,6 +24,8 @@ export function getBoardColorPreset(id: string | undefined): BoardColorPreset {
 
 export const REVEAL_ARROW_COLOR = 'rgba(234, 179, 8, 0.9)'
 
+export const LAST_MOVE_SQUARE_COLOR = 'rgba(250, 204, 21, 0.4)'
+
 /** Shorter than react-chessboard's 300ms default: a captured piece stays
  *  visible under its capturer until the slide finishes. */
 export const BOARD_ANIMATION_DURATION_MS = 150

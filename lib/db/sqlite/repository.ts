@@ -24,6 +24,7 @@ import type {
   RepertoireColor,
   RepertoireNode,
 } from '../../types'
+import { tidyEcoName } from '../../ecoName'
 import type { SortDir } from '../../gameSort'
 import { applyPoints, FAIL_POINTS, type PuzzlePointsChange } from '../../puzzlePoints'
 import { ensureSchema } from './migrate'
@@ -76,7 +77,7 @@ function rowToGame(row: GamesTable): Game {
     myResult: row.my_result as Game['myResult'],
     isMine: row.is_mine === 1,
     ecoCode: row.eco_code,
-    ecoName: row.eco_name,
+    ecoName: row.eco_name && tidyEcoName(row.eco_name),
     ecoUrl: row.eco_url,
     archiveYm: row.archive_ym,
     createdAt: row.created_at,

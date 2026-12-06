@@ -6,6 +6,7 @@ import {
   evalBarPercent,
   findBlunders,
   formatEval,
+  formatEvalBar,
   formatSwing,
   whiteToMove,
   winDropFromEqual,
@@ -96,6 +97,14 @@ describe('biggestBlunder', () => {
       { ply: 5, moveSan: 'c', evalBefore: cp(0), evalAfter: cp(0), swingCp: 400, winDrop: 30 },
     ]
     expect(biggestBlunder(blunders)?.ply).toBe(3)
+  })
+})
+
+describe('formatEvalBar', () => {
+  it('drops the sign, and the decimal from 10 pawns up', () => {
+    expect(formatEvalBar(cp(-143))).toBe('1.4')
+    expect(formatEvalBar(cp(1234))).toBe('12')
+    expect(formatEvalBar(mate(-2))).toBe('M2')
   })
 })
 

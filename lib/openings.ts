@@ -113,7 +113,7 @@ export function buildOpeningFamilies(
     const label = game.ecoName ? ecoFamilyLabel(game.ecoName) : unknownOpeningLabel(locale)
     family.labelCounts.set(label, (family.labelCounts.get(label) ?? 0) + 1)
 
-    const lineKey = game.ecoName ?? 'Unknown'
+    const lineKey = game.ecoName ?? unknownOpeningLabel(locale)
     if (!family.lines.has(lineKey)) {
       family.lines.set(lineKey, { ecoUrl: game.ecoUrl, acc: emptyScore() })
     }

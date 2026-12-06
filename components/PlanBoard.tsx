@@ -5,8 +5,9 @@ import { Chessboard } from 'react-chessboard'
 import { BoardCoordinates } from './BoardCoordinates'
 import { Dialog } from './Dialog'
 import { getStrings } from '@/lib/i18n/strings'
+import { moveBetween } from '@/lib/legalMoves'
 import { buildPositions } from '@/lib/positions'
-import { BOARD_ANIMATION_DURATION_MS } from '@/lib/theme'
+import { BOARD_ANIMATION_DURATION_MS, LAST_MOVE_SQUARE_COLOR } from '@/lib/theme'
 import { useSettings } from './SettingsProvider'
 import { buttonClass } from './styles'
 
@@ -27,6 +28,7 @@ export function PlanBoard({
   setPly: (updater: number | ((ply: number) => number)) => void
 }) {
   const positions = buildPositions(fenBefore, moves)
+  const lastMove = moveBetween(positions[ply - 1], positions[ply])
   const lastPly = positions.length - 1
   // Unique id required: multiple boards on one page crash otherwise.
   const boardId = useId()
@@ -52,6 +54,12 @@ export function PlanBoard({
               darkSquareStyle: { backgroundColor: boardColors.dark },
               lightSquareStyle: { backgroundColor: boardColors.light },
               pieces: boardColors.pieces,
+              squareStyles: lastMove
+                ? {
+                    [lastMove.from]: { backgroundColor: LAST_MOVE_SQUARE_COLOR },
+                    [lastMove.to]: { backgroundColor: LAST_MOVE_SQUARE_COLOR },
+                  }
+                : undefined,
             }}
           />
         </div>

@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { getPuzzlePoints, getSolvedPuzzleIds } from '../actions'
 import { MiniBoard } from '@/components/MiniBoard'
+import { SideToMove } from '@/components/SideToMove'
 import {
   PuzzleFilters,
   type PuzzleColorFilter,
@@ -14,6 +15,7 @@ import { allMateProblems } from '@/lib/puzzleSet'
 import { getTrainingOrientation, resolveOrientation } from '@/lib/theme'
 import { Badge } from '@/components/Badge'
 import { PageHeader } from '@/components/PageHeader'
+import { Pagination } from '@/components/Pagination'
 import { PuzzlePoints } from '@/components/PuzzlePoints'
 import { buttonClass } from '@/components/styles'
 
@@ -151,7 +153,9 @@ export default async function PuzzlesPage({
                       boardOrientation={resolveOrientation(orientation, puzzleColorToMove(problem))}
                     />
                     <div className="mt-1.5 flex items-center justify-between gap-2">
-                      <p className="text-xs text-zinc-600 dark:text-zinc-400">#{problem.id}</p>
+                      <p className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                        <SideToMove color={puzzleColorToMove(problem)} compact />#{problem.id}
+                      </p>
                       <div className="flex items-center gap-1">
                         {isSolved && (
                           <span
@@ -184,46 +188,22 @@ export default async function PuzzlesPage({
             </div>
           )}
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-4 text-sm">
-              <PageLink page={page - 1} filters={pageFilters} disabled={page <= 1}>
-                {s.puzzlesPage.pagePrevious}
-              </PageLink>
-              <span className="text-zinc-600 dark:text-zinc-400">
-                {s.puzzlesPage.pageOf(page, totalPages)}
-              </span>
-              <PageLink page={page + 1} filters={pageFilters} disabled={page >= totalPages}>
-                {s.puzzlesPage.pageNext}
-              </PageLink>
-            </div>
-          )}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            href={(p) => pageHref(p, pageFilters)}
+            className="justify-center"
+          />
         </>
       )}
     </div>
   )
 }
 
-function PageLink({
-  page,
-  filters,
-  disabled,
-  children,
-}: {
-  page: number
-  filters: Omit<PuzzlesSearchParams, 'page'>
-  disabled: boolean
-  children: React.ReactNode
-}) {
-  if (disabled) {
-    return <span className="text-zinc-300 dark:text-zinc-700">{children}</span>
-  }
+function pageHref(page: number, filters: Omit<PuzzlesSearchParams, 'page'>): string {
   const params = new URLSearchParams({ page: String(page) })
   for (const [key, value] of Object.entries(filters)) {
     if (value) params.set(key, value)
   }
-  return (
-    <Link href={`/puzzles?${params}`} className="hover:underline">
-      {children}
-    </Link>
-  )
+  return `/puzzles?${params}`
 }

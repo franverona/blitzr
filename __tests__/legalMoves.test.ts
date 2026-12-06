@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { legalDestinations } from '@/lib/legalMoves'
+import { legalDestinations, moveBetween } from '@/lib/legalMoves'
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
@@ -43,5 +43,25 @@ describe('legalDestinations', () => {
       ]),
     )
     expect(destinations).toHaveLength(3)
+  })
+})
+
+describe('moveBetween', () => {
+  const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1'
+
+  it('finds the move joining two positions', () => {
+    expect(moveBetween(START_FEN, AFTER_E4)).toEqual({ from: 'e2', to: 'e4' })
+  })
+
+  it('reports castling as the king move', () => {
+    const before = 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1'
+    const after = 'r3k2r/8/8/8/8/8/8/R4RK1 b kq - 1 1'
+    expect(moveBetween(before, after)).toEqual({ from: 'e1', to: 'g1' })
+  })
+
+  it('returns null without a previous position or when no single move joins them', () => {
+    expect(moveBetween(undefined, START_FEN)).toBeNull()
+    expect(moveBetween(START_FEN, START_FEN)).toBeNull()
+    expect(moveBetween('not a fen', AFTER_E4)).toBeNull()
   })
 })

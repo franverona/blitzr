@@ -1,3 +1,5 @@
+import { LAST_MOVE_SQUARE_COLOR } from '@/lib/theme'
+
 // squareRenderer replaces squareStyles entirely, so selection is drawn here too.
 export function LegalMoveSquare({
   children,
@@ -6,6 +8,7 @@ export function LegalMoveSquare({
   isCapture,
   isHintOrigin,
   isWrongMove,
+  isLastMove,
 }: {
   children?: React.ReactNode
   isSelected: boolean
@@ -15,10 +18,20 @@ export function LegalMoveSquare({
   isHintOrigin?: boolean
   /** A wrong puzzle move, shown before it's taken back. */
   isWrongMove?: boolean
+  /** The from/to squares of the move that led here. */
+  isLastMove?: boolean
 }) {
+  const highlight = isSelected
+    ? 'bg-yellow-300/40'
+    : isWrongMove
+      ? 'bg-rose-500/45'
+      : isHintOrigin
+        ? 'bg-sky-400/40'
+        : ''
   return (
     <div
-      className={`relative h-full w-full ${isSelected ? 'bg-yellow-300/40' : isWrongMove ? 'bg-rose-500/45' : isHintOrigin ? 'bg-sky-400/40' : ''}`}
+      className={`relative h-full w-full ${highlight}`}
+      style={!highlight && isLastMove ? { backgroundColor: LAST_MOVE_SQUARE_COLOR } : undefined}
     >
       {children}
       {isLegalMove && !isCapture && (

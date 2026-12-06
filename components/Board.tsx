@@ -9,13 +9,14 @@ import { buildPositionChecklist, findingMarks } from '@/lib/checklist'
 import { whiteToMove } from '@/lib/drill'
 import { gameEndBadges } from '@/lib/gameEnd'
 import { getStrings } from '@/lib/i18n/strings'
-import { legalDestinations } from '@/lib/legalMoves'
+import { legalDestinations, moveBetween } from '@/lib/legalMoves'
 import { formatMaterialDiff, materialDiff } from '@/lib/material'
 import {
   BOARD_ANIMATION_DURATION_MS,
   CHECKLIST_ARROW_COLOR,
   CHECKLIST_SQUARE_COLOR,
   GAME_END_SQUARE_COLORS,
+  LAST_MOVE_SQUARE_COLOR,
   REVEAL_ARROW_COLOR,
 } from '@/lib/theme'
 import type { PositionEval } from '@/lib/types'
@@ -74,6 +75,7 @@ export function BoardView({
     setPly,
     exploring,
     explorePly,
+    explorePositions,
     displayFen,
     exitExploring,
     attemptExploreMove,
@@ -226,13 +228,19 @@ export function BoardView({
       return square ? [{ square, variant: b.variant, label: s.board.endReasons[b.reason] }] : []
     })
   }, [displayFen, exploring, ply, positions.length, finalResults, s])
+  const previousFen = exploring ? explorePositions[explorePly - 1] : positions[ply - 1]
+  const lastMove = useMemo(() => moveBetween(previousFen, displayFen), [previousFen, displayFen])
   const boardSquareStyles = useMemo(() => {
-    const styles = { ...checklistSquareStyles.styles }
+    const styles: Record<string, React.CSSProperties> = {}
+    for (const square of lastMove ? [lastMove.from, lastMove.to] : []) {
+      styles[square] = { backgroundColor: LAST_MOVE_SQUARE_COLOR }
+    }
+    Object.assign(styles, checklistSquareStyles.styles)
     for (const badge of gameEndBadgeList) {
       styles[badge.square] = { backgroundColor: GAME_END_SQUARE_COLORS[badge.variant] }
     }
     return styles
-  }, [checklistSquareStyles.styles, gameEndBadgeList])
+  }, [checklistSquareStyles.styles, gameEndBadgeList, lastMove])
 
   // Only animate single-step moves; multi-ply jumps flicker. Switching between
   // recorded and explore modes counts as a jump.
@@ -324,6 +332,7 @@ export function BoardView({
                             isSelected={square === selectedSquare}
                             isLegalMove={legalMoveMap.has(square)}
                             isCapture={legalMoveMap.get(square) ?? false}
+                            isLastMove={square === lastMove?.from || square === lastMove?.to}
                           >
                             {children}
                           </LegalMoveSquare>

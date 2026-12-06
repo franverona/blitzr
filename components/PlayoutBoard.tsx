@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import { getStrings } from '@/lib/i18n/strings'
-import { legalDestinations } from '@/lib/legalMoves'
+import { legalDestinations, moveBetween } from '@/lib/legalMoves'
 import { buildPositions } from '@/lib/positions'
 import { StockfishEngine } from '@/lib/stockfish/client'
 import type { MyColor } from '@/lib/types'
@@ -258,6 +258,7 @@ export function PlayoutBoard({
   }
 
   const shownPly = viewPly ?? movesSan.length
+  const lastMove = moveBetween(positions[shownPly - 1], shownFen)
   const goTo = (p: number) => {
     setSelectedSquare(null)
     setViewPly(p >= movesSan.length ? null : Math.max(0, p))
@@ -363,6 +364,7 @@ export function PlayoutBoard({
                   isSelected={square === selectedSquare}
                   isLegalMove={legalMoveMap.has(square)}
                   isCapture={legalMoveMap.get(square) ?? false}
+                  isLastMove={square === lastMove?.from || square === lastMove?.to}
                 >
                   {children}
                 </LegalMoveSquare>

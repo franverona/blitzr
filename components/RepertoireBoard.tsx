@@ -2,13 +2,12 @@
 
 import { useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
-import Link from 'next/link'
 import { Chessboard } from 'react-chessboard'
 import { BoardCoordinates } from './BoardCoordinates'
 import { addRepertoireMove, deleteRepertoireMove, listRepertoire } from '@/app/actions'
 import { whiteToMove } from '@/lib/drill'
 import { getStrings } from '@/lib/i18n/strings'
-import { legalDestinations } from '@/lib/legalMoves'
+import { legalDestinations, moveBetween } from '@/lib/legalMoves'
 import { START_FEN } from '@/lib/positions'
 import { buildRepertoireIndex } from '@/lib/repertoire'
 import { describeBlunderReason, detectBlunderReason } from '@/lib/tactics'
@@ -21,8 +20,9 @@ import { RepertoireTree } from './RepertoireTree'
 import { Dialog } from './Dialog'
 import { ErrorText } from './ErrorText'
 import { IconButton } from './IconButton'
-import { ModeTabs } from './RepertoireQuiz'
-import { buttonClass, chipClass } from './styles'
+import { NavButton, NavIcon } from './BoardNavControls'
+import { ColorSwitch, ModeTabs } from './RepertoireQuiz'
+import { buttonClass } from './styles'
 
 export function RepertoireBoard({
   color,
@@ -97,6 +97,7 @@ export function RepertoireBoard({
     () => new Map(legalMoves.map((m) => [m.to, m.isCapture])),
     [legalMoves],
   )
+  const lastMove = useMemo(() => moveBetween(parentFen, currentFen), [parentFen, currentFen])
 
   function attemptMove(from: string, to: string): boolean {
     const currentPath = pathRef.current
@@ -211,6 +212,7 @@ export function RepertoireBoard({
                     isSelected={square === selectedSquare}
                     isLegalMove={legalMoveMap.has(square)}
                     isCapture={legalMoveMap.get(square) ?? false}
+                    isLastMove={square === lastMove?.from || square === lastMove?.to}
                   >
                     {children}
                   </LegalMoveSquare>
@@ -231,36 +233,31 @@ export function RepertoireBoard({
             <h1 className="text-base font-semibold">{s.repertoire.title}</h1>
             <HelpButton />
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            <div className="flex gap-2">
-              <ModeTabs color={color} quiz={false} />
-            </div>
-            <div className="flex gap-2">
-              <ColorTab color="white" active={color === 'white'} />
-              <ColorTab color="black" active={color === 'black'} />
-            </div>
+          <ModeTabs color={color} quiz={false} />
+          <div>
+            <ColorSwitch color={color} quiz={false} />
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <button
+        <div className="flex items-center gap-2 text-sm">
+          <NavButton
             onClick={() => setPath([])}
             disabled={path.length === 0}
-            className={buttonClass({ size: 'sm' })}
+            label={s.board.navLabels.start}
           >
-            {s.repertoire.start}
-          </button>
-          <button
+            <NavIcon d="M7 5v14M18 6l-6 6 6 6" />
+          </NavButton>
+          <NavButton
             onClick={() => setPath((p) => p.slice(0, -1))}
             disabled={path.length === 0}
-            className={buttonClass({ size: 'sm' })}
+            label={s.board.navLabels.previous}
           >
-            {s.repertoire.back}
-          </button>
+            <NavIcon d="M15 6l-6 6 6 6" />
+          </NavButton>
           <button
             onClick={handleDelete}
             disabled={!currentNode || deleting}
-            className={buttonClass({ variant: 'danger', size: 'sm' })}
+            className={`h-10 shrink-0 ${buttonClass({ variant: 'danger', size: 'sm' })}`}
           >
             {s.repertoire.deleteLine}
           </button>
@@ -319,15 +316,6 @@ export function RepertoireBoard({
         )}
       </div>
     </div>
-  )
-}
-
-function ColorTab({ color, active }: { color: RepertoireColor; active: boolean }) {
-  const s = getStrings()
-  return (
-    <Link href={`/repertoire?color=${color}`} className={chipClass(active)}>
-      {s.common.color[color]}
-    </Link>
   )
 }
 
