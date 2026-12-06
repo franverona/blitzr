@@ -110,13 +110,8 @@ export function LessonPractice({
           sidebarMaxWidthClassName="lg:max-w-xs xl:max-w-sm"
           showMaterial={false}
           sidebarHeader={header}
-          sidebarExtra={
-            // Splits the column's height with the move list.
-            <div className="flex min-h-0 flex-col gap-4 lg:flex-1">
-              <BoardNavControls />
-              <MoveExplanation moves={lesson.moves} />
-            </div>
-          }
+          sidebarTop={<MoveExplanation moves={lesson.moves} />}
+          sidebarExtra={<BoardNavControls />}
         />
       ) : mode === 'quiz' ? (
         <LessonQuiz
