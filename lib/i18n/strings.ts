@@ -282,6 +282,7 @@ const en = {
     perGame: (rate: number, games: number) => `${rate.toFixed(1)} blunders per game (${games})`,
     score: (pct: number, games: number) => `${pct}% score (${games})`,
     worstBlunders: 'Worst blunders',
+    worstHeaders: { game: 'Game', move: 'Move', eval: 'Evaluation', details: 'What happened' },
     punishTitle: 'Punishing their blunders',
     punishTooltip:
       "Your opponents' blunders that you got a move to answer, and how often your reply was good or better — the same bar as a missed-punishment drill card",
@@ -298,10 +299,10 @@ const en = {
       thrown === 0
         ? `None of your ${analyzed} analyzed ${analyzed === 1 ? 'game' : 'games'} — every winning position was won.`
         : `${thrown} of your ${analyzed} analyzed ${analyzed === 1 ? 'game' : 'games'} reached a winning position and still slipped away.`,
+    headers: { game: 'Game', peak: 'Best position', slip: 'Slipped with', result: 'Result' },
     peak: (evaluation: string, move: string | null) =>
-      move ? `Peaked at ${evaluation} after ${move}` : `Peaked at ${evaluation} from the start`,
-    throwMove: (move: string) => `slipped with ${move}`,
-    playOut: 'play it out against the bot',
+      move ? `${evaluation} after ${move}` : `${evaluation} from the start`,
+    playOut: 'Play it out against the bot',
     result: { draw: 'Drawn', loss: 'Lost' },
   },
   evalHelp: {
@@ -1173,6 +1174,7 @@ const es: Strings = {
       `${rate.toFixed(1)} errores graves por partida (${games})`,
     score: (pct: number, games: number) => `${pct}% de puntos (${games})`,
     worstBlunders: 'Peores errores',
+    worstHeaders: { game: 'Partida', move: 'Jugada', eval: 'Evaluación', details: 'Qué pasó' },
     punishTitle: 'Castigar sus errores',
     punishTooltip:
       'Los errores graves de tus rivales a los que pudiste responder, y cuántas veces tu respuesta fue buena o mejor — el mismo criterio que una tarjeta de error sin castigar',
@@ -1189,10 +1191,15 @@ const es: Strings = {
       thrown === 0
         ? `Ninguna de tus ${analyzed} ${analyzed === 1 ? 'partida analizada' : 'partidas analizadas'} — ganaste cada posición ganadora.`
         : `${thrown} de tus ${analyzed} ${analyzed === 1 ? 'partida analizada' : 'partidas analizadas'} llegaron a una posición ganadora y aun así se escaparon.`,
+    headers: {
+      game: 'Partida',
+      peak: 'Mejor posición',
+      slip: 'Se escapó con',
+      result: 'Resultado',
+    },
     peak: (evaluation: string, move: string | null) =>
-      move ? `Máximo de ${evaluation} tras ${move}` : `Máximo de ${evaluation} desde el inicio`,
-    throwMove: (move: string) => `se escapó con ${move}`,
-    playOut: 'juégala contra el bot',
+      move ? `${evaluation} tras ${move}` : `${evaluation} desde el inicio`,
+    playOut: 'Juégala contra el bot',
     result: { draw: 'Tablas', loss: 'Derrota' },
   },
   evalHelp: {
