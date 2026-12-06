@@ -23,26 +23,32 @@ export function BotPlayout({
   initialFen,
   myColor,
   elo,
+  header,
 }: {
   gameId: string
   ply: number
   initialFen: string
   myColor: MyColor
   elo: BotElo
+  /** At the top of the sidebar. */
+  header: React.ReactNode
 }) {
   const s = getStrings()
   const router = useRouter()
 
   // Changing it reloads the page, so it's locked mid-game rather than discarding the game.
-  const strengthPicker = (inProgress: boolean) => (
-    <BotStrengthSelect
-      value={elo}
-      locked={inProgress}
-      onChange={(level) => {
-        startRouteProgress()
-        router.push(`/games/${gameId}/play?ply=${ply}&elo=${level}`)
-      }}
-    />
+  const sidebarTop = (inProgress: boolean) => (
+    <div className="flex flex-col gap-3">
+      {header}
+      <BotStrengthSelect
+        value={elo}
+        locked={inProgress}
+        onChange={(level) => {
+          startRouteProgress()
+          router.push(`/games/${gameId}/play?ply=${ply}&elo=${level}`)
+        }}
+      />
+    </div>
   )
 
   // Saved once it ends, unless the user never moved (the server refuses those too).
@@ -77,16 +83,16 @@ export function BotPlayout({
       engineOptions={botUciOptions(elo)}
       movetimeMs={botMovetimeMs(elo)}
       allowResign
-      sidebar={{ top: strengthPicker, className: 'lg:max-w-xs xl:max-w-sm' }}
+      sidebar={{ top: sidebarTop, className: 'lg:max-w-xs xl:max-w-sm' }}
       messages={{
         thinking: s.playBot.thinking,
         won: s.playBot.won,
         drawn: s.playBot.drawn,
         lost: s.playBot.lost,
       }}
-      // lg+: 5.5rem ≈ the one-line header and the coordinates under the board. The width caps
-      // leave the sidebar its room; height is what binds on a 13" laptop.
-      boardMaxWidthClassName="max-w-160 lg:max-w-[min(42rem,calc(100dvh-5.5rem))] xl:max-w-[min(50rem,calc(100dvh-5.5rem))] 2xl:max-w-[min(56rem,calc(100dvh-5.5rem))]"
+      // lg+: 3.5rem ≈ the padding and the coordinates under the board. The width caps leave the
+      // sidebar its room; height is what binds on a 13" laptop.
+      boardMaxWidthClassName="max-w-160 lg:max-w-[min(42rem,calc(100dvh-3.5rem))] xl:max-w-[min(50rem,calc(100dvh-3.5rem))] 2xl:max-w-[min(56rem,calc(100dvh-3.5rem))]"
     />
   )
 }

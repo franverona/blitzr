@@ -440,27 +440,69 @@ export function PlayoutBoard({
               <NavIcon d="M17 5v14M6 6l6 6-6 6" />
             </NavButton>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             {allowResign && !outcome && (
               <>
-                <NavButton
+                <ActionButton
                   onClick={handleTakeBack}
                   disabled={!canTakeBack}
                   label={s.playBot.takeBack}
-                >
-                  <NavIcon d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
-                </NavButton>
-                <NavButton onClick={handleResign} disabled={false} label={s.playBot.resign}>
-                  <NavIcon d="M5 21V4h12l-2 4 2 4H5" />
-                </NavButton>
+                  icon="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"
+                />
+                <ActionButton
+                  onClick={handleResign}
+                  variant="danger"
+                  label={s.playBot.resign}
+                  icon="M5 21V4h12l-2 4 2 4H5"
+                />
               </>
             )}
-            <NavButton onClick={handleRestart} disabled={false} label={s.playBot.restart}>
-              <NavIcon d="M3 12a9 9 0 1 0 3-6.7M3 3v5h5" />
-            </NavButton>
+            {/* Mid-game it throws the game away; once it's over, it's the next thing to do. */}
+            <ActionButton
+              onClick={handleRestart}
+              variant={outcome ? 'primary' : allowResign ? 'danger' : 'secondary'}
+              label={s.playBot.restart}
+              icon="M3 12a9 9 0 1 0 3-6.7M3 3v5h5"
+            />
           </div>
         </div>
       </div>
     </div>
+  )
+}
+
+function ActionButton({
+  onClick,
+  disabled = false,
+  variant = 'secondary',
+  label,
+  icon,
+}: {
+  onClick: () => void
+  disabled?: boolean
+  variant?: 'secondary' | 'primary' | 'danger'
+  label: string
+  icon: string
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap ${buttonClass({ variant })}`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="size-4 shrink-0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <path d={icon} />
+      </svg>
+      {label}
+    </button>
   )
 }
