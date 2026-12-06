@@ -300,6 +300,7 @@ const en = {
     perGame: (rate: number, games: number) => `${rate.toFixed(1)} blunders per game (${games})`,
     score: (pct: number, games: number) => `${pct}% score (${games})`,
     worstBlunders: 'Worst blunders',
+    worstHeaders: { game: 'Game', move: 'Move', eval: 'Evaluation', details: 'What happened' },
     punishTitle: 'Punishing their blunders',
     punishTooltip:
       "Your opponents' blunders that you got a move to answer, and how often your reply was good or better — the same bar as a missed-punishment drill card",
@@ -316,10 +317,10 @@ const en = {
       thrown === 0
         ? `None of your ${analyzed} analyzed ${analyzed === 1 ? 'game' : 'games'} — every winning position was won.`
         : `${thrown} of your ${analyzed} analyzed ${analyzed === 1 ? 'game' : 'games'} reached a winning position and still slipped away.`,
+    headers: { game: 'Game', peak: 'Best position', slip: 'Slipped with', result: 'Result' },
     peak: (evaluation: string, move: string | null) =>
-      move ? `Peaked at ${evaluation} after ${move}` : `Peaked at ${evaluation} from the start`,
-    throwMove: (move: string) => `slipped with ${move}`,
-    playOut: 'play it out against the bot',
+      move ? `${evaluation} after ${move}` : `${evaluation} from the start`,
+    playOut: 'Play it out against the bot',
     result: { draw: 'Drawn', loss: 'Lost' },
   },
   evalHelp: {
@@ -331,11 +332,11 @@ const en = {
       },
       {
         term: '+1.4 / -0.8',
-        body: '— how far ahead White (positive) or Black (negative) is, in a "pawns of advantage" unit. It blends material and position into one number, so +1.4 doesn\'t mean a literal extra pawn — just an edge worth about that much.',
+        body: '— how far ahead you (positive) or your opponent (negative) are, whichever color you played, in a "pawns of advantage" unit. It blends material and position into one number, so +1.4 doesn\'t mean a literal extra pawn — just an edge worth about that much.',
       },
       {
         term: 'M7 / -M3',
-        body: '— a forced checkmate in that many moves, found no matter how the other side responds. Once mate is found, the pawn number stops applying entirely.',
+        body: '— a forced checkmate in that many moves, found no matter how the other side responds: M7 is yours to deliver, -M3 is against you. Once mate is found, the pawn number stops applying entirely.',
       },
       {
         term: 'Blunder',
@@ -753,12 +754,15 @@ const en = {
     title: 'Blunders',
     summary: (blunders: number, analyzed: number, total: number) =>
       `${blunders} ${blunders === 1 ? 'blunder' : 'blunders'} across ${analyzed} of ${total} synced games analyzed by Stockfish.`,
+    jumpTo: 'Jump to',
+    breakdown: 'Breakdown',
   },
   dateRangeFilter: {
     from: 'From',
     to: 'To',
     clear: 'Clear',
     presets: {
+      allTime: 'All time',
       today: 'Today',
       last3Days: 'Last 3 days',
       lastWeek: 'Last week',
@@ -1199,6 +1203,7 @@ const es: Strings = {
       `${rate.toFixed(1)} errores graves por partida (${games})`,
     score: (pct: number, games: number) => `${pct}% de puntos (${games})`,
     worstBlunders: 'Peores errores',
+    worstHeaders: { game: 'Partida', move: 'Jugada', eval: 'Evaluación', details: 'Qué pasó' },
     punishTitle: 'Castigar sus errores',
     punishTooltip:
       'Los errores graves de tus rivales a los que pudiste responder, y cuántas veces tu respuesta fue buena o mejor — el mismo criterio que una tarjeta de error sin castigar',
@@ -1215,10 +1220,15 @@ const es: Strings = {
       thrown === 0
         ? `Ninguna de tus ${analyzed} ${analyzed === 1 ? 'partida analizada' : 'partidas analizadas'} — ganaste cada posición ganadora.`
         : `${thrown} de tus ${analyzed} ${analyzed === 1 ? 'partida analizada' : 'partidas analizadas'} llegaron a una posición ganadora y aun así se escaparon.`,
+    headers: {
+      game: 'Partida',
+      peak: 'Mejor posición',
+      slip: 'Se escapó con',
+      result: 'Resultado',
+    },
     peak: (evaluation: string, move: string | null) =>
-      move ? `Máximo de ${evaluation} tras ${move}` : `Máximo de ${evaluation} desde el inicio`,
-    throwMove: (move: string) => `se escapó con ${move}`,
-    playOut: 'juégala contra el bot',
+      move ? `${evaluation} tras ${move}` : `${evaluation} desde el inicio`,
+    playOut: 'Juégala contra el bot',
     result: { draw: 'Tablas', loss: 'Derrota' },
   },
   evalHelp: {
@@ -1230,11 +1240,11 @@ const es: Strings = {
       },
       {
         term: '+1.4 / -0.8',
-        body: 'cuánta ventaja tienen las blancas (positivo) o las negras (negativo), en una unidad de "peones de ventaja". Combina material y posición en un solo número, así que +1.4 no significa un peón extra literal — solo una ventaja de ese orden.',
+        body: 'cuánta ventaja tienes tú (positivo) o tu rival (negativo), jugaras con el color que jugaras, en una unidad de "peones de ventaja". Combina material y posición en un solo número, así que +1.4 no significa un peón extra literal — solo una ventaja de ese orden.',
       },
       {
         term: 'M7 / -M3',
-        body: 'un jaque mate forzado en esa cantidad de jugadas, sin importar cómo responda el rival. Una vez que se encuentra el mate, el número en peones deja de aplicarse por completo.',
+        body: 'un jaque mate forzado en esa cantidad de jugadas, sin importar cómo responda el rival: M7 lo das tú, -M3 te lo dan a ti. Una vez que se encuentra el mate, el número en peones deja de aplicarse por completo.',
       },
       {
         term: 'Error grave',
@@ -1659,12 +1669,15 @@ const es: Strings = {
     title: 'Errores',
     summary: (blunders: number, analyzed: number, total: number) =>
       `${blunders} ${blunders === 1 ? 'error' : 'errores'} en ${analyzed} de ${total} partidas sincronizadas analizadas por Stockfish.`,
+    jumpTo: 'Ir a',
+    breakdown: 'Desglose',
   },
   dateRangeFilter: {
     from: 'Desde',
     to: 'Hasta',
     clear: 'Borrar',
     presets: {
+      allTime: 'Todo',
       today: 'Hoy',
       last3Days: 'Últimos 3 días',
       lastWeek: 'Última semana',

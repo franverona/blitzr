@@ -301,6 +301,7 @@ export interface WorstBlunder {
   gameLabel: string
   /** The game's starting position, for move numbers. */
   initialFen: string
+  myColor: MyColor
   ply: number
   moveSan: string
   swingCp: number
@@ -359,6 +360,7 @@ export interface ThrownWin {
   gameId: string
   gameLabel: string
   initialFen: string
+  myColor: MyColor
   result: 'draw' | 'loss'
   /** Position index (0 = start) where the user's win chance peaked; the move before it is `moveSan`. */
   peakPly: number
