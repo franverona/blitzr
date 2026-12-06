@@ -23,10 +23,7 @@ export default async function PuzzlePage({ params }: { params: Promise<{ id: str
 
   const header = (
     <div className="flex flex-col gap-1">
-      <Link
-        href="/puzzles"
-        className="w-fit text-xs text-zinc-600 hover:underline dark:text-zinc-400"
-      >
+      <Link href="/puzzles" className={`w-fit text-sm ${LINK_CLASS}`}>
         {s.puzzlesPage.backToList}
       </Link>
       <div className="flex flex-wrap items-center gap-2">
