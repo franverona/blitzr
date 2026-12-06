@@ -48,18 +48,7 @@ export interface ArchiveSyncStatus {
   syncedAt: string
 }
 
-export interface OpeningLine {
-  ecoName: string
-  ecoUrl: string | null
-  games: number
-  wins: number
-  draws: number
-  losses: number
-}
-
-export interface OpeningFamily {
-  ecoCode: string | null
-  label: string
+export interface OpeningStats {
   games: number
   wins: number
   draws: number
@@ -71,6 +60,18 @@ export interface OpeningFamily {
   /** Games with an accuracy (analyzed), and their mean own-side accuracy; null with none. */
   analyzedGames: number
   avgAccuracy: number | null
+}
+
+export interface OpeningLine extends OpeningStats {
+  ecoName: string
+  ecoUrl: string | null
+}
+
+export interface OpeningFamily extends OpeningStats {
+  ecoCode: string | null
+  label: string
+  /** The moves all its games open with, set only when another family shares its label. */
+  firstMoves: string[] | null
   lines: OpeningLine[]
 }
 
