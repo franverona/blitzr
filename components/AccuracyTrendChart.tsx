@@ -16,7 +16,6 @@ const PAD_TOP = 10
 const PAD_BOTTOM = 26
 const PLOT_WIDTH = WIDTH - PAD_LEFT - PAD_RIGHT
 const PLOT_HEIGHT = HEIGHT - PAD_TOP - PAD_BOTTOM
-const GRID_VALUES = [0, 50, 100]
 const BASELINE_Y = HEIGHT - PAD_BOTTOM
 
 // Only a few reference dates, since the x-axis is game index.
@@ -27,8 +26,14 @@ function xFor(index: number, count: number): number {
   return PAD_LEFT + (index / (count - 1)) * PLOT_WIDTH
 }
 
-function yFor(accuracy: number): number {
-  return PAD_TOP + (1 - accuracy / 100) * PLOT_HEIGHT
+/** The y-axis floor: zoomed to the data (in steps of 10), since most games sit well above 50%. */
+function yAxisMin(points: AccuracyTrendPoint[]): number {
+  const lowest = Math.min(...points.map((p) => p.accuracy))
+  return Math.max(0, Math.min(80, Math.floor((lowest - 5) / 10) * 10))
+}
+
+function yFor(accuracy: number, yMin: number): number {
+  return PAD_TOP + (1 - (accuracy - yMin) / (100 - yMin)) * PLOT_HEIGHT
 }
 
 /** `X_TICK_COUNT` evenly spaced indices including first and last. */
@@ -54,6 +59,8 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
 
   const averages = useMemo(() => rollingAverageAccuracy(points), [points])
   const xTicks = useMemo(() => xTickIndices(points.length), [points.length])
+  const yMin = useMemo(() => (points.length > 0 ? yAxisMin(points) : 0), [points])
+  const gridValues = [yMin, (yMin + 100) / 2, 100]
 
   // Reset hover when the date filter changes `points`, or a stale index could
   // overrun a shorter series. Done during render rather than in an effect.
@@ -68,7 +75,7 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
   }
 
   const linePath = averages
-    .map((avg, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i, points.length)} ${yFor(avg)}`)
+    .map((avg, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i, points.length)} ${yFor(avg, yMin)}`)
     .join(' ')
   const areaPath = `${linePath} L ${xFor(points.length - 1, points.length)} ${BASELINE_Y} L ${xFor(0, points.length)} ${BASELINE_Y} Z`
 
@@ -118,20 +125,20 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
           onMouseMove={handleMove}
           onMouseLeave={() => setHoverIndex(null)}
         >
-          {GRID_VALUES.map((value) => (
+          {gridValues.map((value) => (
             <g key={value}>
               <line
                 x1={PAD_LEFT}
                 x2={WIDTH - PAD_RIGHT}
-                y1={yFor(value)}
-                y2={yFor(value)}
+                y1={yFor(value, yMin)}
+                y2={yFor(value, yMin)}
                 className="stroke-zinc-200 dark:stroke-zinc-800"
                 strokeWidth={1}
                 vectorEffect="non-scaling-stroke"
               />
               <text
                 x={PAD_LEFT - 6}
-                y={yFor(value)}
+                y={yFor(value, yMin)}
                 textAnchor="end"
                 dominantBaseline="middle"
                 className="fill-zinc-500 text-[7px]"
@@ -186,9 +193,9 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
                   <circle
                     key={p.gameId}
                     cx={xFor(i, points.length)}
-                    cy={yFor(p.accuracy)}
-                    r={2.5}
-                    className="fill-zinc-500/70"
+                    cy={yFor(p.accuracy, yMin)}
+                    r={2}
+                    className="fill-zinc-500/35"
                   />
                 ),
             )}
@@ -206,7 +213,7 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
               />
               <circle
                 cx={xFor(hoverIndex, points.length)}
-                cy={yFor(hovered.accuracy)}
+                cy={yFor(hovered.accuracy, yMin)}
                 r={4}
                 className="fill-accent stroke-zinc-50 dark:stroke-zinc-950"
                 strokeWidth={2}
