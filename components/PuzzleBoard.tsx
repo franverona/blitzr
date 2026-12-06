@@ -19,7 +19,8 @@ import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
 import { ErrorText } from './ErrorText'
 import { PuzzlePoints } from './PuzzlePoints'
 import { SideToMove } from './SideToMove'
-import { buttonClass, navButtonClass } from './styles'
+import { NavButton, NavIcon } from './BoardNavControls'
+import { buttonClass } from './styles'
 
 type Feedback = 'incorrect' | null
 
@@ -360,7 +361,7 @@ export function PuzzleBoard({
           </ErrorText>
         )}
 
-        <div className="flex flex-wrap gap-2">
+        {!finished && (
           <button
             onClick={() => {
               setPendingPromotion(null)
@@ -370,29 +371,40 @@ export function PuzzleBoard({
               // Only queues it for a retry on Today, so a failed save just loses that.
               markPuzzleRevealed(problem.id).catch(console.error)
             }}
-            disabled={finished}
-            className={NAV_BUTTON_CLASS}
+            className={`self-start ${buttonClass()}`}
           >
             {s.puzzles.reveal}
           </button>
-          <button
+        )}
+        <div className="flex items-center gap-2">
+          <NavButton
+            onClick={() => goToPly(0)}
+            disabled={viewPly === 0 || !!pendingPromotion}
+            label={s.board.navLabels.start}
+          >
+            <NavIcon d="M7 5v14M18 6l-6 6 6 6" />
+          </NavButton>
+          <NavButton
             onClick={() => goToPly(viewPly - 1)}
             disabled={viewPly === 0 || !!pendingPromotion}
-            aria-label={s.board.navLabels.previous}
-            title={s.board.navLabels.previous}
-            className={NAV_BUTTON_CLASS}
+            label={s.board.navLabels.previous}
           >
-            <Chevron d={PREVIOUS_PATH} />
-          </button>
-          <button
+            <NavIcon d={PREVIOUS_PATH} />
+          </NavButton>
+          <NavButton
             onClick={() => goToPly(viewPly + 1)}
             disabled={viewPly === maxViewPly || !!pendingPromotion}
-            aria-label={s.board.navLabels.next}
-            title={s.board.navLabels.next}
-            className={NAV_BUTTON_CLASS}
+            label={s.board.navLabels.next}
           >
-            <Chevron d={NEXT_PATH} />
-          </button>
+            <NavIcon d={NEXT_PATH} />
+          </NavButton>
+          <NavButton
+            onClick={() => goToPly(maxViewPly)}
+            disabled={viewPly === maxViewPly || !!pendingPromotion}
+            label={s.board.navLabels.end}
+          >
+            <NavIcon d="M17 5v14M6 6l6 6-6 6" />
+          </NavButton>
         </div>
       </div>
     </div>
@@ -403,7 +415,6 @@ const WRONG_MOVE_SHOWN_MS = 800
 const OPPONENT_REPLY_DELAY_MS = 500
 const POINTS_DELTA_SHOWN_MS = 2000
 const AUTO_ADVANCE_DELAY_MS = 1200
-const NAV_BUTTON_CLASS = `px-3 text-sm whitespace-nowrap disabled:pointer-events-none ${navButtonClass(false)}`
 const PREVIOUS_PATH = 'M15 6l-6 6 6 6'
 const NEXT_PATH = 'M9 6l6 6-6 6'
 

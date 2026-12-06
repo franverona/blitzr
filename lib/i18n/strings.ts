@@ -691,8 +691,7 @@ const en = {
   },
   repertoire: {
     title: 'Repertoire',
-    start: '⏮ Start',
-    back: '◀ Back',
+    modesLabel: 'Repertoire mode',
     deleteLine: 'Delete this line',
     alternativesHere: 'Alternatives here:',
     failedToSave: 'Failed to save move.',
@@ -1588,8 +1587,7 @@ const es: Strings = {
   },
   repertoire: {
     title: 'Repertorio',
-    start: '⏮ Inicio',
-    back: '◀ Atrás',
+    modesLabel: 'Modo del repertorio',
     deleteLine: 'Eliminar esta línea',
     alternativesHere: 'Alternativas aquí:',
     failedToSave: 'No se pudo guardar la jugada.',

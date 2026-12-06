@@ -9,7 +9,7 @@ import type { RepertoireColor } from '@/lib/types'
 import { BoardProvider } from './BoardContext'
 import { LessonQuiz } from './LessonQuiz'
 import { PageHeader } from './PageHeader'
-import { buttonClass, chipClass } from './styles'
+import { buttonClass, SEGMENTED_CLASS, segmentClass, tabClass } from './styles'
 
 /**
  * Plays one root-to-leaf line of the tree from memory, a different one on each "Next line",
@@ -49,20 +49,8 @@ export function RepertoireQuiz({
             >
               {s.repertoire.nextLine}
             </button>
-            <span className="mx-1 h-4 w-px bg-zinc-300 dark:bg-zinc-700" />
+            <ColorSwitch color={color} quiz />
             <ModeTabs color={color} quiz />
-            <Link
-              href={`/repertoire?color=white&mode=quiz`}
-              className={chipClass(color === 'white')}
-            >
-              {s.common.color.white}
-            </Link>
-            <Link
-              href={`/repertoire?color=black&mode=quiz`}
-              className={chipClass(color === 'black')}
-            >
-              {s.common.color.black}
-            </Link>
           </div>
         }
       />
@@ -84,17 +72,47 @@ export function RepertoireQuiz({
   )
 }
 
-/** Build/Quiz links for the repertoire page; `?mode=quiz` picks the quiz. */
+/** Build/Quiz links for the repertoire page, styled like `Tabs`; `?mode=quiz` picks the quiz. */
 export function ModeTabs({ color, quiz }: { color: RepertoireColor; quiz: boolean }) {
   const s = getStrings()
   return (
-    <>
-      <Link href={`/repertoire?color=${color}`} className={chipClass(!quiz)}>
+    <nav
+      aria-label={s.repertoire.modesLabel}
+      className="flex shrink-0 border-b border-zinc-200 dark:border-zinc-800"
+    >
+      <Link
+        href={`/repertoire?color=${color}`}
+        aria-current={quiz ? undefined : 'page'}
+        className={tabClass(!quiz)}
+      >
         {s.repertoire.build}
       </Link>
-      <Link href={`/repertoire?color=${color}&mode=quiz`} className={chipClass(quiz)}>
+      <Link
+        href={`/repertoire?color=${color}&mode=quiz`}
+        aria-current={quiz ? 'page' : undefined}
+        className={tabClass(quiz)}
+      >
         {s.repertoire.quiz}
       </Link>
-    </>
+    </nav>
+  )
+}
+
+/** White/Black, as a segmented control like the other filter groups. */
+export function ColorSwitch({ color, quiz }: { color: RepertoireColor; quiz: boolean }) {
+  const s = getStrings()
+  return (
+    <div className={SEGMENTED_CLASS}>
+      {(['white', 'black'] as const).map((c) => (
+        <Link
+          key={c}
+          href={`/repertoire?color=${c}${quiz ? '&mode=quiz' : ''}`}
+          aria-current={c === color ? 'page' : undefined}
+          className={segmentClass(c === color)}
+        >
+          {s.common.color[c]}
+        </Link>
+      ))}
+    </div>
   )
 }
