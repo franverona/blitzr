@@ -161,24 +161,32 @@ export default async function PuzzlesPage({
                       boardOrientation={resolveOrientation(orientation, puzzleColorToMove(problem))}
                     />
                     <div className="mt-1.5 flex items-center justify-between gap-2">
-                      <p className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
-                        <SideToMove color={puzzleColorToMove(problem)} compact />#{problem.id}
-                      </p>
-                      <div className="flex items-center gap-1">
-                        {isSolved && (
-                          <span
-                            title={s.puzzles.solvedBadge}
-                            className="text-xs font-semibold text-emerald-600 dark:text-emerald-400"
-                          >
-                            ✓
-                          </span>
-                        )}
-                        <Badge tone={problem.saves ? 'amber' : 'accent'} shape="tag">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <SideToMove color={puzzleColorToMove(problem)} compact />
+                        <Badge
+                          tone={problem.saves ? 'amber' : 'accent'}
+                          shape="tag"
+                          className="min-w-0 truncate"
+                        >
                           {puzzleKindLabel(problem)}
                         </Badge>
                       </div>
+                      {isSolved && (
+                        <span
+                          title={s.puzzles.solvedBadge}
+                          className="text-xs font-semibold text-emerald-600 dark:text-emerald-400"
+                        >
+                          ✓
+                        </span>
+                      )}
                     </div>
-                    <p className="truncate text-sm font-medium" title={problem.title}>
+                    <p
+                      className="truncate text-sm font-medium"
+                      title={`#${problem.id} ${problem.title}`}
+                    >
+                      <span className="font-normal text-zinc-600 dark:text-zinc-400">
+                        #{problem.id}
+                      </span>{' '}
                       {problem.title}
                     </p>
                     <p className="truncate text-xs text-zinc-600 dark:text-zinc-400">
