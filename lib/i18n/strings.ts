@@ -63,18 +63,18 @@ const en = {
     drillTitle: 'Drill',
     sessionCards: (n: number): string =>
       n === 1 ? "card in today's session" : "cards in today's session",
-    dueBreakdown: (
-      due: number,
-      deviations: number,
-      blunders: number,
-      punishes: number,
-      mates: number,
-    ) =>
-      `${due} due: ${deviations} repertoire, ${blunders} blunder${punishes ? `, ${punishes} missed punishment` : ''}${mates ? `, ${mates} missed mate` : ''}`,
+    dueTotal: (n: number) => `${n} due`,
+    dueKinds: {
+      deviation: (n: number) => `${n} repertoire`,
+      blunder: (n: number) => `${n} blunder${n === 1 ? '' : 's'}`,
+      punish: (n: number) => `${n} missed punishment${n === 1 ? '' : 's'}`,
+      mate: (n: number) => `${n} missed mate${n === 1 ? '' : 's'}`,
+    },
     streak: (days: number) => `${days}-day streak`,
     noStreak: 'Drill today to start a streak',
     keepStreak: 'Drill today to keep it',
     streakWeek: 'Days drilled this week (today on the right)',
+    drilledDay: (day: string, drilled: boolean) => `${day}: ${drilled ? 'drilled' : 'not drilled'}`,
     startDrill: 'Start drilling',
     accuracyTitle: 'Last 7 days',
     ratingGapLabel: 'Score by rating gap',
@@ -955,18 +955,19 @@ const es: Strings = {
     drillTitle: 'Entrenar',
     sessionCards: (n: number): string =>
       n === 1 ? 'tarjeta en la sesión de hoy' : 'tarjetas en la sesión de hoy',
-    dueBreakdown: (
-      due: number,
-      deviations: number,
-      blunders: number,
-      punishes: number,
-      mates: number,
-    ) =>
-      `${due} pendientes: ${deviations} de repertorio, ${blunders} de errores${punishes ? `, ${punishes} sin castigar` : ''}${mates ? `, ${mates} de mate perdido` : ''}`,
+    dueTotal: (n: number) => `${n} ${n === 1 ? 'pendiente' : 'pendientes'}`,
+    dueKinds: {
+      deviation: (n: number) => `${n} de repertorio`,
+      blunder: (n: number) => `${n} ${n === 1 ? 'error' : 'errores'}`,
+      punish: (n: number) => `${n} sin castigar`,
+      mate: (n: number) => `${n} ${n === 1 ? 'mate perdido' : 'mates perdidos'}`,
+    },
     streak: (days: number) => `Racha de ${days} ${days === 1 ? 'día' : 'días'}`,
     noStreak: 'Entrena hoy para empezar una racha',
     keepStreak: 'Entrena hoy para mantenerla',
     streakWeek: 'Días entrenados esta semana (hoy a la derecha)',
+    drilledDay: (day: string, drilled: boolean) =>
+      `${day}: ${drilled ? 'entrenaste' : 'no entrenaste'}`,
     startDrill: 'Empezar a entrenar',
     accuracyTitle: 'Últimos 7 días',
     ratingGapLabel: 'Resultado según el rival',

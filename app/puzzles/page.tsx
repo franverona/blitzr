@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
 import Link from 'next/link'
-import { getPuzzlePoints, getSolvedPuzzleIds } from '../actions'
+import { getPuzzlePoints, getRevealedPuzzleIds, getSolvedPuzzleIds } from '../actions'
 import { MiniBoard } from '@/components/MiniBoard'
 import { SideToMove } from '@/components/SideToMove'
 import {
@@ -10,7 +10,12 @@ import {
   type PuzzleStatusFilter,
 } from '@/components/PuzzleFilters'
 import { getStrings } from '@/lib/i18n/strings'
-import { puzzleColorToMove, puzzleKindLabel, type MateProblem } from '@/lib/mateProblems'
+import {
+  nextPuzzle,
+  puzzleColorToMove,
+  puzzleKindLabel,
+  type MateProblem,
+} from '@/lib/mateProblems'
 import { allMateProblems } from '@/lib/puzzleSet'
 import { getTrainingOrientation, resolveOrientation } from '@/lib/theme'
 import { Badge } from '@/components/Badge'
@@ -56,7 +61,11 @@ export default async function PuzzlesPage({
   const kind: PuzzleKindFilter = kindParam === 'mate' || kindParam === 'defend' ? kindParam : 'all'
   const mateIn = mateInParam ? Number(mateInParam) : undefined
 
-  const [solvedIdList, points] = await Promise.all([getSolvedPuzzleIds(), getPuzzlePoints()])
+  const [solvedIdList, revealedIds, points] = await Promise.all([
+    getSolvedPuzzleIds(),
+    getRevealedPuzzleIds(),
+    getPuzzlePoints(),
+  ])
   const solvedIds = new Set(solvedIdList)
   const problems = allMateProblems()
   // Progress can include puzzles missing from this set (e.g. local Polgár on another machine).
@@ -73,14 +82,13 @@ export default async function PuzzlesPage({
     if (mateIn !== undefined && problem.mateIn !== mateIn) return false
     return true
   })
-  // Ignores the status filter but honors color/kind/mateIn.
-  const nextUnsolved = problems.find((problem) => {
-    if (solvedIds.has(problem.id)) return false
+  // Today's pick, narrowed by color/kind/mateIn but not by the status filter.
+  const nextUnsolved = nextPuzzle(problems, solvedIdList, revealedIds, (problem) => {
     if (color !== 'all' && puzzleColorToMove(problem) !== color) return false
     if (!matchesKind(problem)) return false
     if (mateIn !== undefined && problem.mateIn !== mateIn) return false
     return true
-  })
+  })?.problem
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
   const pageFilters = {

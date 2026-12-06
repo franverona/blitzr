@@ -33,7 +33,7 @@ import { findDuplicateGame, parseManualGame, pgnSite, type ManualGameSide } from
 import { summarizeMoveQuality } from '@/lib/moveQuality'
 import { listInboxFiles, splitPgnGames } from '@/lib/pgnInbox'
 import { buildOpeningFamilies, openingFamilyLabel, openingFamilyLabels } from '@/lib/openings'
-import { nextPuzzleByRating } from '@/lib/mateProblems'
+import { nextPuzzle } from '@/lib/mateProblems'
 import { allMateProblems, getMateProblem } from '@/lib/puzzleSet'
 import { solvePoints, type PuzzlePointsChange } from '@/lib/puzzlePoints'
 import { OPENING_LESSONS, countGamesReachingLine, getOpeningLesson } from '@/lib/openingTheory'
@@ -904,9 +904,7 @@ export async function getTodaySummary(): Promise<{
   const last = newestFirst[0]
   const solvedIds = new Set(solved)
   const problems = allMateProblems()
-  // A revealed puzzle never solved comes back first, oldest reveal first. Both tables keep their
-  // first timestamp, so revealing an already-solved puzzle doesn't queue it.
-  const retryId = revealed.find((id) => !solvedIds.has(id) && getMateProblem(id))
+  const next = nextPuzzle(problems, solved, revealed)
   const syncedAts = syncStatus.map((a) => a.syncedAt).sort()
 
   return {
@@ -947,8 +945,8 @@ export async function getTodaySummary(): Promise<{
       repertoireByColor,
     ),
     puzzles: {
-      nextId: retryId ?? nextPuzzleByRating(problems, solved, revealed)?.id ?? null,
-      retry: retryId !== undefined,
+      nextId: next?.problem.id ?? null,
+      retry: next?.retry ?? false,
       // Only puzzles in this set: progress can include ones missing from it (local Polgár).
       solved: problems.filter((p) => solvedIds.has(p.id)).length,
       total: problems.length,
@@ -987,6 +985,10 @@ export async function getTodaySummary(): Promise<{
 
 export async function getSolvedPuzzleIds(): Promise<number[]> {
   return getRepository().listSolvedPuzzleIds()
+}
+
+export async function getRevealedPuzzleIds(): Promise<number[]> {
+  return getRepository().listRevealedPuzzleIds()
 }
 
 export async function markPuzzleSolved(puzzleId: number): Promise<PuzzlePointsChange> {

@@ -42,6 +42,26 @@ export function puzzleColorToMove(problem: MateProblem): 'white' | 'black' {
 }
 
 /**
+ * The puzzle Today and /puzzles both offer next: a revealed, never-solved one comes back first
+ * (oldest reveal first), then `nextPuzzleByRating()`. `matches` narrows the candidates only.
+ */
+export function nextPuzzle(
+  problems: MateProblem[],
+  solvedIds: number[],
+  revealedIds: number[],
+  matches: (problem: MateProblem) => boolean = () => true,
+): { problem: MateProblem; retry: boolean } | undefined {
+  const solved = new Set(solvedIds)
+  const byId = new Map(problems.map((p) => [p.id, p]))
+  const retry = revealedIds
+    .map((id) => byId.get(id))
+    .find((p) => p !== undefined && !solved.has(p.id) && matches(p))
+  if (retry) return { problem: retry, retry: true }
+  const problem = nextPuzzleByRating(problems, solvedIds, revealedIds, undefined, matches)
+  return problem && { problem, retry: false }
+}
+
+/**
  * The next unsolved puzzle: the lowest-rated one above the median rating of the last `recent`
  * clean solves (solved without revealing the answer), so each one stretches a little. List order
  * without a rated clean solve, or once nothing unsolved is rated above that median.
@@ -52,11 +72,12 @@ export function nextPuzzleByRating(
   solvedIds: number[],
   revealedIds: number[],
   recent = 10,
+  matches: (problem: MateProblem) => boolean = () => true,
 ): MateProblem | undefined {
   const solved = new Set(solvedIds)
   const revealed = new Set(revealedIds)
   const ratingById = new Map(problems.map((p) => [p.id, p.rating]))
-  const unsolved = problems.filter((p) => !solved.has(p.id))
+  const unsolved = problems.filter((p) => !solved.has(p.id) && matches(p))
   const ratings = solvedIds
     .filter((id) => !revealed.has(id))
     .map((id) => ratingById.get(id))
