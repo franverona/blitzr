@@ -49,6 +49,8 @@ export interface TurningPoint {
   san: string
   mine: boolean
   tier: 'mistake' | 'blunder'
+  /** `slip` gives up part of the mover's edge but leaves them level or ahead; `swing` costs more. */
+  size: 'slip' | 'swing'
   before: Standing
   after: Standing
   reason: BlunderReason | null
@@ -99,12 +101,16 @@ export function buildGameStory(
     if (TURN_GROUP[standingBefore] === TURN_GROUP[standingAfter]) continue
     const mover: MyColor = whiteMoved ? 'white' : 'black'
     const mine = mover === myColor
+    const sign = mine ? 1 : -1
+    const moverBefore = TURN_GROUP[standingBefore] * sign
+    const moverAfter = TURN_GROUP[standingAfter] * sign
     const previous = turningPoints.at(-1)
     turningPoints.push({
       ply: i + 1,
       san: movesSan[i],
       mine,
       tier,
+      size: moverAfter >= 0 && moverBefore - moverAfter <= 1 ? 'slip' : 'swing',
       before: standingBefore,
       after: standingAfter,
       reason: positions[i + 1] ? detectBlunderReason(positions[i], positions[i + 1], mover) : null,

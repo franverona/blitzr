@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { saveGameAnalysis } from '@/app/actions'
 import { getStrings } from '@/lib/i18n/strings'
-import { buildGameStory } from '@/lib/gameStory'
+import { buildGameStory, type TurningPoint } from '@/lib/gameStory'
 import type { GamePhase } from '@/lib/material'
 import { MOVE_QUALITY_TIERS, summarizeMoveQuality } from '@/lib/moveQuality'
 import { buildPositions } from '@/lib/positions'
@@ -13,7 +13,7 @@ import { describeBlunderReason } from '@/lib/tactics'
 import type { GameAnalysis, MyColor, MyResult } from '@/lib/types'
 import { useBoardContext } from './BoardContext'
 import type { BadMoveTier } from './MoveQualityBadge'
-import { EvalGraph } from './EvalGraph'
+import { EvalGraph, type EvalGraphMarkerTone } from './EvalGraph'
 import { Badge } from './Badge'
 import { FocusRow } from './FocusRow'
 import { FlagIcon, TargetIcon } from './NavIcons'
@@ -270,6 +270,11 @@ function MoveQualityPanel({
   )
 }
 
+function turningPointTone(tp: TurningPoint): EvalGraphMarkerTone {
+  if (!tp.mine) return 'emerald'
+  return tp.size === 'slip' ? 'amber' : 'rose'
+}
+
 /** A plain-words account of the analyzed game, for the board's sidebar; each move named in it
  *  jumps the board there. Unanalyzed, it points to the analysis instead. */
 export function GameStoryPanel({
@@ -364,6 +369,11 @@ export function GameStoryPanel({
           exitExploring()
           setPly(ply)
         }}
+        markers={story.turningPoints.map((tp) => ({
+          ply: tp.ply,
+          tone: turningPointTone(tp),
+          label: `${plyLabel(tp.ply, initialFen)} ${tp.san}`,
+        }))}
       />
       <p>
         {story.afterOpening
@@ -384,14 +394,14 @@ export function GameStoryPanel({
               <li key={tp.ply} data-story-item className="flex flex-col gap-1">
                 <div className="flex items-center gap-2">
                   {moveChip(tp.ply)}
-                  <span
-                    className={
-                      tp.mine
-                        ? 'font-medium text-red-700 dark:text-red-400'
-                        : 'font-medium text-emerald-700 dark:text-emerald-400'
-                    }
-                  >
-                    {tp.mine ? t.mine[tp.tier] : t.theirs[tp.tier]}
+                  <span className={`font-medium ${TONE_TEXT_CLASS[turningPointTone(tp)]}`}>
+                    {tp.size === 'slip'
+                      ? tp.mine
+                        ? t.mineSlip
+                        : t.theirsSlip
+                      : tp.mine
+                        ? t.mine[tp.tier]
+                        : t.theirs[tp.tier]}
                   </span>
                 </div>
                 <p>

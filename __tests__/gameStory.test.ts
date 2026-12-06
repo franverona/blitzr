@@ -44,6 +44,7 @@ describe('buildGameStory', () => {
         san: 'Nf6',
         mine: true,
         tier: 'blunder',
+        size: 'swing',
         before: 'equal',
         after: 'lost',
         bestSan: 'Qe7',
@@ -78,6 +79,40 @@ describe('buildGameStory', () => {
       true,
     )
     expect(story.turningPoints).toEqual([])
+  })
+
+  it('tells a slip that keeps the mover ahead from one that costs more', () => {
+    const moves = ['e4', 'e5', 'Nf3', 'Nc6']
+    // Clearly winning to better: White keeps an edge.
+    const ahead = buildGameStory(
+      [cp(30), cp(900), cp(900), cp(250), cp(250)],
+      moves,
+      buildPositions(START_FEN, moves),
+      'white',
+      false,
+    )
+    expect(ahead.turningPoints.map((tp) => [tp.ply, tp.mine, tp.size])).toEqual([[3, true, 'slip']])
+    // Sized from the mover's side: Black's winning to better is the opponent's slip.
+    const theirs = buildGameStory(
+      [cp(30), cp(-650), cp(-650), cp(-650), cp(-200)],
+      moves,
+      buildPositions(START_FEN, moves),
+      'white',
+      false,
+    )
+    expect(theirs.turningPoints.map((tp) => [tp.ply, tp.mine, tp.size])).toEqual([
+      [1, true, 'swing'],
+      [4, false, 'slip'],
+    ])
+    // Clearly winning to level is a swing, though the mover isn't behind.
+    const level = buildGameStory(
+      [cp(30), cp(900), cp(900), cp(0), cp(0)],
+      moves,
+      buildPositions(START_FEN, moves),
+      'white',
+      false,
+    )
+    expect(level.turningPoints.map((tp) => [tp.ply, tp.size])).toEqual([[3, 'swing']])
   })
 
   it('flags a move that hands back the opponent’s gift', () => {

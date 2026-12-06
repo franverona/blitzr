@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { formatEval } from '@/lib/analysis'
 import { getStrings } from '@/lib/i18n/strings'
 import { useBoardContext } from './BoardContext'
-import { useLiveAnalysisContext } from './LiveAnalysis'
+import { LIVE_MULTI_PV, useLiveAnalysisContext } from './LiveAnalysis'
 import { MoveSequence } from './MoveSequence'
 import { useSettings } from './SettingsProvider'
 
@@ -70,7 +70,13 @@ export function LiveAnalysisPanel() {
       )}
       <div className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800">
         {lines === null || fen === null ? (
-          <p className="px-3 py-1.5 text-zinc-600 dark:text-zinc-500">{s.liveAnalysis.thinking}</p>
+          // As many rows as the lines will fill, each as tall as one, so the move list below
+          // doesn't jump when they arrive.
+          Array.from({ length: LIVE_MULTI_PV }, (_, i) => (
+            <p key={i} className="px-3 py-1 text-zinc-600 dark:text-zinc-500">
+              <span className="block py-0.5">{i === 0 ? s.liveAnalysis.thinking : '\u00a0'}</span>
+            </p>
+          ))
         ) : lines.length === 0 ? (
           <p className="px-3 py-1.5 text-zinc-600 dark:text-zinc-500">{s.liveAnalysis.gameOver}</p>
         ) : (
