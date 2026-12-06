@@ -8,7 +8,7 @@ import { BoardCoordinates } from './BoardCoordinates'
 import { addRepertoireMove, deleteRepertoireMove, listRepertoire } from '@/app/actions'
 import { whiteToMove } from '@/lib/drill'
 import { getStrings } from '@/lib/i18n/strings'
-import { legalDestinations } from '@/lib/legalMoves'
+import { legalDestinations, moveBetween } from '@/lib/legalMoves'
 import { START_FEN } from '@/lib/positions'
 import { buildRepertoireIndex } from '@/lib/repertoire'
 import { describeBlunderReason, detectBlunderReason } from '@/lib/tactics'
@@ -97,6 +97,7 @@ export function RepertoireBoard({
     () => new Map(legalMoves.map((m) => [m.to, m.isCapture])),
     [legalMoves],
   )
+  const lastMove = useMemo(() => moveBetween(parentFen, currentFen), [parentFen, currentFen])
 
   function attemptMove(from: string, to: string): boolean {
     const currentPath = pathRef.current
@@ -211,6 +212,7 @@ export function RepertoireBoard({
                     isSelected={square === selectedSquare}
                     isLegalMove={legalMoveMap.has(square)}
                     isCapture={legalMoveMap.get(square) ?? false}
+                    isLastMove={square === lastMove?.from || square === lastMove?.to}
                   >
                     {children}
                   </LegalMoveSquare>

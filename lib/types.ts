@@ -382,6 +382,8 @@ export interface DrillPrompt {
   /** Punish cards: what the opponent's blunder allowed, if a simple pattern explains it. Optional
    *  so a session stored before it existed still resumes. */
   opponentMistake?: BlunderReason | null
+  /** The opponent's move into `fen`, highlighted on the board. Optional like `opponentMistake`. */
+  lastMove?: { from: string; to: string } | null
   gameLabel: string
   opponentUsername: string
   /** Null if Chess.com has none or the fetch failed. */

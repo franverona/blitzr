@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { getPuzzlePoints, getSolvedPuzzleIds } from '../actions'
 import { MiniBoard } from '@/components/MiniBoard'
+import { SideToMove } from '@/components/SideToMove'
 import {
   PuzzleFilters,
   type PuzzleColorFilter,
@@ -151,7 +152,9 @@ export default async function PuzzlesPage({
                       boardOrientation={resolveOrientation(orientation, puzzleColorToMove(problem))}
                     />
                     <div className="mt-1.5 flex items-center justify-between gap-2">
-                      <p className="text-xs text-zinc-600 dark:text-zinc-400">#{problem.id}</p>
+                      <p className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                        <SideToMove color={puzzleColorToMove(problem)} compact />#{problem.id}
+                      </p>
                       <div className="flex items-center gap-1">
                         {isSolved && (
                           <span

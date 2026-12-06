@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { getTodaySummary } from './actions'
 import { BulkAnalyzeButton } from '@/components/BulkAnalyzeButton'
 import { MiniBoard } from '@/components/MiniBoard'
+import { SideToMove } from '@/components/SideToMove'
 import { ResultBadge } from '@/components/ResultBadge'
 import {
   FlagIcon,
@@ -210,7 +211,8 @@ export default async function TodayPage() {
               {puzzle && (
                 <Link href={`/puzzles/${puzzle.id}`} className="min-w-0 hover:underline">
                   <p className="truncate text-sm font-medium">{puzzle.title}</p>
-                  <p className={mutedClassName}>
+                  <p className={`flex items-center gap-1.5 ${mutedClassName}`}>
+                    <SideToMove color={puzzleColorToMove(puzzle)} compact />
                     {s.today.puzzleLabel(puzzle.id, puzzleKindLabel(puzzle))}
                   </p>
                   {puzzles.retry && <p className={mutedClassName}>{s.today.puzzleRetry}</p>}

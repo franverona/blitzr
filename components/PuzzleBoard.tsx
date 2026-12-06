@@ -8,7 +8,7 @@ import { Chessboard } from 'react-chessboard'
 import { BoardCoordinates } from './BoardCoordinates'
 import { markPuzzleRevealed, markPuzzleSolved, recordPuzzleFail } from '@/app/actions'
 import { getStrings } from '@/lib/i18n/strings'
-import { legalDestinations } from '@/lib/legalMoves'
+import { legalDestinations, moveBetween } from '@/lib/legalMoves'
 import { puzzleColorToMove, type MateProblem } from '@/lib/mateProblems'
 import type { PuzzlePointsChange } from '@/lib/puzzlePoints'
 import { BOARD_ANIMATION_DURATION_MS, resolveOrientation } from '@/lib/theme'
@@ -18,6 +18,7 @@ import { MoveSequence } from './MoveSequence'
 import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
 import { ErrorText } from './ErrorText'
 import { PuzzlePoints } from './PuzzlePoints'
+import { SideToMove } from './SideToMove'
 import { buttonClass, navButtonClass } from './styles'
 
 type Feedback = 'incorrect' | null
@@ -163,6 +164,10 @@ export function PuzzleBoard({
     () => new Map(legalMoves.map((m) => [m.to, m.isCapture])),
     [legalMoves],
   )
+  const lastMove = useMemo(
+    () => (wrongMove ? null : moveBetween(positions[viewPly - 1], fen)),
+    [wrongMove, positions, viewPly, fen],
+  )
 
   function attemptMove(from: string, to: string, promotion?: PromotionPiece): boolean {
     if (finished || !isLive || wrongMove || opponentToMove) return false
@@ -272,6 +277,7 @@ export function PuzzleBoard({
                     isLegalMove={legalMoveMap.has(square)}
                     isCapture={legalMoveMap.get(square) ?? false}
                     isWrongMove={square === wrongMove?.from || square === wrongMove?.to}
+                    isLastMove={square === lastMove?.from || square === lastMove?.to}
                   >
                     {children}
                   </LegalMoveSquare>
@@ -315,11 +321,7 @@ export function PuzzleBoard({
             </span>
           )}
         </div>
-        {!finished && isLive && !opponentToMove && (
-          <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
-            {s.puzzles.toMove(turnColor)}
-          </p>
-        )}
+        {!finished && isLive && !opponentToMove && <SideToMove color={turnColor} />}
         {saves && !finished && (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.puzzles.defendPrompt}</p>
         )}

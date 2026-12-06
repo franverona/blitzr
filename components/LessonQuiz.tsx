@@ -6,7 +6,7 @@ import { Chessboard } from 'react-chessboard'
 import { BoardCoordinates } from './BoardCoordinates'
 import { whiteToMove } from '@/lib/drill'
 import { getStrings } from '@/lib/i18n/strings'
-import { legalDestinations } from '@/lib/legalMoves'
+import { legalDestinations, moveBetween } from '@/lib/legalMoves'
 import { REVEAL_ARROW_COLOR } from '@/lib/theme'
 import { useBoardContext } from './BoardContext'
 import { useSettings, useMoveSound } from './SettingsProvider'
@@ -65,6 +65,7 @@ export function LessonQuiz({
     () => new Map(legalMoves.map((m) => [m.to, m.isCapture])),
     [legalMoves],
   )
+  const lastMove = useMemo(() => moveBetween(positions[ply - 1], fen), [positions, ply, fen])
   const isMyTurn =
     ply < lastPly && (whiteToMove(ply + 1, positions[0]) ? 'white' : 'black') === myColor
   const isComplete = ply >= lastPly
@@ -239,6 +240,7 @@ export function LessonQuiz({
                     isSelected={square === selectedSquare}
                     isLegalMove={legalMoveMap.has(square)}
                     isCapture={legalMoveMap.get(square) ?? false}
+                    isLastMove={square === lastMove?.from || square === lastMove?.to}
                   >
                     {children}
                   </LegalMoveSquare>

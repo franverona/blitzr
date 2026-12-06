@@ -2,6 +2,7 @@ import { findBlunders, moveWinDrop, whiteToMove } from './analysis'
 import { classifyMoveQuality } from './moveQuality'
 export { whiteToMove }
 import { formatDate } from './dates'
+import { moveBetween } from './legalMoves'
 import { buildPositions } from './positions'
 import { diffGameAgainstRepertoire } from './repertoire'
 import { detectBlunderReason } from './tactics'
@@ -177,6 +178,7 @@ export function buildDrillPrompt(
   const color = game.myColor
   const opponent = color === 'white' ? game.blackUsername : game.whiteUsername
   const gameLabel = `vs ${opponent} · ${formatDate(game.endTime)}`
+  const lastMove = moveBetween(positions[card.ply - 2], fen)
 
   if (card.sourceType === 'deviation') {
     const nodes = repertoireByColor.get(color) ?? []
@@ -190,6 +192,7 @@ export function buildDrillPrompt(
       color,
       correctMoves: diff.expectedMoves,
       evalBefore: null,
+      lastMove,
       gameLabel,
       opponentUsername: opponent,
       opponentAvatarUrl: null,
@@ -228,6 +231,7 @@ export function buildDrillPrompt(
         ? detectBlunderReason(beforeBlunder, fen, color === 'white' ? 'black' : 'white')
         : null,
     }),
+    lastMove,
     gameLabel,
     opponentUsername: opponent,
     opponentAvatarUrl: null,
