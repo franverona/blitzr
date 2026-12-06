@@ -4,13 +4,17 @@ import type { SanPiece } from '@/lib/san'
 // en:User:Cburnett (CC BY-SA 3.0 / GFDL / BSD / GPL):
 // https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces
 const DARK_GRAY = '#000'
+const PAWN_PATH =
+  'M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03C15.41 27.09 11 31.58 11 39.5h23c0-7.92-4.41-12.41-7.41-13.47C28.06 24.84 29 23.03 29 21c0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z'
+
+type GlyphPiece = SanPiece | 'P'
 
 export function PieceGlyph({
   piece,
   color,
   className,
 }: {
-  piece: SanPiece
+  piece: GlyphPiece
   color: 'white' | 'black'
   className?: string
 }) {
@@ -21,7 +25,8 @@ export function PieceGlyph({
   )
 }
 
-const WHITE_PATHS: Record<SanPiece, React.ReactNode> = {
+const WHITE_PATHS: Record<GlyphPiece, React.ReactNode> = {
+  P: <path fill="#fff" stroke="#000" strokeLinecap="round" strokeWidth="1.5" d={PAWN_PATH} />,
   K: (
     <g
       fill="none"
@@ -133,7 +138,16 @@ const WHITE_PATHS: Record<SanPiece, React.ReactNode> = {
   ),
 }
 
-const DARK_PATHS: Record<SanPiece, React.ReactNode> = {
+const DARK_PATHS: Record<GlyphPiece, React.ReactNode> = {
+  P: (
+    <path
+      fill={DARK_GRAY}
+      stroke={DARK_GRAY}
+      strokeLinecap="round"
+      strokeWidth="1.5"
+      d={PAWN_PATH}
+    />
+  ),
   K: (
     <g
       fill={DARK_GRAY}
