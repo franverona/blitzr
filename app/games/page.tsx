@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import {
   getGameAccuracyById,
@@ -25,6 +24,7 @@ import type { ListGamesParams } from '@/lib/db/sqlite/repository'
 import { getStrings } from '@/lib/i18n/strings'
 import type { Game, GameAccuracy, MyColor, MyResult } from '@/lib/types'
 import { PageHeader } from '@/components/PageHeader'
+import { Pagination } from '@/components/Pagination'
 
 const PAGE_SIZE = 50
 
@@ -202,6 +202,13 @@ export default async function GamesPage({
         }
       />
 
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        href={(p) => pageHref(p, linkParams)}
+        className="justify-end"
+      />
+
       <GameList
         stickyHead
         games={games}
@@ -216,19 +223,12 @@ export default async function GamesPage({
         }
       />
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-4 text-sm">
-          <PageLink page={page - 1} filters={linkParams} disabled={page <= 1}>
-            {s.gamesPage.previous}
-          </PageLink>
-          <span className="text-zinc-600 dark:text-zinc-400">
-            {s.gamesPage.pageOf(page, totalPages)}
-          </span>
-          <PageLink page={page + 1} filters={linkParams} disabled={page >= totalPages}>
-            {s.gamesPage.next}
-          </PageLink>
-        </div>
-      )}
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        href={(p) => pageHref(p, linkParams)}
+        className="justify-center"
+      />
     </div>
   )
 }
@@ -253,25 +253,4 @@ function pageHref(page: number, filters: Omit<GamesSearchParams, 'page'>): strin
     if (value) params.set(key, value)
   }
   return `/games?${params}`
-}
-
-function PageLink({
-  page,
-  filters,
-  disabled,
-  children,
-}: {
-  page: number
-  filters: Omit<GamesSearchParams, 'page'>
-  disabled: boolean
-  children: React.ReactNode
-}) {
-  if (disabled) {
-    return <span className="text-zinc-300 dark:text-zinc-700">{children}</span>
-  }
-  return (
-    <Link href={pageHref(page, filters)} className="hover:underline">
-      {children}
-    </Link>
-  )
 }

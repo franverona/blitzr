@@ -11,6 +11,12 @@ const en = {
   common: {
     close: 'Close',
     show: 'Show',
+    pagination: {
+      label: 'Pages',
+      previous: 'Previous page',
+      next: 'Next page',
+      page: (n: number) => `Page ${n}`,
+    },
     vs: 'vs',
     betterWas: 'Better was',
     color: { white: 'White', black: 'Black' },
@@ -710,9 +716,6 @@ const en = {
   gamesPage: {
     title: 'Games',
     searchPlaceholder: 'Search by opponent name…',
-    previous: 'Previous',
-    next: 'Next',
-    pageOf: (page: number, total: number) => `Page ${page} of ${total}`,
     // The range only when it isn't every game.
     gameCount: (total: number, from: number, to: number) =>
       `${total} ${total === 1 ? 'game' : 'games'}${from > 1 || to < total ? ` · ${from}–${to}` : ''}`,
@@ -793,9 +796,6 @@ const en = {
     next: 'Next puzzle',
     nextUnsolved: 'Next unsolved ▶',
     backToList: 'All puzzles',
-    pagePrevious: 'Previous',
-    pageNext: 'Next',
-    pageOf: (page: number, total: number) => `Page ${page} of ${total}`,
     filters: {
       allStatus: 'All',
       solvedOnly: 'Solved',
@@ -890,6 +890,12 @@ const es: Strings = {
   common: {
     close: 'Cerrar',
     show: 'Mostrar',
+    pagination: {
+      label: 'Páginas',
+      previous: 'Página anterior',
+      next: 'Página siguiente',
+      page: (n: number) => `Página ${n}`,
+    },
     vs: 'vs',
     betterWas: 'Mejor era',
     color: { white: 'Blancas', black: 'Negras' },
@@ -1609,9 +1615,6 @@ const es: Strings = {
   gamesPage: {
     title: 'Partidas',
     searchPlaceholder: 'Buscar por nombre del rival…',
-    previous: 'Anterior',
-    next: 'Siguiente',
-    pageOf: (page: number, total: number) => `Página ${page} de ${total}`,
     gameCount: (total: number, from: number, to: number) =>
       `${total} ${total === 1 ? 'partida' : 'partidas'}${from > 1 || to < total ? ` · ${from}–${to}` : ''}`,
     allResults: 'Todos los resultados',
@@ -1692,9 +1695,6 @@ const es: Strings = {
     next: 'Problema siguiente',
     nextUnsolved: 'Siguiente sin resolver ▶',
     backToList: 'Todos los problemas',
-    pagePrevious: 'Anterior',
-    pageNext: 'Siguiente',
-    pageOf: (page: number, total: number) => `Página ${page} de ${total}`,
     filters: {
       allStatus: 'Todos',
       solvedOnly: 'Resueltos',

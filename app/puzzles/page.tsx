@@ -15,6 +15,7 @@ import { allMateProblems } from '@/lib/puzzleSet'
 import { getTrainingOrientation, resolveOrientation } from '@/lib/theme'
 import { Badge } from '@/components/Badge'
 import { PageHeader } from '@/components/PageHeader'
+import { Pagination } from '@/components/Pagination'
 import { PuzzlePoints } from '@/components/PuzzlePoints'
 import { buttonClass } from '@/components/styles'
 
@@ -123,13 +124,20 @@ export default async function PuzzlesPage({
         <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.puzzlesPage.empty}</p>
       ) : (
         <>
-          <PuzzleFilters
-            status={status}
-            color={color}
-            kind={kind}
-            mateIn={mateIn}
-            availableMateIns={availableMateIns}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <PuzzleFilters
+              status={status}
+              color={color}
+              kind={kind}
+              mateIn={mateIn}
+              availableMateIns={availableMateIns}
+            />
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              href={(p) => pageHref(p, pageFilters)}
+            />
+          </div>
 
           {filtered.length === 0 ? (
             <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.puzzlesPage.noneMatch}</p>
@@ -187,46 +195,22 @@ export default async function PuzzlesPage({
             </div>
           )}
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-4 text-sm">
-              <PageLink page={page - 1} filters={pageFilters} disabled={page <= 1}>
-                {s.puzzlesPage.pagePrevious}
-              </PageLink>
-              <span className="text-zinc-600 dark:text-zinc-400">
-                {s.puzzlesPage.pageOf(page, totalPages)}
-              </span>
-              <PageLink page={page + 1} filters={pageFilters} disabled={page >= totalPages}>
-                {s.puzzlesPage.pageNext}
-              </PageLink>
-            </div>
-          )}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            href={(p) => pageHref(p, pageFilters)}
+            className="justify-center"
+          />
         </>
       )}
     </div>
   )
 }
 
-function PageLink({
-  page,
-  filters,
-  disabled,
-  children,
-}: {
-  page: number
-  filters: Omit<PuzzlesSearchParams, 'page'>
-  disabled: boolean
-  children: React.ReactNode
-}) {
-  if (disabled) {
-    return <span className="text-zinc-300 dark:text-zinc-700">{children}</span>
-  }
+function pageHref(page: number, filters: Omit<PuzzlesSearchParams, 'page'>): string {
   const params = new URLSearchParams({ page: String(page) })
   for (const [key, value] of Object.entries(filters)) {
     if (value) params.set(key, value)
   }
-  return (
-    <Link href={`/puzzles?${params}`} className="hover:underline">
-      {children}
-    </Link>
-  )
+  return `/puzzles?${params}`
 }
