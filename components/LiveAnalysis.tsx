@@ -36,7 +36,7 @@ export function useLiveAnalysisContext(): LiveAnalysisContextValue {
 }
 
 // Re-searches on every step, so it trades depth for responsiveness.
-const LIVE_MULTI_PV = 3
+export const LIVE_MULTI_PV = 3
 const LIVE_MOVETIME_MS = 600
 
 /**
