@@ -33,10 +33,12 @@ const LESSONS: Record<Category, Lesson[]> = {
 function LessonGrid({
   lessons,
   showStart,
+  playable,
   progress,
 }: {
   lessons: Lesson[]
   showStart: boolean
+  playable: boolean
   progress: Record<string, LessonProgress>
 }) {
   const locale = getLocale()
@@ -58,7 +60,12 @@ function LessonGrid({
           >
             <MiniBoard fen={fen} />
             <p className="text-center text-sm font-medium">{lesson.name[locale]}</p>
-            <ProgressBadges lesson={lesson} progress={progress[lesson.slug]} s={s} />
+            <ProgressBadges
+              lesson={lesson}
+              progress={progress[lesson.slug]}
+              playable={playable}
+              s={s}
+            />
           </Link>
         )
       })}
@@ -69,20 +76,31 @@ function LessonGrid({
 function ProgressBadges({
   lesson,
   progress,
+  playable,
   s,
 }: {
   lesson: Lesson
   progress: LessonProgress | undefined
+  playable: boolean
   s: ReturnType<typeof getStrings>
 }) {
-  if (!progress) return null
+  if (!progress) {
+    return (
+      <div className="flex justify-center">
+        <Badge tone="zinc">{s.learnPage.notStarted}</Badge>
+      </div>
+    )
+  }
   const elo = progress.playWon?.elo ?? null
   const level =
     elo !== null && isBotElo(elo)
       ? s.playBot.eloLabel(elo, isApproximateElo(elo))
       : s.playBot.fullStrength
+  // Openings have only the quiz, which isn't saved until finished, so they're never in progress.
+  const inProgress = !isLessonDone(progress, playable)
   return (
     <div className="flex flex-wrap justify-center gap-1">
+      {inProgress && <Badge tone="amber">{s.learnPage.inProgress}</Badge>}
       {progress.quizCompleted && <Badge tone="emerald">{s.learnPage.quizDone}</Badge>}
       {progress.playWon && (
         <Badge tone="emerald">
@@ -222,7 +240,12 @@ export default async function LearnPage({
       </div>
 
       {lessons.length > 0 ? (
-        <LessonGrid lessons={lessons} showStart={category === 'positions'} progress={progress} />
+        <LessonGrid
+          lessons={lessons}
+          showStart={category === 'positions'}
+          playable={!isOpening}
+          progress={progress}
+        />
       ) : (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.learnPage.noMatches}</p>
       )}
