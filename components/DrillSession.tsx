@@ -17,12 +17,14 @@ import { REVEAL_ARROW_COLOR } from '@/lib/theme'
 import type { BlunderReason, DrillPrompt, DrillSourceType, DrillUndo } from '@/lib/types'
 import { useSettings, useMoveSound } from './SettingsProvider'
 import { LegalMoveSquare } from './LegalMoveSquare'
-import { SideToMove } from './SideToMove'
+import { Badge } from './Badge'
 import { ErrorText } from './ErrorText'
+import { LightbulbIcon } from './NavIcons'
 import { PlanBoardButton } from './PlanBoard'
 import { PlayerAvatar } from './PlayerAvatar'
+import { SideToMove } from './SideToMove'
 import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
-import { buttonClass, LINK_CLASS } from './styles'
+import { buttonClass, LINK_CLASS, type Tone } from './styles'
 
 // 'helped': right move, but after the hint showed its square, so it's scheduled as a miss.
 type Feedback = 'correct' | 'alternative' | 'helped' | 'incorrect' | null
@@ -39,6 +41,16 @@ const ALTERNATIVE_CHECK_MOVETIME_MS = 300
 const AUTO_ADVANCE_DELAY_MS = 1200
 // Per tab, so a reload resumes the session instead of drawing a new one.
 const SESSION_STORAGE_KEY = 'blitzr-drill-session'
+
+const KIND_TONE: Record<DrillSourceType, Tone> = {
+  deviation: 'blue',
+  blunder: 'rose',
+  punish: 'amber',
+  mate: 'accent',
+}
+
+const KBD_CLASS =
+  'rounded border border-zinc-300 bg-zinc-50 px-1.5 py-0.5 font-sans text-xs text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
 
 /** `retry`: a missed card shown once more at the end of the session, not graded again. */
 type SessionPrompt = DrillPrompt & { retry?: true }
@@ -551,22 +563,38 @@ function DrillDeck({
           </a>
         </div>
         {!feedback && <SideToMove color={prompt.color} />}
-        <p className="font-medium">
-          {prompt.sourceType === 'deviation'
-            ? s.drill.findPreparedMove
-            : prompt.sourceType === 'punish'
-              ? s.drill.findPunish
-              : prompt.sourceType === 'mate'
-                ? s.drill.findMate
-                : s.drill.findBestMove}
-        </p>
+        <div className="flex flex-col items-start gap-1.5">
+          <Badge
+            tone={KIND_TONE[prompt.sourceType]}
+            title={
+              {
+                deviation: s.drillFilters.deviationsTitle,
+                blunder: s.drillFilters.blundersTitle,
+                punish: s.drillFilters.punishesTitle,
+                mate: s.drillFilters.matesTitle,
+              }[prompt.sourceType]
+            }
+          >
+            {s.drill.kinds[prompt.sourceType]}
+          </Badge>
+          <p className="font-medium">
+            {prompt.sourceType === 'deviation'
+              ? s.drill.findPreparedMove
+              : prompt.sourceType === 'punish'
+                ? s.drill.findPunish
+                : prompt.sourceType === 'mate'
+                  ? s.drill.findMate
+                  : s.drill.findBestMove}
+          </p>
+        </div>
 
         {!feedback && (
           <button
             onClick={handleHint}
             disabled={hintLevel >= 3 || checking}
-            className={`w-fit ${buttonClass()}`}
+            className={`inline-flex w-fit items-center gap-1.5 ${buttonClass()}`}
           >
+            <LightbulbIcon className="size-4 shrink-0" />
             {s.drill.hint}
           </button>
         )}
@@ -646,7 +674,21 @@ function DrillDeck({
             />
             {s.drill.autoAdvance}
           </label>
-          <p className="text-xs text-zinc-600 dark:text-zinc-600">{s.drill.keyboardHint}</p>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+            <span className="flex items-center gap-1">
+              <kbd className={KBD_CLASS}>{s.drill.keySpace}</kbd>
+              <kbd className={KBD_CLASS}>{s.drill.keyEnter}</kbd>
+              {s.drill.next}
+            </span>
+            <span className="flex items-center gap-1">
+              <kbd className={KBD_CLASS}>H</kbd>
+              {s.drill.hint}
+            </span>
+            <span className="flex items-center gap-1">
+              <kbd className={KBD_CLASS}>U</kbd>
+              {s.drill.undo}
+            </span>
+          </p>
         </div>
       </div>
     </div>
