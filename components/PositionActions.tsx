@@ -11,6 +11,7 @@ import { buttonClass } from './styles'
 const COPIED_FEEDBACK_MS = 1500
 
 const BUTTON_CLASS = buttonClass({ size: 'xs' })
+const PRIMARY_BUTTON_CLASS = buttonClass({ variant: 'primary', size: 'xs' })
 
 /** Copy FEN/PGN and open in Lichess for the position on screen. While
  *  exploring, the PGN is the explored line instead of the recorded game.
@@ -70,7 +71,7 @@ export function PositionActions({ pgn, playHref }: { pgn: string; playHref?: str
       </a>
       {/* shortcut: recorded plies only; an explored line would need its moves replayed server-side. */}
       {playHref && !exploring && !new Chess(displayFen).isGameOver() && (
-        <Link href={`${playHref}?ply=${ply}`} className={BUTTON_CLASS}>
+        <Link href={`${playHref}?ply=${ply}`} className={`${PRIMARY_BUTTON_CLASS} ml-auto`}>
           {s.positionActions.playFromHere}
         </Link>
       )}
