@@ -17,7 +17,9 @@ import {
   REVEAL_ARROW_COLOR,
   TRAINING_ORIENTATIONS,
 } from '@/lib/theme'
+import { START_FEN } from '@/lib/positions'
 import { EvalBar } from './EvalBar'
+import { MoveSequence } from './MoveSequence'
 import { playMoveSound, useSettings } from './SettingsProvider'
 import { Card, SectionLabel } from './Card'
 import { piecesFor } from './pieceSets'
@@ -26,6 +28,7 @@ import { Tabs } from './Tabs'
 // Static preview with an obvious engine move (Ng5) for the hide-hints toggle.
 const PREVIEW_FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4'
 const PREVIEW_EVAL = { cp: 30, mate: null, bestMove: null }
+const PREVIEW_MOVES = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6']
 
 const SECTIONS = ['appearance', 'playback', 'analysis', 'training', 'data'] as const
 type Section = (typeof SECTIONS)[number]
@@ -64,10 +67,7 @@ export function SettingsForm({
         orientation="vertical"
         panelClassName="flex min-w-0 flex-1 flex-col gap-6 xl:flex-row xl:items-start"
       >
-        <Card
-          title={s.settings.sections[section]}
-          className={`w-full ${showPreview ? 'max-w-lg' : 'max-w-xl'}`}
-        >
+        <Card title={s.settings.sections[section]} className="w-full max-w-lg xl:shrink-0">
           <div className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800">
             {section === 'appearance' && (
               <>
@@ -261,7 +261,7 @@ export function SettingsForm({
         </Card>
 
         {showPreview && (
-          <div className="flex w-full max-w-sm shrink-0 flex-col gap-2">
+          <div className="flex w-full max-w-sm min-w-0 flex-col gap-2">
             <SectionLabel>{s.settings.preview}</SectionLabel>
             <div className="flex items-stretch gap-2">
               {!settings.hideEngineHints && (
@@ -289,6 +289,9 @@ export function SettingsForm({
                   />
                 </div>
               </BoardCoordinates>
+            </div>
+            <div className="flex text-sm">
+              <MoveSequence fen={START_FEN} moves={PREVIEW_MOVES} />
             </div>
           </div>
         )}
