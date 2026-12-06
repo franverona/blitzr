@@ -239,10 +239,14 @@ const en = {
       site: 'Site',
       opponent: 'Opponent',
       result: 'Result',
-      rating: 'My rating',
+      rating: 'You',
       accuracy: 'Accuracy',
       errors: 'Errors',
       timeClass: 'Time class',
+    },
+    headerTitles: {
+      rating: 'Your color, and your rating in rated games. Sorts by rating.',
+      errors: 'Mistakes / blunders',
     },
   },
   openingsTable: {
@@ -507,6 +511,7 @@ const en = {
     button: 'Analyze all',
     cancel: 'Cancel',
     nothingToAnalyze: 'Nothing to analyze — every game already has one.',
+    allAnalyzed: 'All games analyzed',
     analysisFailed: 'Analysis failed.',
     analyzingProgress: (gameIndex: number, gamesTotal: number) =>
       `Analyzing game ${gameIndex} of ${gamesTotal}`,
@@ -1128,10 +1133,14 @@ const es: Strings = {
       site: 'Sitio',
       opponent: 'Rival',
       result: 'Resultado',
-      rating: 'Mi puntuación',
+      rating: 'Tú',
       accuracy: 'Precisión',
       errors: 'Errores',
       timeClass: 'Ritmo',
+    },
+    headerTitles: {
+      rating: 'Tu color, y tu puntuación en las partidas puntuables. Ordena por puntuación.',
+      errors: 'Errores / errores graves',
     },
   },
   openingsTable: {
@@ -1399,6 +1408,7 @@ const es: Strings = {
     button: 'Analizar todas',
     cancel: 'Cancelar',
     nothingToAnalyze: 'Nada que analizar — todas las partidas ya tienen análisis.',
+    allAnalyzed: 'Todas las partidas analizadas',
     analysisFailed: 'Error al analizar.',
     analyzingProgress: (gameIndex: number, gamesTotal: number) =>
       `Analizando partida ${gameIndex} de ${gamesTotal}`,

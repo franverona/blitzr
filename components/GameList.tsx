@@ -149,11 +149,10 @@ export function GameList({
           </th>
           {(
             [
-              ['color', ''],
+              ['rating', ''],
               ['site', ''],
               ['opponent', ''],
               ['result', ''],
-              ['rating', 'text-right'],
               ['accuracy', 'text-center'],
               ['errors', 'text-center'],
               ['timeClass', ''],
@@ -162,6 +161,7 @@ export function GameList({
             <th
               key={key}
               aria-sort={ariaSort(key)}
+              title={(s.gameList.headerTitles as Partial<Record<string, string>>)[key]}
               className={`px-3 py-2 ${align} ${selecting ? 'text-transparent' : ''}`}
             >
               {header(key)}
