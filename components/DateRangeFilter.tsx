@@ -45,6 +45,13 @@ export function DateRangeFilter({ from, to }: { from?: string; to?: string }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
       <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => navigate({ from: '', to: '' })}
+          className={chipClass(!from && !to)}
+        >
+          {s.dateRangeFilter.presets.allTime}
+        </button>
         {PRESETS.map((preset) => {
           const presetFrom = daysAgo(preset.sinceDays)
           const active = from === presetFrom && to === today
