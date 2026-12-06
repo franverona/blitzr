@@ -254,13 +254,15 @@ export function RepertoireBoard({
           >
             <NavIcon d="M15 6l-6 6 6 6" />
           </NavButton>
-          <button
-            onClick={handleDelete}
-            disabled={!currentNode || deleting}
-            className={`h-10 shrink-0 ${buttonClass({ variant: 'danger', size: 'sm' })}`}
-          >
-            {s.repertoire.deleteLine}
-          </button>
+          {currentNode && (
+            <button
+              onClick={handleDelete}
+              disabled={deleting}
+              className={`h-10 shrink-0 ${buttonClass({ variant: 'danger', size: 'sm' })}`}
+            >
+              {s.repertoire.deleteLine}
+            </button>
+          )}
         </div>
 
         {error && <ErrorText>{error}</ErrorText>}
