@@ -124,20 +124,13 @@ export default async function PuzzlesPage({
         <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.puzzlesPage.empty}</p>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <PuzzleFilters
-              status={status}
-              color={color}
-              kind={kind}
-              mateIn={mateIn}
-              availableMateIns={availableMateIns}
-            />
-            <Pagination
-              page={page}
-              totalPages={totalPages}
-              href={(p) => pageHref(p, pageFilters)}
-            />
-          </div>
+          <PuzzleFilters
+            status={status}
+            color={color}
+            kind={kind}
+            mateIn={mateIn}
+            availableMateIns={availableMateIns}
+          />
 
           {filtered.length === 0 ? (
             <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.puzzlesPage.noneMatch}</p>

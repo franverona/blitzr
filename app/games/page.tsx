@@ -202,13 +202,6 @@ export default async function GamesPage({
         }
       />
 
-      <Pagination
-        page={page}
-        totalPages={totalPages}
-        href={(p) => pageHref(p, linkParams)}
-        className="justify-end"
-      />
-
       <GameList
         stickyHead
         games={games}
