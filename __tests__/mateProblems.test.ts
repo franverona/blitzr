@@ -1,7 +1,12 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import { forcedMateWithin, isForcedMate } from '@/lib/forcedMate'
-import { nextPuzzleByRating, puzzleColorToMove, type MateProblem } from '@/lib/mateProblems'
+import {
+  nextPuzzle,
+  nextPuzzleByRating,
+  puzzleColorToMove,
+  type MateProblem,
+} from '@/lib/mateProblems'
 import { BUNDLED_MATES, getMateProblem } from '@/lib/puzzleSet'
 
 describe('getMateProblem', () => {
@@ -139,5 +144,24 @@ describe('nextPuzzleByRating', () => {
     // Nothing unsolved above 1400: the first unsolved in list order.
     expect(nextPuzzleByRating(problems, [3], [])?.id).toBe(1)
     expect(nextPuzzleByRating(problems, [1, 2, 3, 4, 5], [])).toBeUndefined()
+  })
+})
+
+describe('nextPuzzle', () => {
+  const puzzle = (id: number, rating?: number) =>
+    ({ id, rating, fen: '', moves: [], mateIn: 1 }) as unknown as MateProblem
+  const problems = [puzzle(1, 1000), puzzle(2, 1200), puzzle(3, 1400), puzzle(4, 1300), puzzle(5)]
+
+  it('brings back a revealed, unsolved puzzle first', () => {
+    expect(nextPuzzle(problems, [1, 2], [3])).toEqual({ problem: problems[2], retry: true })
+    // Revealed but solved since, or gone from the set: by rating instead.
+    expect(nextPuzzle(problems, [1, 2, 3], [3, 9])).toEqual({ problem: problems[3], retry: false })
+  })
+
+  it('narrows the candidates, not the rating median', () => {
+    const notFour = (p: MateProblem) => p.id !== 4
+    expect(nextPuzzle(problems, [1, 2], [], notFour)?.problem.id).toBe(3)
+    expect(nextPuzzle(problems, [1, 2], [3], notFour)?.retry).toBe(true)
+    expect(nextPuzzle(problems, [1, 2], [3], (p) => p.id === 5)?.problem.id).toBe(5)
   })
 })
