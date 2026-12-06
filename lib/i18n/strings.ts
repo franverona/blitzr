@@ -7,6 +7,14 @@ import { getLocale, Locale } from './locale'
 // `es` is typed against `typeof en`, so a missing translation is a compile
 // error. Parameterized text is a function value.
 
+const winsDrawsLossesEn = (wins: number, draws: number, losses: number) =>
+  `${wins} win${wins === 1 ? '' : 's'}, ${draws} draw${draws === 1 ? '' : 's'}, ` +
+  `${losses} loss${losses === 1 ? '' : 'es'}`
+
+const winsDrawsLossesEs = (wins: number, draws: number, losses: number) =>
+  `${wins} victoria${wins === 1 ? '' : 's'}, ${draws} tablas, ` +
+  `${losses} derrota${losses === 1 ? '' : 's'}`
+
 const en = {
   common: {
     close: 'Close',
@@ -614,12 +622,12 @@ const en = {
     study: 'Study',
     quiz: 'Quiz',
     playedGames: (games: number, wins: number, draws: number, losses: number) =>
-      `You've played this in ${games} of your games (${wins}W ${draws}D ${losses}L)`,
+      `You've played this in ${games} of your games (${winsDrawsLossesEn(wins, draws, losses)})`,
     neverPlayed: "You haven't played this exact line in any synced games yet",
     seeOpeningStats: 'see your opening stats',
     progressSaveFailed: "Couldn't save your progress on this lesson.",
     reachedGames: (games: number, wins: number, draws: number, losses: number) =>
-      `Your games with these pieces, pawns aside: ${games} (${wins}W ${draws}D ${losses}L)`,
+      `Your games with these pieces, pawns aside: ${games} (${winsDrawsLossesEn(wins, draws, losses)})`,
     reachedGame: (opponent: string, result: string) => `vs ${opponent} (${result})`,
     neverReached: 'None of your synced games has reached these pieces yet, pawns aside',
     addToRepertoire: 'Add to my repertoire',
@@ -827,6 +835,8 @@ const en = {
     statusFilter: 'Progress',
     status: { all: 'Any progress', pending: 'Pending', done: 'Done' },
     quizDone: 'Quiz ✓',
+    notStarted: 'Not started',
+    inProgress: 'In progress',
     wonAt: (level: string) => `Won · ${level}`,
     heldAt: (level: string) => `Held · ${level}`,
   },
@@ -1508,12 +1518,12 @@ const es: Strings = {
     study: 'Estudiar',
     quiz: 'Cuestionario',
     playedGames: (games: number, wins: number, draws: number, losses: number) =>
-      `Has jugado esto en ${games} de tus partidas (${wins}V ${draws}E ${losses}D)`,
+      `Has jugado esto en ${games} de tus partidas (${winsDrawsLossesEs(wins, draws, losses)})`,
     neverPlayed: 'Aún no has jugado esta línea exacta en ninguna partida sincronizada',
     seeOpeningStats: 'ver tus estadísticas de apertura',
     progressSaveFailed: 'No se pudo guardar tu progreso en esta lección.',
     reachedGames: (games: number, wins: number, draws: number, losses: number) =>
-      `Tus partidas con estas piezas, sin contar peones: ${games} (${wins}V ${draws}E ${losses}D)`,
+      `Tus partidas con estas piezas, sin contar peones: ${games} (${winsDrawsLossesEs(wins, draws, losses)})`,
     reachedGame: (opponent: string, result: string) => `vs ${opponent} (${result})`,
     neverReached:
       'Ninguna de tus partidas sincronizadas ha llegado aún a estas piezas, sin contar peones',
@@ -1726,6 +1736,8 @@ const es: Strings = {
     statusFilter: 'Progreso',
     status: { all: 'Cualquier progreso', pending: 'Pendientes', done: 'Hechas' },
     quizDone: 'Cuestionario ✓',
+    notStarted: 'Sin empezar',
+    inProgress: 'En curso',
     wonAt: (level: string) => `Ganada · ${level}`,
     heldAt: (level: string) => `Aguantada · ${level}`,
   },
