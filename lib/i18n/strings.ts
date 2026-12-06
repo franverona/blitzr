@@ -15,6 +15,10 @@ const winsDrawsLossesEs = (wins: number, draws: number, losses: number) =>
   `${wins} victoria${wins === 1 ? '' : 's'}, ${draws} tablas, ` +
   `${losses} derrota${losses === 1 ? '' : 's'}`
 
+// 'always' so Spanish groups 4-digit numbers too (1.000, not 1000).
+const groupedEn = new Intl.NumberFormat('en', { useGrouping: 'always' })
+const groupedEs = new Intl.NumberFormat('es', { useGrouping: 'always' })
+
 const en = {
   common: {
     close: 'Close',
@@ -803,7 +807,7 @@ const en = {
     revealedTitle: 'Solution',
     reveal: 'Reveal solution',
     solvedBadge: 'Solved',
-    points: (n: number) => (n === 1 ? '1 point' : `${n} points`),
+    points: (n: number) => (n === 1 ? '1 point' : `${groupedEn.format(n)} points`),
     pointsHelp: (perMove: number, fail: number) =>
       `First solve: +${perMove} per move of the mate. Wrong move: −${fail}. Never below 0.`,
     rating: (rating: number) => `rated ${rating}`,
@@ -1727,7 +1731,7 @@ const es: Strings = {
     revealedTitle: 'Solución',
     reveal: 'Ver solución',
     solvedBadge: 'Resuelto',
-    points: (n: number) => (n === 1 ? '1 punto' : `${n} puntos`),
+    points: (n: number) => (n === 1 ? '1 punto' : `${groupedEs.format(n)} puntos`),
     pointsHelp: (perMove: number, fail: number) =>
       `Primera resolución: +${perMove} por cada jugada del mate. Jugada incorrecta: −${fail}. Nunca baja de 0.`,
     rating: (rating: number) => `dificultad ${rating}`,
