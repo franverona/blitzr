@@ -1,6 +1,13 @@
 import { getLocale } from './i18n/locale'
 import type { Locale } from './i18n/locale'
-import type { Game, GameAccuracy, MyResult, OpeningFamily, OpeningLine } from './types'
+import type {
+  Game,
+  GameAccuracy,
+  MyResult,
+  OpeningFamily,
+  OpeningLine,
+  OpeningStats,
+} from './types'
 
 /** Display label for games with no ECO code. */
 export function unknownOpeningLabel(locale: Locale = getLocale()): string {
@@ -66,9 +73,76 @@ export function openingFamilyLabel(
   return byCode ?? (game.ecoName ? ecoFamilyLabel(game.ecoName) : unknownOpeningLabel(locale))
 }
 
+/** Results, per-color scores and mean accuracy shared by a family and each of its lines. */
+interface StatsAcc {
+  overall: ScoreAcc
+  white: ScoreAcc
+  black: ScoreAcc
+  accuracySum: number
+  analyzedGames: number
+}
+
+function emptyStats(): StatsAcc {
+  return {
+    overall: emptyScore(),
+    white: emptyScore(),
+    black: emptyScore(),
+    accuracySum: 0,
+    analyzedGames: 0,
+  }
+}
+
+function addGame(stats: StatsAcc, game: Game, accuracy: number | undefined): void {
+  addResult(stats.overall, game.myResult)
+  addResult(game.myColor === 'white' ? stats.white : stats.black, game.myResult)
+  if (accuracy !== undefined) {
+    stats.accuracySum += accuracy
+    stats.analyzedGames++
+  }
+}
+
+function openingStats(stats: StatsAcc): OpeningStats {
+  return {
+    games: stats.overall.games,
+    wins: stats.overall.wins,
+    draws: stats.overall.draws,
+    losses: stats.overall.losses,
+    whiteGames: stats.white.games,
+    whiteScore: score(stats.white),
+    blackGames: stats.black.games,
+    blackScore: score(stats.black),
+    analyzedGames: stats.analyzedGames,
+    avgAccuracy: stats.analyzedGames > 0 ? stats.accuracySum / stats.analyzedGames : null,
+  }
+}
+
+/** Most plies shown to tell apart two families with the same label. */
+const MAX_SHARED_PLIES = 6
+
 /**
- * Groups games by 3-char ECO family, with named lines nested underneath. Each family also averages
- * the own-side accuracy of its games in `accuracyByGameId` (the analyzed ones).
+ * The opening moves most games in `games` start with, up to `MAX_SHARED_PLIES`. A majority rather
+ * than all, since a transposition (1.e4 Nc6 2.Nf3 e5) gets the same ECO code.
+ */
+function sharedFirstMoves(games: Game[]): string[] {
+  const shared: string[] = []
+  let matching = games
+  while (shared.length < MAX_SHARED_PLIES) {
+    const counts = new Map<string, number>()
+    for (const game of matching) {
+      const move = game.movesSan?.[shared.length]
+      if (move) counts.set(move, (counts.get(move) ?? 0) + 1)
+    }
+    const [best] = [...counts].sort((x, y) => y[1] - x[1])
+    if (!best || best[1] * 2 <= games.length) break
+    shared.push(best[0])
+    matching = matching.filter((game) => game.movesSan?.[shared.length - 1] === best[0])
+  }
+  return shared
+}
+
+/**
+ * Groups games by 3-char ECO family, with named lines nested underneath. Each family and line also
+ * averages the own-side accuracy of its games in `accuracyByGameId` (the analyzed ones).
  */
 export function buildOpeningFamilies(
   games: Game[],
@@ -78,13 +152,10 @@ export function buildOpeningFamilies(
   const families = new Map<
     string,
     {
-      overall: ScoreAcc
-      white: ScoreAcc
-      black: ScoreAcc
-      accuracySum: number
-      analyzedGames: number
+      stats: StatsAcc
+      games: Game[]
       labelCounts: Map<string, number>
-      lines: Map<string, { ecoUrl: string | null; acc: ScoreAcc }>
+      lines: Map<string, { ecoUrl: string | null; stats: StatsAcc }>
     }
   >()
 
@@ -92,35 +163,29 @@ export function buildOpeningFamilies(
     const code = game.ecoCode ?? 'Unknown'
     if (!families.has(code)) {
       families.set(code, {
-        overall: emptyScore(),
-        white: emptyScore(),
-        black: emptyScore(),
-        accuracySum: 0,
-        analyzedGames: 0,
+        stats: emptyStats(),
+        games: [],
         labelCounts: new Map(),
         lines: new Map(),
       })
     }
     const family = families.get(code)!
-    addResult(family.overall, game.myResult)
-    addResult(game.myColor === 'white' ? family.white : family.black, game.myResult)
     const accuracy = accuracyByGameId[game.id]?.accuracy
-    if (accuracy !== undefined) {
-      family.accuracySum += accuracy
-      family.analyzedGames++
-    }
+    addGame(family.stats, game, accuracy)
+    family.games.push(game)
 
     const label = game.ecoName ? ecoFamilyLabel(game.ecoName) : unknownOpeningLabel(locale)
     family.labelCounts.set(label, (family.labelCounts.get(label) ?? 0) + 1)
 
     const lineKey = game.ecoName ?? unknownOpeningLabel(locale)
     if (!family.lines.has(lineKey)) {
-      family.lines.set(lineKey, { ecoUrl: game.ecoUrl, acc: emptyScore() })
+      family.lines.set(lineKey, { ecoUrl: game.ecoUrl, stats: emptyStats() })
     }
-    addResult(family.lines.get(lineKey)!.acc, game.myResult)
+    addGame(family.lines.get(lineKey)!.stats, game, accuracy)
   }
 
   const result: OpeningFamily[] = []
+  const membersOf = new Map<OpeningFamily, Game[]>()
   for (const [ecoCode, family] of families) {
     let bestLabel = unknownOpeningLabel(locale)
     let bestCount = -1
@@ -132,31 +197,28 @@ export function buildOpeningFamilies(
     }
 
     const lines: OpeningLine[] = Array.from(family.lines.entries())
-      .map(([ecoName, { ecoUrl, acc }]) => ({
-        ecoName,
-        ecoUrl,
-        games: acc.games,
-        wins: acc.wins,
-        draws: acc.draws,
-        losses: acc.losses,
-      }))
+      .map(([ecoName, { ecoUrl, stats }]) => ({ ecoName, ecoUrl, ...openingStats(stats) }))
       .sort((a, b) => b.games - a.games)
 
-    result.push({
+    const entry: OpeningFamily = {
       ecoCode: ecoCode === 'Unknown' ? null : ecoCode,
       label: bestLabel,
-      games: family.overall.games,
-      wins: family.overall.wins,
-      draws: family.overall.draws,
-      losses: family.overall.losses,
-      whiteGames: family.white.games,
-      whiteScore: score(family.white),
-      blackGames: family.black.games,
-      blackScore: score(family.black),
-      analyzedGames: family.analyzedGames,
-      avgAccuracy: family.analyzedGames > 0 ? family.accuracySum / family.analyzedGames : null,
+      firstMoves: null,
+      ...openingStats(family.stats),
       lines,
-    })
+    }
+    result.push(entry)
+    membersOf.set(entry, family.games)
+  }
+
+  const labelCounts = new Map<string, number>()
+  for (const family of result) {
+    labelCounts.set(family.label, (labelCounts.get(family.label) ?? 0) + 1)
+  }
+  for (const family of result) {
+    if (labelCounts.get(family.label)! < 2) continue
+    const moves = sharedFirstMoves(membersOf.get(family)!)
+    family.firstMoves = moves.length > 0 ? moves : null
   }
 
   return result.sort((a, b) => b.games - a.games)

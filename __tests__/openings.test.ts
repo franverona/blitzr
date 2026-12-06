@@ -125,6 +125,42 @@ describe('buildOpeningFamilies', () => {
     ])
   })
 
+  it('gives each line its own per-color scores and accuracy', () => {
+    const bc5 = { ecoCode: 'C50', ecoName: 'Italian Game: 3...Bc5' }
+    const nf6 = { ecoCode: 'C50', ecoName: 'Italian Game: 3...Nf6' }
+    const analyzed = makeGame({ ...bc5, myColor: 'black', myResult: 'draw' })
+    const games = [makeGame({ ...bc5, myColor: 'white' }), analyzed, makeGame(nf6)]
+    const [family] = buildOpeningFamilies(games, {
+      [analyzed.id]: { accuracy: 80, mistakes: 0, blunders: 0 },
+    })
+    const line = family.lines.find((l) => l.ecoName === bc5.ecoName)!
+    expect(line.whiteGames).toBe(1)
+    expect(line.whiteScore).toBe(1)
+    expect(line.blackGames).toBe(1)
+    expect(line.blackScore).toBe(0.5)
+    expect(line.avgAccuracy).toBe(80)
+    expect(family.lines.find((l) => l.ecoName === nf6.ecoName)!.avgAccuracy).toBeNull()
+  })
+
+  it('tells apart families sharing a label by the moves most of their games open with', () => {
+    const label = 'Kings Pawn Opening Kings Knight Variation'
+    const games = [
+      makeGame({ ecoCode: 'C40', ecoName: label, movesSan: ['e4', 'e5', 'Nf3', 'd6', 'Bc4'] }),
+      makeGame({ ecoCode: 'C40', ecoName: label, movesSan: ['e4', 'e5', 'Nf3', 'f5'] }),
+      ...[
+        ['e4', 'e5', 'Nf3', 'Nc6'],
+        ['e4', 'e5', 'Nf3', 'Nc6', 'd4'],
+        // A transposition, with the same code.
+        ['e4', 'Nc6', 'Nf3', 'e5'],
+      ].map((movesSan) => makeGame({ ecoCode: 'C44', ecoName: `${label}: 2...Nc6`, movesSan })),
+      makeGame({ ecoCode: 'C50', movesSan: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'] }),
+    ]
+    const byCode = new Map(buildOpeningFamilies(games).map((f) => [f.ecoCode, f]))
+    expect(byCode.get('C40')!.firstMoves).toEqual(['e4', 'e5', 'Nf3'])
+    expect(byCode.get('C44')!.firstMoves).toEqual(['e4', 'e5', 'Nf3', 'Nc6'])
+    expect(byCode.get('C50')!.firstMoves).toBeNull()
+  })
+
   it('buckets games with no ECO code under a null-coded "Unknown" family', () => {
     const games = [makeGame({ ecoCode: null, ecoName: null })]
     const [family] = buildOpeningFamilies(games)
