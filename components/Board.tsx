@@ -371,7 +371,9 @@ export function BoardView({
           >
             {boardBottom}
             {showMaterial && (
-              <p className={boardBottom ? 'min-w-0 truncate' : undefined}>
+              <p
+                className={`text-zinc-700 dark:text-zinc-300 ${boardBottom ? 'min-w-0 truncate' : ''}`}
+              >
                 {s.board.material} {formatMaterialDiff(materialDiff(displayFen))}
                 {barEval && (
                   <>
