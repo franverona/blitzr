@@ -820,7 +820,7 @@ const en = {
     previous: 'Previous puzzle',
     next: 'Next puzzle',
     nextUnsolved: 'Next unsolved ▶',
-    backToList: 'All puzzles',
+    backToList: '← All puzzles',
     filters: {
       allStatus: 'All',
       solvedOnly: 'Solved',
@@ -1744,7 +1744,7 @@ const es: Strings = {
     previous: 'Problema anterior',
     next: 'Problema siguiente',
     nextUnsolved: 'Siguiente sin resolver ▶',
-    backToList: 'Todos los problemas',
+    backToList: '← Todos los problemas',
     filters: {
       allStatus: 'Todos',
       solvedOnly: 'Resueltos',
