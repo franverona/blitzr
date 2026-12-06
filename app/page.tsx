@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
 import Link from 'next/link'
+import { Fragment } from 'react'
 import { getTodaySummary } from './actions'
 import { BulkAnalyzeButton } from '@/components/BulkAnalyzeButton'
 import { MiniBoard } from '@/components/MiniBoard'
@@ -25,6 +26,7 @@ import type { LossReason } from '@/lib/today'
 import { Badge } from '@/components/Badge'
 import { Card } from '@/components/Card'
 import { FocusRow } from '@/components/FocusRow'
+import { KnightIcon } from '@/components/KnightIcon'
 import { PageHeader } from '@/components/PageHeader'
 import { buttonClass, LINK_CLASS, type Tone } from '@/components/styles'
 
@@ -79,15 +81,23 @@ export default async function TodayPage() {
             {s.today.sessionCards(Math.min(drill.due, drill.sessionSize))}
           </p>
           {drill.due > 0 && (
-            <p className={mutedClassName}>
-              {s.today.dueBreakdown(
-                drill.due,
-                drill.dueDeviations,
-                drill.dueBlunders,
-                drill.duePunishes,
-                drill.dueMates,
-              )}
-            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className={mutedClassName}>{s.today.dueTotal(drill.due)}</span>
+              {(
+                [
+                  ['deviation', drill.dueDeviations],
+                  ['blunder', drill.dueBlunders],
+                  ['punish', drill.duePunishes],
+                  ['mate', drill.dueMates],
+                ] as const
+              )
+                .filter(([, n]) => n > 0)
+                .map(([kind, n]) => (
+                  <Badge key={kind} tone="zinc" shape="pill">
+                    {s.today.dueKinds[kind](n)}
+                  </Badge>
+                ))}
+            </div>
           )}
           <StreakBadge streak={drill.streak} week={drill.week} />
           {drill.due > 0 && (
@@ -151,11 +161,12 @@ export default async function TodayPage() {
             <div className="flex flex-col gap-2 xl:min-h-0 xl:flex-1">
               <BoardFill>
                 <Link href={`/games/${lastGame.id}`}>
-                  <MiniBoard fen={lastGame.fen} boardOrientation={lastGame.myColor} />
+                  <MiniBoard fen={lastGame.fen} boardOrientation={lastGame.myColor} coordinates />
                 </Link>
               </BoardFill>
               <div className={BOARD_INFO_CLASS}>
                 <p className="flex min-w-0 items-center gap-2">
+                  <KnightIcon color={lastGame.myColor} />
                   <Link
                     href={`/games/${lastGame.id}`}
                     className={`truncate text-sm font-medium ${LINK_CLASS}`}
@@ -200,6 +211,7 @@ export default async function TodayPage() {
                   <MiniBoard
                     fen={puzzle.fen}
                     boardOrientation={resolveOrientation(orientation, puzzleColorToMove(puzzle))}
+                    coordinates
                   />
                 </BoardFill>
               </Link>
@@ -324,23 +336,43 @@ export default async function TodayPage() {
                 tone="blue"
                 label={s.today.ratingGapLabel}
               >
-                {today.ratingGaps.map(({ site, scores }) => (
-                  <p key={site} className="text-sm">
-                    {/* Named only with both sites, as the ratings above. */}
-                    {today.ratingGaps.length > 1 && (
-                      <span className="text-zinc-600 dark:text-zinc-400">
-                        {s.common.site[site]}:{' '}
-                      </span>
-                    )}
-                    {(['stronger', 'similar', 'weaker'] as const)
-                      .filter((gap) => scores[gap].games > 0)
-                      .map(
-                        (gap) =>
-                          `${s.today.ratingGaps[gap]} ${Math.round(scores[gap].score * 100)}% (${scores[gap].games})`,
-                      )
-                      .join(' · ')}
-                  </p>
-                ))}
+                <div className="mt-0.5 grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-1 text-sm">
+                  {today.ratingGaps.map(({ site, scores }) => (
+                    <Fragment key={site}>
+                      {/* Named only with both sites, as the ratings above. */}
+                      {today.ratingGaps.length > 1 && (
+                        <p className="col-span-3 text-xs text-zinc-600 dark:text-zinc-400">
+                          {s.common.site[site]}
+                        </p>
+                      )}
+                      {(['stronger', 'similar', 'weaker'] as const)
+                        .filter((gap) => scores[gap].games > 0)
+                        .map((gap) => {
+                          const score = Math.round(scores[gap].score * 100)
+                          return (
+                            <Fragment key={gap}>
+                              <span>{s.today.ratingGaps[gap]}</span>
+                              <span
+                                aria-hidden
+                                className="h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
+                              >
+                                <span
+                                  className="block h-full rounded-full bg-blue-500"
+                                  style={{ width: `${score}%` }}
+                                />
+                              </span>
+                              <span className="text-right tabular-nums">
+                                {score}%{' '}
+                                <span className="text-xs text-zinc-600 dark:text-zinc-400">
+                                  ({scores[gap].games})
+                                </span>
+                              </span>
+                            </Fragment>
+                          )
+                        })}
+                    </Fragment>
+                  ))}
+                </div>
                 <p className="text-xs text-zinc-600 dark:text-zinc-400">
                   {s.today.ratingGapDetail}
                 </p>
@@ -444,34 +476,59 @@ function BoardFill({ children }: { children: React.ReactNode }) {
 function StreakBadge({ streak, week }: { streak: number; week: boolean[] }) {
   const s = getStrings()
   const drilledToday = week.at(-1) === true
+  const weekday = {
+    narrow: new Intl.DateTimeFormat(getLocale(), { weekday: 'narrow' }),
+    long: new Intl.DateTimeFormat(getLocale(), { weekday: 'long' }),
+  }
   return (
-    <div className="my-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span
-        className={`flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-          streak === 0
-            ? 'bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
-            : drilledToday
-              ? 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300'
-              : 'border border-orange-300 text-orange-700 dark:border-orange-800 dark:text-orange-300'
-        }`}
-      >
-        <FlameIcon className="size-3.5 shrink-0" />
-        {streak === 0 ? s.today.noStreak : s.today.streak(streak)}
-      </span>
+    <div className="my-2 flex flex-col items-start gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span
+          className={`flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+            streak === 0
+              ? 'bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+              : drilledToday
+                ? 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300'
+                : 'border border-orange-300 text-orange-700 dark:border-orange-800 dark:text-orange-300'
+          }`}
+        >
+          <FlameIcon className="size-3.5 shrink-0" />
+          {streak === 0 ? s.today.noStreak : s.today.streak(streak)}
+        </span>
+        {streak > 0 && !drilledToday && (
+          <span className="text-xs text-zinc-600 dark:text-zinc-400">{s.today.keepStreak}</span>
+        )}
+      </div>
       {/* Last 7 days, today on the right. */}
-      <span className="flex items-center gap-1" title={s.today.streakWeek}>
-        {week.map((reviewed, i) => (
-          <span
-            key={i}
-            className={`size-2 rounded-full ${
-              reviewed ? 'bg-orange-500' : 'bg-zinc-300 dark:bg-zinc-700'
-            } ${i === week.length - 1 ? 'ring-1 ring-orange-500/60 ring-offset-1 ring-offset-zinc-50 dark:ring-offset-zinc-900' : ''}`}
-          />
-        ))}
+      <span className="flex items-center gap-0.5" title={s.today.streakWeek}>
+        {week.map((reviewed, i) => {
+          const day = new Date()
+          day.setDate(day.getDate() - (week.length - 1 - i))
+          return (
+            <span
+              key={i}
+              title={s.today.drilledDay(weekday.long.format(day), reviewed)}
+              className="flex w-4 flex-col items-center gap-0.5"
+            >
+              <span
+                className={`size-2 rounded-full ${
+                  reviewed ? 'bg-orange-500' : 'bg-zinc-300 dark:bg-zinc-700'
+                } ${i === week.length - 1 ? 'ring-1 ring-orange-500/60 ring-offset-1 ring-offset-white dark:ring-offset-zinc-900' : ''}`}
+              />
+              <span
+                aria-hidden
+                className={`text-[10px] leading-none ${
+                  i === week.length - 1
+                    ? 'font-semibold text-zinc-900 dark:text-zinc-100'
+                    : 'text-zinc-500 dark:text-zinc-400'
+                }`}
+              >
+                {weekday.narrow.format(day)}
+              </span>
+            </span>
+          )
+        })}
       </span>
-      {streak > 0 && !drilledToday && (
-        <span className="text-xs text-zinc-600 dark:text-zinc-400">{s.today.keepStreak}</span>
-      )}
     </div>
   )
 }
