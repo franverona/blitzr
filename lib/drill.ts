@@ -2,6 +2,7 @@ import { findBlunders, moveWinDrop, whiteToMove } from './analysis'
 import { classifyMoveQuality } from './moveQuality'
 export { whiteToMove }
 import { formatDate } from './dates'
+import { getStrings } from './i18n/strings'
 import { moveBetween } from './legalMoves'
 import { buildPositions } from './positions'
 import { diffGameAgainstRepertoire } from './repertoire'
@@ -177,7 +178,7 @@ export function buildDrillPrompt(
 
   const color = game.myColor
   const opponent = color === 'white' ? game.blackUsername : game.whiteUsername
-  const gameLabel = `vs ${opponent} · ${formatDate(game.endTime)}`
+  const gameLabel = getStrings().common.vsOpponent(opponent, formatDate(game.endTime))
   const lastMove = moveBetween(positions[card.ply - 2], fen)
 
   if (card.sourceType === 'deviation') {

@@ -7,7 +7,8 @@ import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { buildAccuracyTrend, recentAccuracy } from '@/lib/accuracyTrend'
 import { buildBlunderStats } from '@/lib/blunders'
-import { ChesscomApiError, fetchPlayerAvatar } from '@/lib/chesscom/client'
+import { ChesscomApiError } from '@/lib/chesscom/client'
+import { avatarAccount, fetchAccountAvatar } from '@/lib/gameAvatars'
 import { LichessApiError } from '@/lib/lichess/client'
 import { endOfDaySeconds, formatDate, startOfDaySeconds } from '@/lib/dates'
 import { hasAnyUsername, siteUsername } from '@/lib/config'
@@ -311,7 +312,8 @@ export async function addManualGame(
 
 /**
  * Imports `BLITZR_PGN_INBOX`'s Chess.com exports (games the API leaves out, like Coach ones) as
- * pasted games, deleting each file once imported. A file with a game that won't parse is kept.
+ * pasted games, deleting each file once imported, or renaming it to `*.imported` if it had a game
+ * already stored. A file with a game that won't parse is kept.
  */
 export async function importPgnInbox(): Promise<
   // `error`: a file that failed, while the others still import.
@@ -341,16 +343,17 @@ export async function importPgnInbox(): Promise<
     }
     const fresh: Game[] = []
     for (const game of games) {
-      if (findDuplicateGame(game, existing)) {
-        skipped++
-      } else {
+      if (!findDuplicateGame(game, existing)) {
         fresh.push(game)
         existing.push(game)
       }
     }
     await getRepository().upsertGames(fresh)
     imported.push(...fresh)
-    await fs.rm(file, { force: true })
+    skipped += games.length - fresh.length
+    // A wrongly skipped game would otherwise be gone: Coach and Bot games exist only in the file.
+    if (fresh.length < games.length) await fs.rename(file, `${file}.imported`)
+    else await fs.rm(file, { force: true })
   }
   if (imported.length) revalidatePath('/games')
   // Newest first, like the games list.
@@ -603,7 +606,7 @@ export async function getUnanalyzedGames(): Promise<UnanalyzedGame[]> {
         id: g.id,
         initialFen: g.initialFen,
         movesSan: g.movesSan as string[],
-        gameLabel: `vs ${opponent} · ${formatDate(g.endTime)}`,
+        gameLabel: getStrings().common.vsOpponent(opponent, formatDate(g.endTime)),
       }
     })
 }
@@ -720,24 +723,18 @@ export async function getDrillDeck(filters?: {
     })
     .filter((p): p is DrillPrompt => p !== null)
 
-  // Fetched once per unique opponent; buildDrillPrompt() stays pure. Lichess has no avatars.
-  const opponentUsernames = [
-    ...new Set(
-      rawPrompts
-        .filter((p) => gamesById.get(p.gameId)?.site === 'chesscom')
-        .map((p) => p.opponentUsername),
-    ),
-  ]
-  const avatarEntries = await Promise.all(
-    opponentUsernames.map(
-      async (username) => [username, await fetchPlayerAvatar(username)] as const,
-    ),
+  // Fetched once per opponent; buildDrillPrompt() stays pure.
+  const avatars = new Map<string, Promise<string | null>>()
+  const prompts = await Promise.all(
+    rawPrompts.map(async (p) => {
+      const game = gamesById.get(p.gameId)!
+      const account = avatarAccount(game, game.myColor === 'white' ? 'black' : 'white')
+      if (!account) return { ...p, opponentAvatarUrl: null }
+      const key = `${account.bot}:${account.username.toLowerCase()}`
+      if (!avatars.has(key)) avatars.set(key, fetchAccountAvatar(account))
+      return { ...p, opponentAvatarUrl: await avatars.get(key)! }
+    }),
   )
-  const avatarByUsername = new Map(avatarEntries)
-  const prompts = rawPrompts.map((p) => ({
-    ...p,
-    opponentAvatarUrl: avatarByUsername.get(p.opponentUsername) ?? null,
-  }))
 
   return {
     prompts,

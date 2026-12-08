@@ -21,15 +21,9 @@ import { PlayerStrip } from '@/components/PlayerStrip'
 import { initialClockSeconds, plyClocks } from '@/lib/clock'
 import { PositionActions } from '@/components/PositionActions'
 import { ResultBadge } from '@/components/ResultBadge'
-import { fetchBotAvatar, fetchPlayerAvatar } from '@/lib/chesscom/client'
-import {
-  COACH_EVENT,
-  coachRating,
-  isBareBotNameEvent,
-  parsePgnHeaders,
-} from '@/lib/chesscom/normalize'
+import { fetchGameAvatar } from '@/lib/gameAvatars'
+import { COACH_EVENT, coachRating, parsePgnHeaders } from '@/lib/chesscom/normalize'
 import { formatDateTime } from '@/lib/dates'
-import { pgnSite } from '@/lib/manualGame'
 import { getStrings } from '@/lib/i18n/strings'
 import { isStandardChess } from '@/lib/positions'
 import type { Game, MyColor, MyResult } from '@/lib/types'
@@ -65,32 +59,10 @@ export default async function GamePage({
   const event = parsePgnHeaders(game.pgn).Event
   // "Play vs Coach" games get a Link that points to an unrelated game.
   const isCoachGame = event === COACH_EVENT
-  // "Play vs Bot" opponents have a bare display name, not a real account.
-  const botColor: MyColor | null = isBareBotNameEvent(event)
-    ? game.myColor === 'white'
-      ? 'black'
-      : 'white'
-    : null
   const analysis = (await getGameAnalysis(id)) ?? null
-  // The bot in a practice game ("Stockfish 1600") has no Chess.com account to fetch.
-  const practiceBot: MyColor | null = game.practiceOf
-    ? game.myColor === 'white'
-      ? 'black'
-      : 'white'
-    : null
-  // Lichess has no profile pictures, so its players keep the initial-letter badge. So does a game
-  // pasted from elsewhere (no chess.com Site or Link header): its names would match strangers'.
-  const fromChesscom =
-    game.site === 'chesscom' && (game.archiveYm !== 'manual' || pgnSite(game.pgn) === 'chesscom')
-  const avatar = (color: MyColor, username: string) =>
-    practiceBot === color || !fromChesscom
-      ? null
-      : botColor === color
-        ? fetchBotAvatar(username)
-        : fetchPlayerAvatar(username)
   const [whiteAvatar, blackAvatar, practiceGames] = await Promise.all([
-    avatar('white', game.whiteUsername),
-    avatar('black', game.blackUsername),
+    fetchGameAvatar(game, 'white'),
+    fetchGameAvatar(game, 'black'),
     game.practiceOf ? [] : getPracticeGames(game.id),
   ])
   const canPractice = isStandardChess(game) && !game.practiceOf
@@ -180,6 +152,7 @@ export default async function GamePage({
               <BoardNavControls />
               <PositionActions
                 pgn={game.pgn}
+                clocks={stripProps.clocks}
                 playHref={canPractice ? `/games/${game.id}/play` : undefined}
               />
             </div>

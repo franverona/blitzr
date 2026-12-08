@@ -30,6 +30,7 @@ const en = {
       page: (n: number) => `Page ${n}`,
     },
     vs: 'vs',
+    vsOpponent: (opponent: string, date: string) => `vs ${opponent} · ${date}`,
     betterWas: 'Better was',
     color: { white: 'White', black: 'Black' },
     result: { win: 'Win', draw: 'Draw', loss: 'Loss' },
@@ -407,6 +408,7 @@ const en = {
   positionActions: {
     copyFen: 'Copy FEN',
     copyPgn: 'Copy PGN',
+    copyPgnAnnotated: 'Includes engine evals and clock times, as Lichess exports them',
     copyLinePgn: 'Copy line PGN',
     copied: 'Copied!',
     openInLichess: 'Lichess ↗',
@@ -937,6 +939,7 @@ const es: Strings = {
       page: (n: number) => `Página ${n}`,
     },
     vs: 'vs',
+    vsOpponent: (opponent: string, date: string) => `contra ${opponent} · ${date}`,
     betterWas: 'Mejor era',
     color: { white: 'Blancas', black: 'Negras' },
     result: { win: 'Victoria', draw: 'Tablas', loss: 'Derrota' },
@@ -1332,6 +1335,7 @@ const es: Strings = {
   positionActions: {
     copyFen: 'Copiar FEN',
     copyPgn: 'Copiar PGN',
+    copyPgnAnnotated: 'Incluye las evaluaciones del motor y los relojes, como los exporta Lichess',
     copyLinePgn: 'Copiar PGN de la línea',
     copied: '¡Copiado!',
     openInLichess: 'Lichess ↗',

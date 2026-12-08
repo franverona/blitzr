@@ -27,6 +27,8 @@ describe('play speed', () => {
     expect(getPlaySpeed('fast')).toBe('fast')
     expect(getPlaySpeed(undefined)).toBe('normal')
     expect(getPlaySpeed('ludicrous')).toBe('normal')
+    expect(getPlaySpeed('toString')).toBe('normal')
+    expect(getPlaySpeed('constructor')).toBe('normal')
   })
 
   it('never steps faster than a move animates', () => {

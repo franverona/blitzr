@@ -1,4 +1,5 @@
 import { formatDate } from './dates'
+import { getStrings } from './i18n/strings'
 import { summarizeMoveQuality } from './moveQuality'
 import type { AccuracyTrendPoint, Game, GameAnalysis } from './types'
 
@@ -23,7 +24,7 @@ export function buildAccuracyTrend(
       gameId: game.id,
       endTime: game.endTime,
       accuracy: mine.accuracy,
-      gameLabel: `vs ${opponent} · ${formatDate(game.endTime)}`,
+      gameLabel: getStrings().common.vsOpponent(opponent, formatDate(game.endTime)),
     })
   }
 

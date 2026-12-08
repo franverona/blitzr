@@ -110,6 +110,13 @@ describe('formatEvalBar', () => {
 })
 
 describe('formatEval', () => {
+  it('shows evals that round to zero as "0.0", never "-0.0" or "+0.0"', () => {
+    expect(formatEval(cp(-3))).toBe('0.0')
+    expect(formatEval(cp(4))).toBe('0.0')
+    expect(formatEval(cp(0))).toBe('0.0')
+    expect(formatEval(cp(-5))).toBe('-0.1')
+  })
+
   it('formats a positive cp eval with a leading plus and one decimal', () => {
     expect(formatEval(cp(143))).toBe('+1.4')
   })
