@@ -1,8 +1,11 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { useOptimistic, useTransition } from 'react'
 import { getStrings } from '@/lib/i18n/strings'
 import { chipClass, INPUT_CLASS } from '@/components/styles'
+import { startRouteProgress } from './RouteProgressBar'
+import { useDateRangePending } from './DateRangePending'
 
 function toDateInputValue(d: Date): string {
   const y = d.getFullYear()
@@ -26,18 +29,27 @@ const PRESETS = [
 ] as const
 
 /** URL-driven (`?from=&to=`) date range that scopes all of /blunders. */
-export function DateRangeFilter({ from, to }: { from?: string; to?: string }) {
+export function DateRangeFilter(props: { from?: string; to?: string }) {
   const router = useRouter()
   const s = getStrings()
+  const [, localTransition] = useTransition()
+  const startTransition = useDateRangePending()?.startTransition ?? localTransition
+  // The stats take a while to recompute, so the picked range shows as active right away.
+  const [{ from, to }, setRange] = useOptimistic(props)
 
   function navigate(next: { from?: string; to?: string }) {
-    const params = new URLSearchParams()
     const merged = { from, to, ...next }
+    if ((merged.from || '') === (from || '') && (merged.to || '') === (to || '')) return
+    const params = new URLSearchParams()
     for (const [key, val] of Object.entries(merged)) {
       if (val) params.set(key, val)
     }
     const query = params.toString()
-    router.push(query ? `/blunders?${query}` : '/blunders')
+    startRouteProgress()
+    startTransition(() => {
+      setRange(merged)
+      router.push(query ? `/blunders?${query}` : '/blunders')
+    })
   }
 
   const today = daysAgo(0)
