@@ -210,6 +210,24 @@ describe('SqliteGameRepository favorites', () => {
   })
 })
 
+describe('SqliteGameRepository notes', () => {
+  it('keeps a note across a re-sync and clears it with null', async () => {
+    const lichess = { ...game('lichess:note', 'fverona', 'zed', 'white'), site: 'lichess' as const }
+    await repo.upsertGames([lichess])
+    await repo.setGameNote('3', 'Missed the fork on move 12')
+    await repo.setGameNote('lichess:note', 'Flagged')
+    // A re-sync sends the game without a note; Lichess games take the conflict-update path.
+    await repo.upsertGames([game('3', 'fverona', 'veronica', 'white'), lichess])
+    expect((await repo.getGame('3'))?.note).toBe('Missed the fork on move 12')
+    expect((await repo.getGame('lichess:note'))?.note).toBe('Flagged')
+    expect((await repo.getGame('4'))?.note).toBeUndefined()
+
+    await repo.setGameNote('3', null)
+    expect((await repo.getGame('3'))?.note).toBeUndefined()
+    await repo.deleteGame('lichess:note')
+  })
+})
+
 describe('SqliteGameRepository puzzle reveals', () => {
   it('lists reveals oldest first, keeping a puzzle in place when revealed again', async () => {
     vi.useFakeTimers()

@@ -18,6 +18,7 @@ import type { BlunderReason, DrillPrompt, DrillSourceType, DrillUndo } from '@/l
 import { useSettings, useMoveSound } from './SettingsProvider'
 import { LegalMoveSquare } from './LegalMoveSquare'
 import { Badge } from './Badge'
+import { SectionLabel } from './Card'
 import { ErrorText } from './ErrorText'
 import { LightbulbIcon } from './NavIcons'
 import { PlanBoardButton } from './PlanBoard'
@@ -634,6 +635,15 @@ function DrillDeck({
               </p>
             )}
             {feedback === 'incorrect' && <BetterMove prompt={prompt} />}
+            {/* Only once answered: a note on what went wrong can give the move away. */}
+            {prompt.gameNote && (
+              <div className="flex flex-col gap-1 rounded-md border border-zinc-300 bg-white px-2 py-1.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none">
+                <SectionLabel>{s.drill.yourNote}</SectionLabel>
+                <p className="max-h-24 overflow-y-auto text-sm whitespace-pre-wrap text-zinc-800 dark:text-zinc-200">
+                  {prompt.gameNote}
+                </p>
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
               <button onClick={handleNext} disabled={undoing} className={`w-fit ${buttonClass()}`}>
                 {s.drill.next}

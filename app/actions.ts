@@ -77,7 +77,9 @@ import {
   isValidAnalysis,
   replayBestMoves,
   isValidDrillAnswer,
+  GAME_NOTE_MAX_LENGTH,
   isValidDrillUndo,
+  isValidGameNote,
   isValidManualGame,
   isValidPracticePayload,
   normalizeRepertoireNode,
@@ -380,6 +382,26 @@ export async function setGameFavorite(id: string, favorite: boolean): Promise<vo
   revalidatePath('/games')
   // The route pattern: a Lichess id's `:` arrives percent-encoded in the literal path.
   revalidatePath('/games/[id]', 'page')
+}
+
+/** An empty note clears it. Practice games take none, like the star. */
+export async function setGameNote(
+  id: string,
+  note: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const s = getStrings()
+  if (typeof id !== 'string' || typeof note !== 'string') {
+    return { ok: false, error: s.gamePage.noteSaveFailed }
+  }
+  if (!isValidGameNote(note))
+    return { ok: false, error: s.gamePage.noteTooLong(GAME_NOTE_MAX_LENGTH) }
+  const repo = getRepository()
+  const game = await repo.getGame(id)
+  if (!game || game.archiveYm === 'practice') return { ok: false, error: s.gamePage.noteSaveFailed }
+  await repo.setGameNote(id, note.trim() || null)
+  revalidatePath('/games/[id]', 'page')
+  revalidatePath('/drill')
+  return { ok: true }
 }
 
 /** Deletes the given practice games; any other id is ignored. Returns how many went. */

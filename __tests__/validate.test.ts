@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { RepertoireNode } from '@/lib/types'
 import {
   decodeGameIdParam,
+  GAME_NOTE_MAX_LENGTH,
   isValidAnalysis,
   isValidDrillAnswer,
   isValidDrillUndo,
+  isValidGameNote,
   isValidManualGame,
   isValidPracticePayload,
   normalizeRepertoireNode,
@@ -175,5 +177,15 @@ describe('isValidManualGame', () => {
     expect(isValidManualGame('1. e4 *', 'notMine')).toBe(true)
     expect(isValidManualGame('1. e4 *', 'x')).toBe(false)
     expect(isValidManualGame(42, 'white')).toBe(false)
+  })
+})
+
+describe('isValidGameNote', () => {
+  it('takes a string up to the limit once trimmed', () => {
+    expect(isValidGameNote('')).toBe(true)
+    expect(isValidGameNote(`  ${'x'.repeat(GAME_NOTE_MAX_LENGTH)}\n`)).toBe(true)
+    expect(isValidGameNote('x'.repeat(GAME_NOTE_MAX_LENGTH + 1))).toBe(false)
+    expect(isValidGameNote(null)).toBe(false)
+    expect(isValidGameNote(42)).toBe(false)
   })
 })

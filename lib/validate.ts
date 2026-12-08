@@ -169,3 +169,10 @@ export function isValidManualGame(pgn: unknown, side: unknown): side is ManualGa
     isString(pgn) && (side === 'auto' || side === 'white' || side === 'black' || side === 'notMine')
   )
 }
+
+export const GAME_NOTE_MAX_LENGTH = 2000
+
+/** `setGameNote()`'s note: a string, at most `GAME_NOTE_MAX_LENGTH` once trimmed. */
+export function isValidGameNote(note: unknown): note is string {
+  return isString(note) && note.trim().length <= GAME_NOTE_MAX_LENGTH
+}

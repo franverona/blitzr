@@ -83,6 +83,7 @@ function rowToGame(row: GamesTable): Game {
     createdAt: row.created_at,
     site: row.site as GameSite,
     ...(row.favorite === 1 && { favorite: true }),
+    ...(row.note !== null && { note: row.note }),
     ...(row.source_game_id !== null && {
       practiceOf: { gameId: row.source_game_id, ply: row.source_ply ?? 0 },
     }),
@@ -111,8 +112,10 @@ function gameToRow(game: Game): GamesTable {
     my_color: game.myColor,
     my_result: game.myResult,
     is_mine: game.isMine ? 1 : 0,
-    // Only on first insert: upsertGames()' conflict update never touches it, so a sync keeps the star.
+    // These two only on first insert: upsertGames()' conflict update never touches them, so a
+    // sync keeps the star and the note.
     favorite: game.favorite ? 1 : 0,
+    note: game.note ?? null,
     eco_code: game.ecoCode,
     eco_name: game.ecoName,
     eco_url: game.ecoUrl,
@@ -363,6 +366,12 @@ export class SqliteGameRepository {
       .set({ favorite: favorite ? 1 : 0 })
       .where('id', '=', id)
       .execute()
+  }
+
+  /** Null clears it. */
+  async setGameNote(id: string, note: string | null): Promise<void> {
+    const db = await this.ready()
+    await db.updateTable('games').set({ note }).where('id', '=', id).execute()
   }
 
   async listManualGames(): Promise<Game[]> {
