@@ -113,6 +113,9 @@ async function runMigrations(db: Kysely<DbSchema>): Promise<void> {
   if (!gameColumns.rows.some((c) => c.name === 'favorite')) {
     await alter(sql`ALTER TABLE games ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0`)
   }
+  if (!gameColumns.rows.some((c) => c.name === 'note')) {
+    await alter(sql`ALTER TABLE games ADD COLUMN note TEXT`)
+  }
 
   // Every game before Lichess support came from Chess.com.
   if (!gameColumns.rows.some((c) => c.name === 'site')) {

@@ -132,6 +132,9 @@ Every game has a `site` (`chesscom` | `lichess`). `siteUsername(site)` reads `CH
 - Only manual and practice games can be deleted; FKs cascade to analysis and drill cards.
 - **Favorites** are a `games.favorite` column, set only by `setGameFavorite()`: `upsertGames()`'s
   conflict update leaves it alone, so a sync keeps the star. Practice games can't be starred.
+- **Notes** (`games.note`, null when empty) work the same way: set only by `setGameNote()` (checked
+  by `isValidGameNote()`, `GAME_NOTE_MAX_LENGTH`), kept by a sync, none on practice games. Drill
+  cards show it only once answered, since a note on what went wrong can give the move away.
 
 ## Engine analysis
 

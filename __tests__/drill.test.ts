@@ -215,7 +215,16 @@ describe('findPunishCandidates', () => {
     const card = { gameId: 'g1', sourceType: 'punish' as const, ply: 3 }
     const prompt = buildDrillPrompt(card, game, new Map(), analyses(250))
     expect(prompt).toMatchObject({ sourceType: 'punish', ply: 3, correctMoves: ['Ra2'] })
+    expect(prompt).not.toHaveProperty('gameNote')
     expect(buildDrillPrompt(card, game, new Map(), analyses(390))).toBeNull()
+  })
+
+  it("carries the game's note", () => {
+    const card = { gameId: 'g1', sourceType: 'punish' as const, ply: 3 }
+    const noted = { ...game, note: 'Saw it too late' }
+    expect(buildDrillPrompt(card, noted, new Map(), analyses(250))?.gameNote).toBe(
+      'Saw it too late',
+    )
   })
 
   it("names what the opponent's blunder allowed, for the hint", () => {

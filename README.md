@@ -24,11 +24,11 @@ any way that implies endorsement.
   favorites) and sorting by date, rating, accuracy or errors
 - **Game page**: replay with player strips and clocks, in-browser Stockfish analysis (blunders with
   plain-English tactical explanations, move quality, accuracy by phase, eval graph, a written
-  summary), live engine lines, free exploration, and playing any position out against Stockfish
-  (~800–2500 Elo)
+  summary), live engine lines, free exploration, playing any position out against Stockfish
+  (~800–2500 Elo), and a note of your own that a re-sync keeps
 - **Openings** by ECO and a **repertoire** you build, with deviation detection and a quiz
 - **Drill**: spaced-repetition cards from your deviations, blunders, missed punishments and missed
-  mates
+  mates, showing the game's note once you've answered
 - **Blunders**: cross-game stats (by opening, piece, tactic, phase, clock), won positions you didn't
   win, and an accuracy trend
 - **Learn**: opening, endgame and classic-position lessons with study, quiz and play-it-out modes

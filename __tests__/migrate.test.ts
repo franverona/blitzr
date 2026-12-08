@@ -38,7 +38,10 @@ describe('ensureSchema', { timeout: 60_000 }, () => {
     expect(copy.prepare('SELECT id FROM games').all()).toEqual([{ id: 'g1' }])
     copy.close()
     const migrated = (raw.pragma('table_info(games)') as { name: string }[]).map((c) => c.name)
-    expect(migrated).toEqual(expect.arrayContaining(['is_mine', 'source_game_id', 'source_ply']))
+    expect(migrated).toEqual(
+      expect.arrayContaining(['is_mine', 'favorite', 'note', 'source_game_id', 'source_ply']),
+    )
+    expect(raw.prepare('SELECT note FROM games').all()).toEqual([{ note: null }])
     raw.close()
   })
 

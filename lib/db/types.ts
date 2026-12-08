@@ -22,6 +22,7 @@ export interface GamesTable {
   my_result: string
   is_mine: number
   favorite: number
+  note: string | null
   eco_code: string | null
   eco_name: string | null
   eco_url: string | null

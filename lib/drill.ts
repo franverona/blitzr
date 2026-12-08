@@ -196,6 +196,7 @@ export function buildDrillPrompt(
       gameLabel,
       opponentUsername: opponent,
       opponentAvatarUrl: null,
+      ...(game.note && { gameNote: game.note }),
     }
   }
 
@@ -235,6 +236,7 @@ export function buildDrillPrompt(
     gameLabel,
     opponentUsername: opponent,
     opponentAvatarUrl: null,
+    ...(game.note && { gameNote: game.note }),
   }
 }
 

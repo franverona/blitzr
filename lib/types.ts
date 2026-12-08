@@ -29,6 +29,8 @@ export interface Game {
   isMine: boolean
   /** Starred by hand in the games list or game page. */
   favorite?: boolean
+  /** Written by hand on the game page; absent when empty. */
+  note?: string
   ecoCode: string | null
   ecoName: string | null
   ecoUrl: string | null
@@ -391,4 +393,6 @@ export interface DrillPrompt {
   opponentUsername: string
   /** Null if Chess.com has none or the fetch failed. */
   opponentAvatarUrl: string | null
+  /** The game's note, if it has one. */
+  gameNote?: string
 }

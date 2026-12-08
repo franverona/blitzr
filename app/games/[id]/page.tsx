@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { decodeGameIdParam } from '@/lib/validate'
+import { decodeGameIdParam, GAME_NOTE_MAX_LENGTH } from '@/lib/validate'
 import Link from 'next/link'
 import { getGame, getGameAnalysis, getPracticeGames } from '../../actions'
 import { BoardView } from '@/components/Board'
@@ -9,6 +9,7 @@ import { LiveAnalysisProvider } from '@/components/LiveAnalysis'
 import { DeleteGameButton } from '@/components/DeleteGameButton'
 import { FavoriteButton } from '@/components/FavoriteButton'
 import { GameActionsMenu } from '@/components/GameActionsMenu'
+import { GameNote } from '@/components/GameNote'
 import {
   GameAnalysisProvider,
   GameStoryPanel,
@@ -118,6 +119,11 @@ export default async function GamePage({
       ? { gameId: game.id }
       : undefined
 
+  // Practice games take no note, like the star.
+  const note = game.practiceOf ? null : (
+    <GameNote key={game.id} gameId={game.id} note={game.note} maxLength={GAME_NOTE_MAX_LENGTH} />
+  )
+
   const body = (
     <div className="flex flex-col gap-4">
       {!game.movesSan && (
@@ -131,6 +137,7 @@ export default async function GamePage({
           {deleteTarget && <DeleteGameButton {...deleteTarget} />}
         </div>
       )}
+      {!game.movesSan && note}
 
       {game.movesSan ? (
         // lg+: 7.5rem ≈ chrome above/below the board (padding, strips, coordinates).
@@ -140,11 +147,14 @@ export default async function GamePage({
           boardTop={<PlayerStrip position="top" {...stripProps} />}
           boardBottom={<PlayerStrip position="bottom" {...stripProps} />}
           sidebarHeader={
-            <div className="flex shrink-0 items-start gap-2">
-              <GameHeader game={game} isCoachGame={isCoachGame} compact />
-              {(canAnalyze || deleteTarget) && (
-                <GameActionsMenu canAnalyze={canAnalyze} deleteTarget={deleteTarget} />
-              )}
+            <div className="flex shrink-0 flex-col gap-2">
+              <div className="flex items-start gap-2">
+                <GameHeader game={game} isCoachGame={isCoachGame} compact />
+                {(canAnalyze || deleteTarget) && (
+                  <GameActionsMenu canAnalyze={canAnalyze} deleteTarget={deleteTarget} />
+                )}
+              </div>
+              {note}
             </div>
           }
           autoExplore
