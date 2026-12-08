@@ -142,6 +142,7 @@ export default async function GamePage({
               <BoardNavControls />
               <PositionActions
                 pgn={game.pgn}
+                clocks={stripProps.clocks}
                 playHref={canPractice ? `/games/${game.id}/play` : undefined}
               />
             </div>
