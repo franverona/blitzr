@@ -87,6 +87,9 @@ pm2 save
 pm2 startup   # follow the printed command to register with launchd
 ```
 
+Open [http://localhost:9877](http://localhost:9877). `pnpm build` downloads the app's Google Fonts,
+so it needs internet.
+
 To update:
 
 ```bash

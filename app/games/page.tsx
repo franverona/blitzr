@@ -22,6 +22,7 @@ import {
 } from '@/lib/gameSort'
 import type { ListGamesParams } from '@/lib/db/sqlite/repository'
 import { getStrings } from '@/lib/i18n/strings'
+import { parsePageParam } from '@/lib/pagination'
 import type { Game, GameAccuracy, MyColor, MyResult } from '@/lib/types'
 import { PageHeader } from '@/components/PageHeader'
 import { Pagination } from '@/components/Pagination'
@@ -71,7 +72,7 @@ export default async function GamesPage({
   // Practice games only; they have no accuracy filter, since getGameAccuracyById() skips them.
   const practiceOnly = practice === '1'
   const favoritesOnly = !practiceOnly && fav === '1'
-  const page = Math.max(1, Number(pageParam) || 1)
+  const page = parsePageParam(pageParam)
   const opponent = q?.trim() || undefined
 
   // Accuracy isn't a column, so the filter narrows to an id set first.

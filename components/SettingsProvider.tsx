@@ -120,7 +120,7 @@ export function SettingsProvider({
   const [presetId, setPresetId] = useState(initialPresetId)
   const [pieceSet, setPieceSetState] = useState(initialPieceSet)
   const [analysisStrength, setAnalysisStrengthState] = useState<AnalysisStrength>(
-    initialAnalysisStrength && initialAnalysisStrength in ANALYSIS_STRENGTHS
+    initialAnalysisStrength && Object.hasOwn(ANALYSIS_STRENGTHS, initialAnalysisStrength)
       ? (initialAnalysisStrength as AnalysisStrength)
       : DEFAULT_ANALYSIS_STRENGTH,
   )

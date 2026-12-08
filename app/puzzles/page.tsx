@@ -10,6 +10,7 @@ import {
   type PuzzleStatusFilter,
 } from '@/components/PuzzleFilters'
 import { getStrings } from '@/lib/i18n/strings'
+import { parsePageParam } from '@/lib/pagination'
 import {
   nextPuzzle,
   puzzleColorToMove,
@@ -53,7 +54,7 @@ export default async function PuzzlesPage({
     (await cookies()).get('blitzr-training-orientation')?.value,
   )
 
-  const page = Math.max(1, Number(pageParam) || 1)
+  const page = parsePageParam(pageParam)
   const status: PuzzleStatusFilter =
     statusParam === 'solved' || statusParam === 'all' ? statusParam : 'unsolved'
   const color: PuzzleColorFilter =
