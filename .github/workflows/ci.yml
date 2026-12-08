@@ -179,6 +179,14 @@ jobs:
           check /games/smoke 'Practice games from this one'
           check '/games?practice=1' 'Stockfish 1600'
           check_absent /games 'Stockfish 1600'
+          # Accuracy and error sorts take their own path (sortIdsByAccuracy), as does the acc filter.
+          check '/games?sort=accuracy&dir=asc' smoke-black
+          check '/games?sort=errors' smoke-black
+          check '/games?result=win&color=white&q=smoke' smoke-black
+          check '/games?accOp=gte&accValue=0' smoke-black
+          for tab in appearance playback analysis training data; do
+            check "/settings?tab=$tab" "tab-$tab\" type=\"button\" role=\"tab\" aria-selected=\"true\""
+          done
           check /games/smoke-practice 'practice vs the bot'
           # Only analysis data puts these there: the worst blunder, the drill card (in the page's RSC
           # payload), and Today's last-game accuracy.
