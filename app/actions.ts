@@ -7,7 +7,8 @@ import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { buildAccuracyTrend, recentAccuracy } from '@/lib/accuracyTrend'
 import { buildBlunderStats } from '@/lib/blunders'
-import { ChesscomApiError, fetchPlayerAvatar } from '@/lib/chesscom/client'
+import { ChesscomApiError } from '@/lib/chesscom/client'
+import { avatarAccount, fetchAccountAvatar } from '@/lib/gameAvatars'
 import { LichessApiError } from '@/lib/lichess/client'
 import { endOfDaySeconds, formatDate, startOfDaySeconds } from '@/lib/dates'
 import { hasAnyUsername, siteUsername } from '@/lib/config'
@@ -700,24 +701,18 @@ export async function getDrillDeck(filters?: {
     })
     .filter((p): p is DrillPrompt => p !== null)
 
-  // Fetched once per unique opponent; buildDrillPrompt() stays pure. Lichess has no avatars.
-  const opponentUsernames = [
-    ...new Set(
-      rawPrompts
-        .filter((p) => gamesById.get(p.gameId)?.site === 'chesscom')
-        .map((p) => p.opponentUsername),
-    ),
-  ]
-  const avatarEntries = await Promise.all(
-    opponentUsernames.map(
-      async (username) => [username, await fetchPlayerAvatar(username)] as const,
-    ),
+  // Fetched once per opponent; buildDrillPrompt() stays pure.
+  const avatars = new Map<string, Promise<string | null>>()
+  const prompts = await Promise.all(
+    rawPrompts.map(async (p) => {
+      const game = gamesById.get(p.gameId)!
+      const account = avatarAccount(game, game.myColor === 'white' ? 'black' : 'white')
+      if (!account) return { ...p, opponentAvatarUrl: null }
+      const key = `${account.bot}:${account.username.toLowerCase()}`
+      if (!avatars.has(key)) avatars.set(key, fetchAccountAvatar(account))
+      return { ...p, opponentAvatarUrl: await avatars.get(key)! }
+    }),
   )
-  const avatarByUsername = new Map(avatarEntries)
-  const prompts = rawPrompts.map((p) => ({
-    ...p,
-    opponentAvatarUrl: avatarByUsername.get(p.opponentUsername) ?? null,
-  }))
 
   return {
     prompts,
