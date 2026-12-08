@@ -269,6 +269,31 @@ describe('findDuplicateGame', () => {
     expect(findDuplicateGame(pasted, [sameDay])).toBeUndefined()
   })
 
+  it('tells apart same-day rematches with the same moves by their EndTime', () => {
+    const exported = (time: string) =>
+      parseManualGame(
+        BOT_GAME_PGN.replace(
+          '[Link "https://www.chess.com/game/computer/1917991614"]\n',
+          '',
+        ).replace('[EndDate "2026.08.10"]', `[EndDate "2026.08.10"]\n[EndTime "${time}"]`),
+        'fverona',
+      )
+    const first = exported('10:15:00')
+    expect(first.endTime).toBe(Date.UTC(2026, 7, 10, 10, 15) / 1000)
+    expect(findDuplicateGame(exported('10:16:30'), [first])).toBeUndefined()
+    expect(findDuplicateGame(exported('10:15:00'), [first])).toBe(first)
+    // A copy pasted without the time still falls back to the date.
+    expect(findDuplicateGame({ ...pasted, url: '' }, [first])).toBe(first)
+  })
+
+  it('takes the end time from UTCDate/UTCTime when there is no EndTime', () => {
+    const pgn = BOT_GAME_PGN.replace(
+      '[Round "?"]',
+      '[Round "?"]\n[UTCDate "2026.08.10"]\n[UTCTime "23:59:30"]',
+    )
+    expect(parseManualGame(pgn, 'fverona').endTime).toBe(Date.UTC(2026, 7, 10, 23, 59, 30) / 1000)
+  })
+
   it('ignores a game id on another host', () => {
     const forged = {
       ...pasted,

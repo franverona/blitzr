@@ -65,10 +65,26 @@ function resultCodes(
   return result === '1-0' ? { white: 'win', black: loss } : { white: loss, black: 'win' }
 }
 
-// PGN dates are "YYYY.MM.DD" with no time, which would land at midnight and sort below
-// same-day synced games, so the current time of day is added. Both in local time, as every
-// date is shown: UTC would move a game pasted near midnight to the next or previous day.
+// Chess.com's EndDate/EndTime and both sites' UTCDate/UTCTime (the start) are UTC.
+function pgnTimestamp(date: string | undefined, time: string | undefined): number | null {
+  const d = date?.match(/^(\d{4})\.(\d{2})\.(\d{2})$/)
+  const t = time?.match(/^(\d{2}):(\d{2}):(\d{2})$/)
+  if (!d || !t) return null
+  const ms = Date.UTC(+d[1], +d[2] - 1, +d[3], +t[1], +t[2], +t[3])
+  return Number.isNaN(ms) ? null : Math.floor(ms / 1000)
+}
+
+/** The game's end from Chess.com's EndDate/EndTime headers, or null without them. */
+function exactEndTime(headers: Record<string, string>): number | null {
+  return pgnTimestamp(headers.EndDate, headers.EndTime)
+}
+
+// A bare PGN date would land at midnight and sort below same-day synced games, so the
+// current time of day is added. Both in local time, as every date is shown: UTC would move
+// a game pasted near midnight to the next or previous day.
 function endTimeFromPgnDate(headers: Record<string, string>): number {
+  const exact = exactEndTime(headers) ?? pgnTimestamp(headers.UTCDate, headers.UTCTime)
+  if (exact !== null) return exact
   const now = new Date()
   const match = (headers.EndDate ?? headers.Date)?.match(/^(\d{4})\.(\d{2})\.(\d{2})$/)
   if (!match) return Math.floor(now.getTime() / 1000)
@@ -246,25 +262,28 @@ function playersAndMoves(game: Game): string {
   return `${game.whiteUsername.toLowerCase()}|${game.blackUsername.toLowerCase()}|${(game.movesSan ?? []).join(' ')}`
 }
 
-// A pasted game's end time is only its PGN date (plus the time of day it was pasted),
-// so "the same day" allows a day either way.
+// Without EndTime headers a pasted game's end time is only its PGN date (plus the time of day
+// it was pasted), so "the same day" allows a day either way.
 const SAME_GAME_MAX_SECONDS_APART = 2 * 24 * 60 * 60
 
 /**
  * A game in `existing` that is the same game as `game`. A pasted copy has a
  * random id, so the id-based ON CONFLICT can't catch it; this can. Two site game
- * ids decide on their own; otherwise the same players and moves must also end within
- * a day or so, since bot rematches and quick repetition draws replay the same moves.
+ * ids decide on their own; otherwise the same players and moves must also end at the same
+ * second when both PGNs say when, or within a day or so when not, since bot rematches and
+ * quick repetition draws replay the same moves.
  */
 export function findDuplicateGame(game: Game, existing: Game[]): Game | undefined {
   const id = siteGameId(game)
   const key = playersAndMoves(game)
+  let end: number | null | undefined
   return existing.find((other) => {
     const otherId = siteGameId(other)
     if (id && otherId) return id === otherId
-    return (
-      playersAndMoves(other) === key &&
-      Math.abs(other.endTime - game.endTime) <= SAME_GAME_MAX_SECONDS_APART
-    )
+    if (playersAndMoves(other) !== key) return false
+    end ??= exactEndTime(parsePgnHeaders(game.pgn))
+    const otherEnd = exactEndTime(parsePgnHeaders(other.pgn))
+    if (end !== null && otherEnd !== null) return end === otherEnd
+    return Math.abs(other.endTime - game.endTime) <= SAME_GAME_MAX_SECONDS_APART
   })
 }

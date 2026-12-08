@@ -150,8 +150,9 @@ curl -s https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc |
   stored are deleted.
 - **Games the Chess.com API leaves out**: add "Play Bots" games by PGN. For "Play vs Coach" games,
   set `BLITZR_PGN_INBOX` to your downloads folder and download them from the Coach tab of your
-  chess.com games archive; each sync imports any `chess_com_games_*.pgn` there and deletes it. The
-  first page (50 games) is enough if you export at least every 50 coach games.
+  chess.com games archive; each sync imports any `chess_com_games_*.pgn` there and deletes it, or
+  renames it to `*.imported` if some of its games were already stored. The first page (50 games)
+  is enough if you export at least every 50 coach games.
 - **Add game by PGN**: pick your side, or **Not me** to study a game without it counting in any
   stat or drill. Pasted games can be deleted from their game page.
 - **Blunders** are moves that cost as much winning chance as a 200+ centipawn loss from equal
