@@ -584,7 +584,7 @@ export async function getUnanalyzedGames(): Promise<UnanalyzedGame[]> {
         id: g.id,
         initialFen: g.initialFen,
         movesSan: g.movesSan as string[],
-        gameLabel: `vs ${opponent} · ${formatDate(g.endTime)}`,
+        gameLabel: getStrings().common.vsOpponent(opponent, formatDate(g.endTime)),
       }
     })
 }
