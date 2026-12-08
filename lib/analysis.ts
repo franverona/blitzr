@@ -107,9 +107,9 @@ export function formatEval(evaluation: PositionEval): string {
   if (evaluation.mate !== null) {
     return evaluation.mate > 0 ? `M${evaluation.mate}` : `-M${Math.abs(evaluation.mate)}`
   }
-  const pawns = (evaluation.cp ?? 0) / 100
-  const sign = pawns > 0 ? '+' : ''
-  return `${sign}${pawns.toFixed(1)}`
+  const text = Math.abs((evaluation.cp ?? 0) / 100).toFixed(1)
+  if (text === '0.0') return text
+  return `${(evaluation.cp ?? 0) > 0 ? '+' : '-'}${text}`
 }
 
 /** `formatEval()` short enough for the eval bar: no sign (the side it sits on says who's
