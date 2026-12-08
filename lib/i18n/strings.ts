@@ -408,6 +408,7 @@ const en = {
   positionActions: {
     copyFen: 'Copy FEN',
     copyPgn: 'Copy PGN',
+    copyPgnAnnotated: 'Includes engine evals and clock times, as Lichess exports them',
     copyLinePgn: 'Copy line PGN',
     copied: 'Copied!',
     openInLichess: 'Lichess ↗',
@@ -1325,6 +1326,7 @@ const es: Strings = {
   positionActions: {
     copyFen: 'Copiar FEN',
     copyPgn: 'Copiar PGN',
+    copyPgnAnnotated: 'Incluye las evaluaciones del motor y los relojes, como los exporta Lichess',
     copyLinePgn: 'Copiar PGN de la línea',
     copied: '¡Copiado!',
     openInLichess: 'Lichess ↗',

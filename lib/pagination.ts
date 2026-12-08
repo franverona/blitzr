@@ -15,3 +15,9 @@ export function pageWindow(page: number, totalPages: number, radius = 1): (numbe
   }
   return result
 }
+
+/** A `?page=` value as a page number from 1: a fraction would reach SQL's OFFSET, which rejects it. */
+export function parsePageParam(value: string | undefined): number {
+  const page = Math.floor(Number(value))
+  return Number.isFinite(page) && page >= 1 ? page : 1
+}

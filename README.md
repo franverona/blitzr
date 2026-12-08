@@ -87,6 +87,9 @@ pm2 save
 pm2 startup   # follow the printed command to register with launchd
 ```
 
+Open [http://localhost:9877](http://localhost:9877). `pnpm build` downloads the app's Google Fonts,
+so it needs internet.
+
 To update:
 
 ```bash
@@ -147,8 +150,9 @@ curl -s https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc |
   stored are deleted.
 - **Games the Chess.com API leaves out**: add "Play Bots" games by PGN. For "Play vs Coach" games,
   set `BLITZR_PGN_INBOX` to your downloads folder and download them from the Coach tab of your
-  chess.com games archive; each sync imports any `chess_com_games_*.pgn` there and deletes it. The
-  first page (50 games) is enough if you export at least every 50 coach games.
+  chess.com games archive; each sync imports any `chess_com_games_*.pgn` there and deletes it, or
+  renames it to `*.imported` if some of its games were already stored. The first page (50 games)
+  is enough if you export at least every 50 coach games.
 - **Add game by PGN**: pick your side, or **Not me** to study a game without it counting in any
   stat or drill. Pasted games can be deleted from their game page.
 - **Blunders** are moves that cost as much winning chance as a 200+ centipawn loss from equal
@@ -157,6 +161,8 @@ curl -s https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc |
 - **Drill** uses SM-2 scheduling. A non-engine move counts if a quick Stockfish check rates it good
   (or, on a missed-mate card, if it still mates). Re-analyzing a game at another strength can
   replace its blunder cards.
+- **Copy PGN** on a game page adds `[%eval]` and `[%clk]` comments, as Lichess exports them,
+  when the game has an analysis or clock times, so it opens in Lichess or any GUI already annotated.
 - **Practice games** (played against the bot) never count in your stats.
 - **Polgár mates** (_5334 Problems_) are copyrighted, so they live in the gitignored
   `data/polgar-mates.json`: `node scripts/import-polgar-mates.mjs --from-git` restores it from git
