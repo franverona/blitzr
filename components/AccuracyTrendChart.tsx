@@ -6,6 +6,8 @@ import { formatDate } from '@/lib/dates'
 import { getStrings } from '@/lib/i18n/strings'
 import type { AccuracyTrendPoint } from '@/lib/types'
 import { SectionLabel } from './Card'
+import { useDateRangePending } from './DateRangePending'
+import { Spinner } from './Spinner'
 
 const WIDTH = 640
 const HEIGHT = 200
@@ -56,6 +58,7 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
   const svgRef = useRef<SVGSVGElement>(null)
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
   const [showDots, setShowDots] = useState(true)
+  const pending = useDateRangePending()?.isPending ?? false
 
   const averages = useMemo(() => rollingAverageAccuracy(points), [points])
   const xTicks = useMemo(() => xTickIndices(points.length), [points.length])
@@ -71,7 +74,14 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
   }
 
   if (points.length === 0) {
-    return <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.accuracyTrend.empty}</p>
+    return pending ? (
+      <p role="status" className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+        <Spinner />
+        {s.dateRangeFilter.loading}
+      </p>
+    ) : (
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.accuracyTrend.empty}</p>
+    )
   }
 
   const linePath = averages
@@ -89,13 +99,15 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
     setHoverIndex(Math.min(points.length - 1, Math.max(0, index)))
   }
 
-  const hovered = hoverIndex !== null ? points[hoverIndex] : null
-  const hoveredAverage = hoverIndex !== null ? averages[hoverIndex] : null
+  // Hover is off while a new range loads: the old points are about to be replaced.
+  const shownIndex = pending ? null : hoverIndex
+  const hovered = shownIndex !== null ? points[shownIndex] : null
+  const hoveredAverage = shownIndex !== null ? averages[shownIndex] : null
   // ponytail: fixed 8–92% clamp keeps the tooltip on-chart; no real collision
   // math against its rendered width.
   const hoverXPercent =
-    hoverIndex !== null
-      ? Math.min(92, Math.max(8, (xFor(hoverIndex, points.length) / WIDTH) * 100))
+    shownIndex !== null
+      ? Math.min(92, Math.max(8, (xFor(shownIndex, points.length) / WIDTH) * 100))
       : 0
 
   return (
@@ -121,7 +133,8 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
         <svg
           ref={svgRef}
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-          className="w-full"
+          className={`w-full ${pending ? 'pointer-events-none opacity-40' : ''}`}
+          aria-hidden={pending || undefined}
           onMouseMove={handleMove}
           onMouseLeave={() => setHoverIndex(null)}
         >
@@ -189,7 +202,7 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
           {showDots &&
             points.map(
               (p, i) =>
-                hoverIndex !== i && (
+                shownIndex !== i && (
                   <circle
                     key={p.gameId}
                     cx={xFor(i, points.length)}
@@ -200,11 +213,11 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
                 ),
             )}
 
-          {hoverIndex !== null && hovered && (
+          {shownIndex !== null && hovered && (
             <>
               <line
-                x1={xFor(hoverIndex, points.length)}
-                x2={xFor(hoverIndex, points.length)}
+                x1={xFor(shownIndex, points.length)}
+                x2={xFor(shownIndex, points.length)}
                 y1={PAD_TOP}
                 y2={BASELINE_Y}
                 className="stroke-zinc-400 dark:stroke-zinc-600"
@@ -212,7 +225,7 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
                 vectorEffect="non-scaling-stroke"
               />
               <circle
-                cx={xFor(hoverIndex, points.length)}
+                cx={xFor(shownIndex, points.length)}
                 cy={yFor(hovered.accuracy, yMin)}
                 r={4}
                 className="fill-accent stroke-zinc-50 dark:stroke-zinc-950"
@@ -221,6 +234,18 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
             </>
           )}
         </svg>
+
+        {pending && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <p
+              role="status"
+              className="flex items-center gap-2 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-700 shadow-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:shadow-none"
+            >
+              <Spinner />
+              {s.dateRangeFilter.loading}
+            </p>
+          </div>
+        )}
 
         {hovered && hoveredAverage !== null && (
           <div

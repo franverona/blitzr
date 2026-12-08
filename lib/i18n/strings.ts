@@ -775,6 +775,7 @@ const en = {
     from: 'From',
     to: 'To',
     clear: 'Clear',
+    loading: 'Updating stats…',
     presets: {
       allTime: 'All time',
       today: 'Today',
@@ -1709,6 +1710,7 @@ const es: Strings = {
     from: 'Desde',
     to: 'Hasta',
     clear: 'Borrar',
+    loading: 'Actualizando estadísticas…',
     presets: {
       allTime: 'Todo',
       today: 'Hoy',

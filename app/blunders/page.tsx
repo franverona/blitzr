@@ -2,6 +2,7 @@ import { getBlunderStats } from '../actions'
 import { AccuracyTrendChart } from '@/components/AccuracyTrendChart'
 import { BlunderStats } from '@/components/BlunderStats'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
+import { DateRangePendingProvider } from '@/components/DateRangePending'
 import { EvalHelp } from '@/components/EvalHelp'
 import { getStrings } from '@/lib/i18n/strings'
 import { PageHeader } from '@/components/PageHeader'
@@ -32,39 +33,41 @@ export default async function BlundersPage({
   ]
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageHeader
-        title={s.blundersPage.title}
-        subtitle={
-          <div className="flex flex-col gap-1.5">
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              {s.blundersPage.summary(stats.totalBlunders, stats.analyzedGames, stats.totalGames)}
-            </p>
-            <EvalHelp />
-          </div>
-        }
-      />
+    <DateRangePendingProvider>
+      <div className="flex flex-col gap-4">
+        <PageHeader
+          title={s.blundersPage.title}
+          subtitle={
+            <div className="flex flex-col gap-1.5">
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                {s.blundersPage.summary(stats.totalBlunders, stats.analyzedGames, stats.totalGames)}
+              </p>
+              <EvalHelp />
+            </div>
+          }
+        />
 
-      <DateRangeFilter from={from} to={to} />
+        <DateRangeFilter from={from} to={to} />
 
-      {jumps.length > 1 && (
-        <nav className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <span className="text-zinc-600 dark:text-zinc-400">{s.blundersPage.jumpTo}:</span>
-          {jumps.map((jump) => (
-            <a key={jump.id} href={`#${jump.id}`} className={LINK_CLASS}>
-              {jump.label}
-            </a>
-          ))}
-        </nav>
-      )}
+        {jumps.length > 1 && (
+          <nav className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span className="text-zinc-600 dark:text-zinc-400">{s.blundersPage.jumpTo}:</span>
+            {jumps.map((jump) => (
+              <a key={jump.id} href={`#${jump.id}`} className={LINK_CLASS}>
+                {jump.label}
+              </a>
+            ))}
+          </nav>
+        )}
 
-      {/* Outside BlunderStats' early returns: a clean stretch still has a trend. */}
-      <AccuracyTrendChart points={stats.trend} />
+        {/* Outside BlunderStats' early returns: a clean stretch still has a trend. */}
+        <AccuracyTrendChart points={stats.trend} />
 
-      {/* Also outside: a game can be thrown without a blunder (on time, say). */}
-      <ThrownWins wins={stats.thrownWins} analyzedGames={stats.analyzedGames} />
+        {/* Also outside: a game can be thrown without a blunder (on time, say). */}
+        <ThrownWins wins={stats.thrownWins} analyzedGames={stats.analyzedGames} />
 
-      <BlunderStats stats={stats} />
-    </div>
+        <BlunderStats stats={stats} />
+      </div>
+    </DateRangePendingProvider>
   )
 }
