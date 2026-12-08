@@ -90,5 +90,5 @@ export const PLAY_SPEEDS = { slow: 1000, normal: 500, fast: 250 } as const
 export type PlaySpeed = keyof typeof PLAY_SPEEDS
 
 export function getPlaySpeed(raw: string | undefined): PlaySpeed {
-  return raw && raw in PLAY_SPEEDS ? (raw as PlaySpeed) : 'normal'
+  return raw && Object.hasOwn(PLAY_SPEEDS, raw) ? (raw as PlaySpeed) : 'normal'
 }

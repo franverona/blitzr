@@ -310,7 +310,8 @@ export async function addManualGame(
 
 /**
  * Imports `BLITZR_PGN_INBOX`'s Chess.com exports (games the API leaves out, like Coach ones) as
- * pasted games, deleting each file once imported. A file with a game that won't parse is kept.
+ * pasted games, deleting each file once imported, or renaming it to `*.imported` if it had a game
+ * already stored. A file with a game that won't parse is kept.
  */
 export async function importPgnInbox(): Promise<
   // `error`: a file that failed, while the others still import.
@@ -340,16 +341,17 @@ export async function importPgnInbox(): Promise<
     }
     const fresh: Game[] = []
     for (const game of games) {
-      if (findDuplicateGame(game, existing)) {
-        skipped++
-      } else {
+      if (!findDuplicateGame(game, existing)) {
         fresh.push(game)
         existing.push(game)
       }
     }
     await getRepository().upsertGames(fresh)
     imported.push(...fresh)
-    await fs.rm(file, { force: true })
+    skipped += games.length - fresh.length
+    // A wrongly skipped game would otherwise be gone: Coach and Bot games exist only in the file.
+    if (fresh.length < games.length) await fs.rename(file, `${file}.imported`)
+    else await fs.rm(file, { force: true })
   }
   if (imported.length) revalidatePath('/games')
   // Newest first, like the games list.
