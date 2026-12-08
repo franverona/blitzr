@@ -8,6 +8,7 @@ import {
   thinkSecondsForPly,
 } from './clock'
 import { formatDate } from './dates'
+import { getStrings } from './i18n/strings'
 import { isNearBestMove, whiteToMove } from './drill'
 import { getLocale } from './i18n/locale'
 import type { Locale } from './i18n/locale'
@@ -171,7 +172,7 @@ export function buildBlunderStats(
     timeClassRate.games++
 
     const opponent = game.myColor === 'white' ? game.blackUsername : game.whiteUsername
-    const gameLabel = `vs ${opponent} · ${formatDate(game.endTime)}`
+    const gameLabel = getStrings().common.vsOpponent(opponent, formatDate(game.endTime))
     let positions: string[] | undefined
     const initialClock = initialClockSeconds(game.timeControl)
     const clocks = initialClock ? plyClocks(game.pgn, game.movesSan.length) : null

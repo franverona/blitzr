@@ -1,5 +1,6 @@
 import { evalBarPercent, moveWinDrop, whiteToMove } from './analysis'
 import { formatDate } from './dates'
+import { getStrings } from './i18n/strings'
 import type { Game, GameAnalysis, PositionEval, ThrownWin } from './types'
 
 /** The user's win chance (eval bar %) a position must reach to count as won. */
@@ -42,7 +43,7 @@ export function findThrownWins(
       endTime: game.endTime,
       win: {
         gameId: game.id,
-        gameLabel: `vs ${opponent} · ${formatDate(game.endTime)}`,
+        gameLabel: getStrings().common.vsOpponent(opponent, formatDate(game.endTime)),
         initialFen: game.initialFen,
         myColor: game.myColor,
         result: game.myResult,

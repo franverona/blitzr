@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   buildDrillPrompt,
   dueDrillCards,
@@ -364,6 +364,28 @@ describe('buildDrillPrompt', () => {
       opponentUsername: 'opp',
       opponentAvatarUrl: null,
     })
+  })
+
+  it('labels the game in the configured language', () => {
+    vi.stubEnv('NEXT_PUBLIC_LOCALE', 'es')
+    try {
+      const game = makeGame({ movesSan: ['e4', 'e5', 'Qh5'] })
+      const evals: PositionEval[] = [
+        cp(20),
+        cp(30),
+        { cp: 40, mate: null, bestMove: { from: 'g1', to: 'f3', san: 'Nf3', bestLine: [] } },
+        cp(-260),
+      ]
+      const prompt = buildDrillPrompt(
+        { gameId: 'g1', sourceType: 'blunder', ply: 3 },
+        game,
+        new Map(),
+        new Map([['g1', { gameId: 'g1', evals, analyzedAt: '' }]]),
+      )
+      expect(prompt?.gameLabel).toBe(`contra opp · ${formatDate(game.endTime)}`)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('returns null when the card no longer matches its source (repertoire changed)', () => {
