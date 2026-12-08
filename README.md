@@ -157,6 +157,8 @@ curl -s https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc |
 - **Drill** uses SM-2 scheduling. A non-engine move counts if a quick Stockfish check rates it good
   (or, on a missed-mate card, if it still mates). Re-analyzing a game at another strength can
   replace its blunder cards.
+- **Copy PGN** on a game page adds `[%eval]` and `[%clk]` comments, as Lichess exports them,
+  when the game has an analysis or clock times, so it opens in Lichess or any GUI already annotated.
 - **Practice games** (played against the bot) never count in your stats.
 - **Polgár mates** (_5334 Problems_) are copyrighted, so they live in the gitignored
   `data/polgar-mates.json`: `node scripts/import-polgar-mates.mjs --from-git` restores it from git
