@@ -28,7 +28,7 @@ export function Dialog({
   const s = getStrings()
   // The panel's body fills its height: a click on empty space below it would hit the dialog
   // itself, which the backdrop check below reads as outside.
-  const bodyClass = `flex flex-col ${placement === 'right' ? 'min-h-full' : ''} ${bodyClassName}`
+  const bodyClass = `flex flex-col outline-none ${placement === 'right' ? 'min-h-full' : ''} ${bodyClassName}`
   const content = (
     <>
       <div className="flex items-center justify-between gap-4">
@@ -63,12 +63,15 @@ export function Dialog({
           : 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-lg border'
       } ${className}`}
     >
+      {/* tabIndex -1: showModal() focuses the first focusable element, which would be the ✕. */}
       {onSubmit ? (
-        <form onSubmit={onSubmit} className={bodyClass}>
+        <form onSubmit={onSubmit} tabIndex={-1} className={bodyClass}>
           {content}
         </form>
       ) : (
-        <div className={bodyClass}>{content}</div>
+        <div tabIndex={-1} className={bodyClass}>
+          {content}
+        </div>
       )}
     </dialog>
   )
