@@ -112,12 +112,13 @@ export function PlanBoard({
  *  plan changes. Owns `ply` so the dialog can stop ←/→ from bubbling to
  *  `BoardNavControls`' window listener, which would step the game instead. */
 export function PlanBoardButton({
-  betterMove,
+  title,
   fenBefore,
   moves,
   boardOrientation,
 }: {
-  betterMove: string
+  /** The dialog's title. */
+  title: string
   fenBefore: string
   moves: string[]
   boardOrientation: 'white' | 'black'
@@ -138,7 +139,7 @@ export function PlanBoardButton({
       </button>
       <Dialog
         ref={dialogRef}
-        title={`${s.common.betterWas} ${betterMove}`}
+        title={title}
         titleClassName="text-sm text-amber-600 dark:text-amber-400"
         className="max-w-xl"
         onKeyDown={(e) => {
