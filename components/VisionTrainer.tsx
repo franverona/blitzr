@@ -237,6 +237,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     setNewBest(false)
     setSaveState('idle')
     setSaveError(null)
+    setLoadingGame(false)
     setGame(null)
     setPrompt(null)
     setPhase('running')
@@ -249,10 +250,13 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     runIdRef.current += 1
     setPhase('over')
     setEndReason(reason)
+    setLoadingGame(false)
     setSelectedSquare(null)
     setPendingPromotion(null)
     // A time trial cut short isn't comparable with full ones.
     if (reason === 'stopped' && timeMode === 'time') return
+    // The first game never loaded, so nothing was played.
+    if (startedAtRef.current === 0) return
     const run: VisionRunInput = {
       mode,
       side,
@@ -260,12 +264,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       score: scoreRef.current,
       mistakes: mistakesRef.current,
       // A finished time trial lasted its limit, which is how stats tell lengths apart.
-      durationMs:
-        timeMode === 'time'
-          ? timeLimitMs
-          : startedAtRef.current === 0
-            ? 0
-            : Math.round(now() - startedAtRef.current),
+      durationMs: timeMode === 'time' ? timeLimitMs : Math.round(now() - startedAtRef.current),
     }
     lastRunRef.current = run
     const key = visionCategoryKey(mode, timeMode, timeLimitMs)

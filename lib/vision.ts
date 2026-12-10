@@ -217,7 +217,7 @@ export interface VisionGameLine {
   startPly: number
 }
 
-type VisionSourceGame = Pick<Game, 'id' | 'rules' | 'initialFen' | 'movesSan'>
+type VisionSourceGame = Pick<Game, 'id' | 'rules' | 'initialFen' | 'movesSan' | 'isMine'>
 
 /** A random game to play through, avoiding `excludeIds` while others are left; a generated one
  *  when there are no games. */
@@ -229,7 +229,7 @@ export function chooseVisionLine(
 ): VisionGameLine {
   const minPlies = mode === 'middlegame' ? MIDDLEGAME_MIN_PLIES : 2
   const usable = games.filter(
-    (g) => startsFromStandardPosition(g) && (g.movesSan?.length ?? 0) >= minPlies,
+    (g) => g.isMine && startsFromStandardPosition(g) && (g.movesSan?.length ?? 0) >= minPlies,
   )
   const excluded = new Set(excludeIds)
   const fresh = usable.filter((g) => !excluded.has(g.id))

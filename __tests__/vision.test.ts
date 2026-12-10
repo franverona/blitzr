@@ -142,11 +142,12 @@ describe('game lines', () => {
     }
   })
 
-  const game = (id: string, plies: number, initialFen = START_FEN) => ({
+  const game = (id: string, plies: number, initialFen = START_FEN, isMine = true) => ({
     id,
     rules: 'chess',
     initialFen,
     movesSan: randomGameMoves(plies, seeded(plies)),
+    isMine,
   })
 
   it('prefers games not played recently', () => {
@@ -165,6 +166,11 @@ describe('game lines', () => {
     const line = chooseVisionLine(games, 'middlegame', [], () => 0)
     expect(line.gameId).toBe('ok')
     expect(line.startPly).toBeGreaterThanOrEqual(16)
+  })
+
+  it('skips games marked "Not me"', () => {
+    const games = [game('theirs', 40, START_FEN, false), game('mine', 40)]
+    expect(chooseVisionLine(games, 'game', [], () => 0).gameId).toBe('mine')
   })
 
   it('generates a game when none is usable', () => {
