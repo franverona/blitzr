@@ -951,6 +951,8 @@ const en = {
     playAgain: 'Play again',
     findSquare: 'Find the square',
     moveThePiece: 'Move the piece',
+    viewFrom: (color: 'white' | 'black'): string =>
+      color === 'white' ? "From White's side" : "From Black's side",
     playTheMove: 'Play the move',
     moveTo: (piece: string, square: string) => `${piece} to ${square}`,
     enPassant: 'e.p.',
@@ -1954,6 +1956,8 @@ const es: Strings = {
     playAgain: 'Jugar otra vez',
     findSquare: 'Encuentra la casilla',
     moveThePiece: 'Mueve la pieza',
+    viewFrom: (color: 'white' | 'black'): string =>
+      color === 'white' ? 'Desde las blancas' : 'Desde las negras',
     playTheMove: 'Juega la jugada',
     moveTo: (piece: string, square: string) => `${piece} a ${square}`,
     enPassant: 'a.p.',

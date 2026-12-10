@@ -675,6 +675,7 @@ function PromptView({
   if (prompt.kind === 'square') {
     return (
       <div className="flex flex-col gap-1">
+        <ViewFrom color={prompt.orientation} />
         <span className="text-xs tracking-wide text-zinc-600 uppercase dark:text-zinc-400">
           {t.findSquare}
         </span>
@@ -685,6 +686,7 @@ function PromptView({
   const { piece } = prompt
   return (
     <div className="flex flex-col gap-1">
+      <ViewFrom color={prompt.orientation} />
       <span className="text-xs tracking-wide text-zinc-600 uppercase dark:text-zinc-400">
         {t.moveThePiece}
       </span>
@@ -697,6 +699,24 @@ function PromptView({
         {t.moveTo(pieceName(piece.piece), piece.to)}
       </span>
     </div>
+  )
+}
+
+/** Which side the board is seen from: with `both` it flips per prompt, and an empty board looks
+ *  the same either way. */
+function ViewFrom({ color }: { color: Color }) {
+  return (
+    <span className="mb-1 inline-flex w-fit items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+      <span
+        aria-hidden
+        className={`size-4 shrink-0 rounded-full border ${
+          color === 'white'
+            ? 'border-zinc-400 bg-white dark:border-zinc-300'
+            : 'border-zinc-900 bg-zinc-900 dark:border-zinc-400 dark:bg-black'
+        }`}
+      />
+      {getStrings().vision.viewFrom(color)}
+    </span>
   )
 }
 
