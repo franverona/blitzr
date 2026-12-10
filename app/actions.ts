@@ -1071,6 +1071,22 @@ export async function getVisionGame(
   return chooseVisionLine(await getRepository().listAllGames(), safeMode, exclude)
 }
 
+export async function resetVisionStats(): Promise<ActionResult> {
+  try {
+    await getRepository().resetVisionRuns()
+  } catch (err) {
+    console.error(err)
+    return { ok: false, error: getStrings().settings.resetVisionFailed }
+  }
+  revalidatePath('/vision', 'layout')
+  revalidatePath('/settings')
+  return { ok: true }
+}
+
+export async function getVisionRunCount(): Promise<number> {
+  return (await getRepository().listVisionRuns()).length
+}
+
 export async function getVisionStats(): Promise<VisionCategoryStats[]> {
   return buildVisionStats(await getRepository().listVisionRuns())
 }

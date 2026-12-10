@@ -227,4 +227,12 @@ describe('isValidVisionRun', () => {
     expect(isValidVisionRun({ ...run, mode: 'game' })).toBe(false)
     expect(isValidVisionRun({ ...run, timeMode: 'streak', mistakes: 2 })).toBe(false)
   })
+
+  it('needs a time trial to last one of the offered lengths', () => {
+    expect(isValidVisionRun({ ...run, durationMs: 180000 })).toBe(true)
+    expect(isValidVisionRun({ ...run, durationMs: 45000 })).toBe(false)
+    expect(isValidVisionRun({ ...run, timeMode: 'streak', mistakes: 1, durationMs: 45000 })).toBe(
+      true,
+    )
+  })
 })

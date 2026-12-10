@@ -6,7 +6,7 @@ export default async function VisionPage() {
   const stats = await getVisionStats()
   const bests = Object.fromEntries(
     stats.flatMap((c) =>
-      c.best === null ? [] : [[visionCategoryKey(c.mode, c.timeMode), c.best]],
+      c.best === null ? [] : [[visionCategoryKey(c.mode, c.timeMode, c.timeLimitMs), c.best]],
     ),
   )
   return <VisionTrainer initialBests={bests} />

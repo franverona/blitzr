@@ -8,7 +8,8 @@ type Color = 'white' | 'black'
 
 export const VISION_MODES: readonly VisionMode[] = ['squares', 'piece', 'game', 'middlegame']
 export const VISION_TIME_MODES: readonly VisionTimeMode[] = ['time', 'streak']
-export const VISION_TIME_LIMIT_MS = 30_000
+/** A time trial's length; a saved time trial's `durationMs` is exactly one of these. */
+export const VISION_TIME_LIMITS_MS: readonly number[] = [30_000, 60_000, 180_000]
 /** Long enough that a middlegame start leaves moves to play. */
 export const MIDDLEGAME_MIN_PLIES = 30
 const MIDDLEGAME_FIRST_PLY = 16

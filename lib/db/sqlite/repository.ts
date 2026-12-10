@@ -627,6 +627,11 @@ export class SqliteGameRepository {
       .execute()
   }
 
+  async resetVisionRuns(): Promise<void> {
+    const db = await this.ready()
+    await db.deleteFrom('vision_runs').execute()
+  }
+
   /** Oldest first. */
   async listVisionRuns(): Promise<VisionRun[]> {
     const db = await this.ready()

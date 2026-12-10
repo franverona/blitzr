@@ -12,7 +12,7 @@ import { BOARD_ANIMATION_DURATION_MS } from '@/lib/theme'
 import type { VisionMode, VisionRunInput, VisionSide, VisionTimeMode } from '@/lib/types'
 import {
   VISION_MODES,
-  VISION_TIME_LIMIT_MS,
+  VISION_TIME_LIMITS_MS,
   VISION_TIME_MODES,
   isGameMode,
   matchesPrompt,
@@ -35,7 +35,7 @@ import { PieceGlyph } from './PieceGlyph'
 import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
 import { Select } from './Select'
 import { useMoveSound, useSettings } from './SettingsProvider'
-import { LINK_CLASS, SEGMENTED_CLASS, buttonClass, segmentClass } from './styles'
+import { INPUT_CLASS, LINK_CLASS, SEGMENTED_CLASS, buttonClass, segmentClass } from './styles'
 
 type Color = 'white' | 'black'
 type Phase = 'idle' | 'running' | 'over'
@@ -69,13 +69,14 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   const [mode, setMode] = useState<VisionMode>('squares')
   const [side, setSide] = useState<VisionSide>('white')
   const [timeMode, setTimeMode] = useState<VisionTimeMode>('time')
+  const [timeLimitMs, setTimeLimitMs] = useState(VISION_TIME_LIMITS_MS[0])
   const [showCoords, setShowCoords] = useState(false)
 
   const [phase, setPhase] = useState<Phase>('idle')
   const [endReason, setEndReason] = useState<EndReason | null>(null)
   const [score, setScore] = useState(0)
   const [mistakes, setMistakes] = useState(0)
-  const [remainingMs, setRemainingMs] = useState(VISION_TIME_LIMIT_MS)
+  const [remainingMs, setRemainingMs] = useState(VISION_TIME_LIMITS_MS[0])
   const [prompt, setPrompt] = useState<Prompt | null>(null)
   const [game, setGame] = useState<GameState | null>(null)
   const [loadingGame, setLoadingGame] = useState(false)
@@ -228,7 +229,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     lastRunRef.current = null
     setScore(0)
     setMistakes(0)
-    setRemainingMs(VISION_TIME_LIMIT_MS)
+    setRemainingMs(timeLimitMs)
     setFeedback(null)
     setSelectedSquare(null)
     setPendingPromotion(null)
@@ -258,13 +259,16 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       timeMode,
       score: scoreRef.current,
       mistakes: mistakesRef.current,
-      durationMs: Math.min(
-        timeMode === 'time' ? VISION_TIME_LIMIT_MS : Infinity,
-        startedAtRef.current === 0 ? 0 : Math.round(now() - startedAtRef.current),
-      ),
+      // A finished time trial lasted its limit, which is how stats tell lengths apart.
+      durationMs:
+        timeMode === 'time'
+          ? timeLimitMs
+          : startedAtRef.current === 0
+            ? 0
+            : Math.round(now() - startedAtRef.current),
     }
     lastRunRef.current = run
-    const key = visionCategoryKey(mode, timeMode)
+    const key = visionCategoryKey(mode, timeMode, timeLimitMs)
     const previousBest = bests[key]
     if (run.score > 0 && (previousBest === undefined || run.score > previousBest)) {
       setNewBest(true)
@@ -296,7 +300,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     if (phase !== 'running' || timeMode !== 'time') return
     const interval = setInterval(() => {
       if (startedAtRef.current === 0) return
-      const left = VISION_TIME_LIMIT_MS - (now() - startedAtRef.current)
+      const left = timeLimitMs - (now() - startedAtRef.current)
       setRemainingMs(Math.max(0, left))
       if (left <= 0) {
         clearInterval(interval)
@@ -304,7 +308,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       }
     }, TIMER_TICK_MS)
     return () => clearInterval(interval)
-  }, [phase, timeMode])
+  }, [phase, timeMode, timeLimitMs])
 
   const onOpponentMove = useEffectEvent(() => advanceGame(runIdRef.current))
 
@@ -425,7 +429,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
 
   const markedOrigin =
     running && movePromptNow?.disambiguated && !feedback ? movePromptNow.from : null
-  const best = bests[visionCategoryKey(mode, timeMode)]
+  const best = bests[visionCategoryKey(mode, timeMode, timeLimitMs)]
   const seconds = Math.ceil(remainingMs / 1000)
 
   return (
@@ -482,54 +486,79 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-base font-semibold">{t.title}</h1>
-            <Link href="/vision/stats" className={`text-sm ${LINK_CLASS}`}>
-              {t.statsLink}
-            </Link>
+            {!running && (
+              <Link href="/vision/stats" className={`text-sm ${LINK_CLASS}`}>
+                {t.statsLink}
+              </Link>
+            )}
           </div>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.intro}</p>
+          {!running && <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.intro}</p>}
         </div>
 
-        <fieldset disabled={running} className="flex flex-col gap-3 disabled:opacity-60">
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium">{t.modeLabel}</span>
-            <Select value={mode} onChange={(e) => changeMode(e.target.value as VisionMode)}>
-              {VISION_MODES.map((m) => (
-                <option key={m} value={m}>
-                  {t.modes[m]}
-                </option>
-              ))}
-            </Select>
-            <span className="text-zinc-600 dark:text-zinc-400">{t.modeHelp[mode]}</span>
-          </label>
-          <Segmented
-            label={t.sideLabel}
-            options={sidesFor(mode).map((id) => ({ id, label: t.sides[id] }))}
-            selected={side}
-            onSelect={(id) => {
-              setSide(id)
-              if (phase === 'over') setPhase('idle')
-            }}
-          />
-          <Segmented
-            label={t.timeModeLabel}
-            options={VISION_TIME_MODES.map((id) => ({ id, label: t.timeModes[id] }))}
-            selected={timeMode}
-            onSelect={(id) => {
-              setTimeMode(id)
-              if (phase === 'over') setPhase('idle')
-            }}
-            help={t.timeModeHelp[timeMode]}
-          />
-        </fieldset>
+        {/* Settings only between runs, so a run's sidebar is just the prompt. */}
+        {!running && (
+          <>
+            <fieldset className="flex flex-col gap-3">
+              <label className="flex flex-col gap-1 text-sm">
+                <span className="font-medium">{t.modeLabel}</span>
+                <Select
+                  value={mode}
+                  onChange={(e) => changeMode(e.target.value as VisionMode)}
+                  className={`${INPUT_CLASS} w-full`}
+                >
+                  {VISION_MODES.map((m) => (
+                    <option key={m} value={m}>
+                      {t.modes[m]}
+                    </option>
+                  ))}
+                </Select>
+                <span className="text-zinc-600 dark:text-zinc-400">{t.modeHelp[mode]}</span>
+              </label>
+              <Segmented
+                label={t.sideLabel}
+                options={sidesFor(mode).map((id) => ({ id, label: t.sides[id] }))}
+                selected={side}
+                onSelect={(id) => {
+                  setSide(id)
+                  if (phase === 'over') setPhase('idle')
+                }}
+              />
+              <Segmented
+                label={t.timeModeLabel}
+                options={VISION_TIME_MODES.map((id) => ({ id, label: t.timeModes[id] }))}
+                selected={timeMode}
+                onSelect={(id) => {
+                  setTimeMode(id)
+                  if (phase === 'over') setPhase('idle')
+                }}
+                help={t.timeModeHelp[timeMode]}
+              />
+              {timeMode === 'time' && (
+                <Segmented
+                  label={t.timeLimitLabel}
+                  options={VISION_TIME_LIMITS_MS.map((ms) => ({
+                    id: String(ms),
+                    label: t.timeLimit(ms),
+                  }))}
+                  selected={String(timeLimitMs)}
+                  onSelect={(id) => {
+                    setTimeLimitMs(Number(id))
+                    if (phase === 'over') setPhase('idle')
+                  }}
+                />
+              )}
+            </fieldset>
 
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={showCoords}
-            onChange={(e) => setShowCoords(e.target.checked)}
-          />
-          {t.showCoordinates}
-        </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={showCoords}
+                onChange={(e) => setShowCoords(e.target.checked)}
+              />
+              {t.showCoordinates}
+            </label>
+          </>
+        )}
 
         {running && (
           <Card className="gap-3">
@@ -551,6 +580,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
               mistakes={mistakes}
               seconds={seconds}
               remainingMs={remainingMs}
+              timeLimitMs={timeLimitMs}
             />
           </Card>
         )}
@@ -731,30 +761,52 @@ function ViewFrom({ color }: { color: Color }) {
   )
 }
 
+const LOW_TIME_SECONDS = 5
+
+/** 23 -> "0:23". */
+function formatCountdown(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
 function RunCounters({
   timeMode,
   score,
   mistakes,
   seconds,
   remainingMs,
+  timeLimitMs,
 }: {
   timeMode: VisionTimeMode
   score: number
   mistakes: number
   seconds: number
   remainingMs: number
+  timeLimitMs: number
 }) {
   const t = getStrings().vision
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-3 text-sm">
-        <span>
-          {timeMode === 'time' ? t.score : t.timeModes.streak}:{' '}
-          <span className="text-lg font-semibold tabular-nums">{score}</span>
+      <div className="flex items-end justify-between gap-3 text-sm">
+        <span className="flex flex-col">
+          <span className="text-zinc-600 dark:text-zinc-400">
+            {timeMode === 'time' ? t.score : t.timeModes.streak}
+          </span>
+          <span className="text-2xl font-semibold tabular-nums">{score}</span>
         </span>
         {timeMode === 'time' && (
-          <span className="text-zinc-600 tabular-nums dark:text-zinc-400">
-            {t.mistakes}: {mistakes} · {seconds}s
+          <span className="flex flex-col items-end">
+            <span className="text-zinc-600 tabular-nums dark:text-zinc-400">
+              {t.mistakes}: {mistakes}
+            </span>
+            <span
+              role="timer"
+              aria-label={t.timeLeft}
+              className={`text-3xl font-semibold tabular-nums ${
+                seconds <= LOW_TIME_SECONDS ? 'text-rose-600 dark:text-rose-400' : ''
+              }`}
+            >
+              {formatCountdown(seconds)}
+            </span>
           </span>
         )}
       </div>
@@ -762,7 +814,7 @@ function RunCounters({
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
           <div
             className="h-full rounded-full bg-zinc-900 transition-[width] duration-100 ease-linear dark:bg-zinc-200"
-            style={{ width: `${(remainingMs / VISION_TIME_LIMIT_MS) * 100}%` }}
+            style={{ width: `${(remainingMs / timeLimitMs) * 100}%` }}
           />
         </div>
       )}

@@ -21,8 +21,15 @@ function run(partial: Partial<VisionRun>): VisionRun {
 describe('buildVisionStats', () => {
   it('lists every mode × time mode, empty ones included', () => {
     const stats = buildVisionStats([])
-    expect(stats).toHaveLength(8)
-    expect(stats[0]).toMatchObject({ mode: 'squares', timeMode: 'time', runs: 0, best: null })
+    // Four modes × (three time trial lengths + streak).
+    expect(stats).toHaveLength(16)
+    expect(stats[0]).toMatchObject({
+      mode: 'squares',
+      timeMode: 'time',
+      timeLimitMs: 30000,
+      runs: 0,
+      best: null,
+    })
   })
 
   it('groups by mode and time mode, whatever the side', () => {
@@ -36,6 +43,15 @@ describe('buildVisionStats', () => {
     expect(time).toMatchObject({ runs: 3, best: 14, last: 12, recentAverage: 12 })
     expect(time?.series.map((p) => p.score)).toEqual([10, 14, 12])
     expect(stats.find((c) => c.mode === 'squares' && c.timeMode === 'streak')?.best).toBe(30)
+  })
+
+  it('keeps each time trial length apart', () => {
+    const stats = buildVisionStats([run({ score: 9 }), run({ score: 25, durationMs: 180000 })])
+    const best = (ms: number) =>
+      stats.find((c) => c.mode === 'squares' && c.timeLimitMs === ms)?.best
+    expect(best(30000)).toBe(9)
+    expect(best(60000)).toBeNull()
+    expect(best(180000)).toBe(25)
   })
 
   it('averages only the last ten runs', () => {

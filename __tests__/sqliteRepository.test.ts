@@ -493,3 +493,18 @@ describe('SqliteGameRepository vision runs', () => {
     expect(Date.parse(runs[0].createdAt)).not.toBeNaN()
   })
 })
+
+describe('SqliteGameRepository.resetVisionRuns', () => {
+  it('deletes every run', async () => {
+    await repo.addVisionRun({
+      mode: 'piece',
+      side: 'white',
+      timeMode: 'streak',
+      score: 3,
+      mistakes: 1,
+      durationMs: 9000,
+    })
+    await repo.resetVisionRuns()
+    expect(await repo.listVisionRuns()).toEqual([])
+  })
+})

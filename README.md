@@ -38,8 +38,9 @@ any way that implies endorsement.
   and on Today
 - **Board vision**: drills for reading the board — find a named square, move a lone piece to a
   square, or play your side of one of your games (from the start or mid-game) from each move's
-  notation. Time trial (30 s) or streak (one miss ends it); every run is saved, with best,
-  recent average and a score chart per mode and type on `/vision/stats`
+  notation. Time trial (30 s, 1 min or 3 min) or streak (one miss ends it); every run is saved,
+  with best, recent average and a score chart per mode and type on `/vision/stats` (resettable
+  there or in Settings → Data)
 - **Today**: what's due, what's unanalyzed, and how last week went
 - **Settings**: theme, board colors, piece set, notation, sounds, analysis strength, drill size,
   auto-advancing puzzles, backups, resetting puzzle progress. English and Spanish UI.

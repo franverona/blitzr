@@ -4,7 +4,7 @@ import type { ManualGameSide } from './manualGame'
 import { buildPositions } from './positions'
 import { BEST_LINE_PLIES } from './stockfish/client'
 import type { PositionEval, RepertoireNode, VisionRunInput } from './types'
-import { VISION_MODES, VISION_TIME_MODES, sidesFor } from './vision'
+import { VISION_MODES, VISION_TIME_LIMITS_MS, VISION_TIME_MODES, sidesFor } from './vision'
 
 // Server Actions are plain POST endpoints, so their arguments are untrusted.
 
@@ -194,6 +194,8 @@ export function isValidVisionRun(v: unknown): v is VisionRunInput {
     isCountUpTo(score, VISION_MAX_COUNT) &&
     // A streak ends on its first miss.
     isCountUpTo(mistakes, timeMode === 'streak' ? 1 : VISION_MAX_COUNT) &&
-    isCountUpTo(durationMs, VISION_MAX_DURATION_MS)
+    isCountUpTo(durationMs, VISION_MAX_DURATION_MS) &&
+    // Only finished time trials are saved, so they last exactly their limit.
+    (timeMode !== 'time' || VISION_TIME_LIMITS_MS.includes(durationMs as number))
   )
 }
