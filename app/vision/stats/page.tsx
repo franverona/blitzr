@@ -27,12 +27,9 @@ export default async function VisionStatsPage() {
         title={t.stats.title}
         subtitle={<p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.intro}</p>}
         actions={
-          <div className="flex flex-wrap items-center gap-3">
-            <Link href="/vision" className={`text-sm ${LINK_CLASS}`}>
-              {t.stats.back}
-            </Link>
-            {played.length > 0 && <ResetVisionStatsButton />}
-          </div>
+          <Link href="/vision" className={`text-sm ${LINK_CLASS}`}>
+            {t.stats.back}
+          </Link>
         }
       />
       {played.length === 0 ? (
@@ -71,6 +68,12 @@ export default async function VisionStatsPage() {
                 />
               </Card>
             ))}
+          </div>
+          {/* At the bottom, away from where /vision's stats link sits, so a double click can't
+              open it. */}
+          <div className="flex flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+            <ResetVisionStatsButton />
+            <p className="text-xs text-zinc-600 dark:text-zinc-400">{s.settings.resetVisionHint}</p>
           </div>
         </>
       )}
