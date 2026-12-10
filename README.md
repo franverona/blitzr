@@ -28,7 +28,8 @@ any way that implies endorsement.
   (~800–2500 Elo), and a note of your own that a re-sync keeps
 - **Openings** by ECO and a **repertoire** you build, with deviation detection and a quiz
 - **Drill**: spaced-repetition cards from your deviations, blunders, missed punishments and missed
-  mates, showing the game's note once you've answered
+  mates, showing the game's note once you've answered and, after a right answer, the line that
+  follows (each reply marked when it was forced), so a lucky guess still shows why it works
 - **Blunders**: cross-game stats (by opening, piece, tactic, phase, clock), won positions you didn't
   win, and an accuracy trend
 - **Learn**: opening, endgame and classic-position lessons with study, quiz and play-it-out modes

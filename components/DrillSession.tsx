@@ -7,6 +7,7 @@ import { BoardCoordinates } from './BoardCoordinates'
 import { DrillFilters } from './DrillFilters'
 import { submitDrillAnswer, undoDrillAnswer } from '@/app/actions'
 import { isNearBestMove, keepsForcedMate } from '@/lib/drill'
+import { explainLine } from '@/lib/lineExplanation'
 import { getStrings } from '@/lib/i18n/strings'
 import { legalDestinations, moveBetween } from '@/lib/legalMoves'
 import { hintPieceName } from '@/lib/san'
@@ -21,6 +22,7 @@ import { Badge } from './Badge'
 import { SectionLabel } from './Card'
 import { ErrorText } from './ErrorText'
 import { LightbulbIcon } from './NavIcons'
+import { PieceMoveLabel } from './PieceMoveLabel'
 import { PlanBoardButton } from './PlanBoard'
 import { PlayerAvatar } from './PlayerAvatar'
 import { SideToMove } from './SideToMove'
@@ -184,6 +186,8 @@ function DrillDeck({
   // The played move stays on the board, right or wrong; a wrong one gets the
   // reveal arrow on top to compare against.
   const [committedFen, setCommittedFen] = useState<string | null>(null)
+  // An accepted non-engine move and the engine's reply line to it.
+  const [alternativeLine, setAlternativeLine] = useState<string[] | null>(null)
   const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(
     null,
   )
@@ -244,6 +248,7 @@ function DrillDeck({
     setHangingReason(null)
     setHintLevel(0)
     setCommittedFen(null)
+    setAlternativeLine(null)
     setSelectedSquare(null)
     setPendingPromotion(null)
     answeredRef.current = false
@@ -261,6 +266,7 @@ function DrillDeck({
     setHangingReason(null)
     setHintLevel(0)
     setCommittedFen(null)
+    setAlternativeLine(null)
     setSelectedSquare(null)
     setIndex((i) => i + 1)
   }, [prompt, feedback])
@@ -382,6 +388,9 @@ function DrillDeck({
         activePrompt.sourceType === 'mate'
           ? keepsForcedMate(move.color === 'w', evalAfter)
           : isNearBestMove(move.color === 'w', evalBefore, evalAfter)
+      const reply = evalAfter.bestMove
+      if (accepted)
+        setAlternativeLine(reply ? [move.san, reply.san, ...reply.bestLine] : [move.san])
     } catch {
       // Engine unavailable: fall back to engine-move-only grading.
     }
@@ -449,6 +458,7 @@ function DrillDeck({
     setFeedback(null)
     setHangingReason(null)
     setCommittedFen(null)
+    setAlternativeLine(null)
     setSelectedSquare(null)
     setUndoing(false)
   }
@@ -634,7 +644,20 @@ function DrillDeck({
                 {describeBlunderReason(hangingReason)}
               </p>
             )}
-            {feedback === 'incorrect' && <BetterMove prompt={prompt} />}
+            {feedback === 'incorrect' ? (
+              <BetterMove prompt={prompt} />
+            ) : (
+              <WhyItWorks
+                prompt={prompt}
+                moves={
+                  // Set for a non-engine move, including one played after the hint.
+                  alternativeLine ??
+                  (prompt.evalBefore?.bestMove
+                    ? [prompt.evalBefore.bestMove.san, ...prompt.evalBefore.bestMove.bestLine]
+                    : null)
+                }
+              />
+            )}
             {/* Only once answered: a note on what went wrong can give the move away. */}
             {prompt.gameNote && (
               <div className="flex flex-col gap-1 rounded-md border border-zinc-300 bg-white px-2 py-1.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none">
@@ -719,12 +742,57 @@ function BetterMove({ prompt }: { prompt: DrillPrompt }) {
       {s.common.betterWas} {head}
       {bestMove.bestLine.length > 0 && (
         <PlanBoardButton
-          betterMove={full}
+          title={`${s.common.betterWas} ${full}`}
           fenBefore={prompt.fen}
           moves={[bestMove.san, ...bestMove.bestLine]}
           boardOrientation={prompt.color}
         />
       )}
     </p>
+  )
+}
+
+/** The line after a right answer, so a lucky guess still shows why it works. */
+function WhyItWorks({ prompt, moves }: { prompt: DrillPrompt; moves: string[] | null }) {
+  const s = getStrings()
+  const line = moves ? explainLine(prompt.fen, moves) : null
+  // A lone move has nothing to explain beyond the feedback above.
+  if (!line || line.plies.length < 2) return null
+  const mateIn = line.plies.filter((p) => p.mine).length
+  const heading =
+    prompt.sourceType === 'mate' && line.mate ? s.puzzles.mateIn(mateIn) : s.drill.enginePlan
+  return (
+    <div className="flex flex-col gap-1 rounded-md border border-zinc-300 bg-white px-2 py-1.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none">
+      <div className="text-sm text-zinc-600 dark:text-zinc-400">
+        <SectionLabel className="inline">{heading}</SectionLabel>
+        <PlanBoardButton
+          title={`${heading}: ${line.plies.map((p) => p.san).join(' ')}`}
+          fenBefore={prompt.fen}
+          moves={line.plies.map((p) => p.san)}
+          boardOrientation={prompt.color}
+        />
+      </div>
+      <ol className="flex flex-col gap-0.5 text-sm">
+        {line.plies.map((ply, i) => (
+          <li key={i} className="flex gap-1.5">
+            <span className="shrink-0 text-zinc-500 tabular-nums">
+              {ply.moveNumber}
+              {ply.color === 'white' ? '.' : '…'}
+            </span>
+            <span
+              className={
+                ply.mine ? 'text-zinc-900 dark:text-zinc-100' : 'text-zinc-600 dark:text-zinc-400'
+              }
+            >
+              <span className={ply.mine ? 'font-semibold' : ''}>
+                <PieceMoveLabel san={ply.san} />
+              </span>{' '}
+              — {ply.description}
+              {ply.forced && ` (${ply.forced})`}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }

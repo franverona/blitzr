@@ -83,7 +83,7 @@ function BlunderDetail({
           {s.common.betterWas} {betterMoveHead}
           {bestMove && bestMove.bestLine.length > 0 && (
             <PlanBoardButton
-              betterMove={betterMove ?? betterMoveHead}
+              title={`${s.common.betterWas} ${betterMove ?? betterMoveHead}`}
               fenBefore={fenBefore}
               moves={[bestMove.san, ...bestMove.bestLine]}
               boardOrientation={myColor}
