@@ -36,6 +36,10 @@ any way that implies endorsement.
   themselves), with a points total (+10 per mate move on a
   puzzle's first solve, −5 per wrong move, never below 0) shown while solving, on the puzzle list
   and on Today
+- **Board vision**: drills for reading the board — find a named square, move a lone piece to a
+  square, or play your side of one of your games (from the start or mid-game) from each move's
+  notation. Time trial (30 s) or streak (one miss ends it); every run is saved, with best,
+  recent average and a score chart per mode and type on `/vision/stats`
 - **Today**: what's due, what's unanalyzed, and how last week went
 - **Settings**: theme, board colors, piece set, notation, sounds, analysis strength, drill size,
   auto-advancing puzzles, backups, resetting puzzle progress. English and Spanish UI.

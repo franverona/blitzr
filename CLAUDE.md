@@ -167,12 +167,21 @@ lessons or puzzles.
 the total never goes below 0, which makes it a plain `SUM`. Only a puzzle's first solve pays
 (`markPuzzleSolved()` checks its `puzzle_progress` insert); every wrong move costs points.
 
+## Board vision
+
+`/vision` (`components/VisionTrainer.tsx`, pure logic in `lib/vision.ts`): four modes × time trial
+or streak, each finished run a `vision_runs` row (`saveVisionRun()`; a time trial stopped early
+isn't saved). Game modes replay a game from `getVisionGame()` (a generated one with no synced
+games); the user plays only their side, prompted as SAN in the locale's letters whatever the
+notation setting, and a run rolls into the next game when one ends. The clock starts once the
+first game has loaded.
+
 ## i18n
 
 English and Spanish via `NEXT_PUBLIC_LOCALE` (rebuild to change). `es` is typed against
 `typeof en`, so missing keys fail `tsc`. SAN, square names and `ecoName` are never translated in
 data; only `PieceMoveLabel` shows localized piece letters (`localizeSan()`), when the "Letters"
-notation setting is on.
+notation setting is on, and `/vision`'s move prompts always do.
 User-facing errors come from the dictionary, and Server Actions **return** them
 (`{ ok: false, error }`) rather than throw, since Next redacts thrown messages in production.
 

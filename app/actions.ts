@@ -83,7 +83,10 @@ import {
   isValidManualGame,
   isValidPracticePayload,
   normalizeRepertoireNode,
+  isValidVisionRun,
 } from '@/lib/validate'
+import { VISION_MODES, chooseVisionLine, type VisionGameLine } from '@/lib/vision'
+import { buildVisionStats, type VisionCategoryStats } from '@/lib/visionStats'
 import type {
   ArchiveSyncStatus,
   BlunderStats,
@@ -105,6 +108,7 @@ import type {
   RepertoireGap,
   RepertoireNode,
   UnanalyzedGame,
+  VisionMode,
 } from '@/lib/types'
 
 // Full-table reads, memoized per request since one page can call several
@@ -1042,6 +1046,33 @@ export async function resetPuzzleProgress(): Promise<ActionResult> {
   revalidatePath('/settings')
   revalidatePath('/')
   return { ok: true }
+}
+
+export async function saveVisionRun(run: unknown): Promise<ActionResult> {
+  const error = getStrings().vision.saveFailed
+  if (!isValidVisionRun(run)) return { ok: false, error }
+  try {
+    await getRepository().addVisionRun(run)
+  } catch (err) {
+    console.error(err)
+    return { ok: false, error }
+  }
+  revalidatePath('/vision', 'layout')
+  return { ok: true }
+}
+
+/** A game to play through on /vision; a generated one when there are no synced games. */
+export async function getVisionGame(
+  mode: VisionMode,
+  excludeIds: string[],
+): Promise<VisionGameLine> {
+  const safeMode = VISION_MODES.includes(mode) ? mode : 'game'
+  const exclude = Array.isArray(excludeIds) ? excludeIds.filter((id) => typeof id === 'string') : []
+  return chooseVisionLine(await getRepository().listAllGames(), safeMode, exclude)
+}
+
+export async function getVisionStats(): Promise<VisionCategoryStats[]> {
+  return buildVisionStats(await getRepository().listVisionRuns())
 }
 
 /** Solved puzzles in the current set, as /puzzles counts them. */

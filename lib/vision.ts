@@ -1,0 +1,253 @@
+import { Chess } from 'chess.js'
+import type { PieceSymbol } from 'chess.js'
+import { START_FEN, startsFromStandardPosition } from './positions'
+import type { Game, VisionMode, VisionSide, VisionTimeMode } from './types'
+
+type Random = () => number
+type Color = 'white' | 'black'
+
+export const VISION_MODES: readonly VisionMode[] = ['squares', 'piece', 'game', 'middlegame']
+export const VISION_TIME_MODES: readonly VisionTimeMode[] = ['time', 'streak']
+export const VISION_TIME_LIMIT_MS = 30_000
+/** Long enough that a middlegame start leaves moves to play. */
+export const MIDDLEGAME_MIN_PLIES = 30
+const MIDDLEGAME_FIRST_PLY = 16
+const MIDDLEGAME_TAIL_PLIES = 10
+const RANDOM_GAME_PLIES = 120
+
+const FILES = 'abcdefgh'
+
+export function isGameMode(mode: VisionMode): boolean {
+  return mode === 'game' || mode === 'middlegame'
+}
+
+/** A game is played from one side, so `both` is only for squares and piece modes. */
+export function sidesFor(mode: VisionMode): VisionSide[] {
+  return isGameMode(mode) ? ['white', 'black'] : ['white', 'black', 'both']
+}
+
+function randomInt(n: number, random: Random): number {
+  return Math.min(n - 1, Math.floor(random() * n))
+}
+
+export function resolveSide(side: VisionSide, random: Random = Math.random): Color {
+  if (side !== 'both') return side
+  return random() < 0.5 ? 'white' : 'black'
+}
+
+function square(file: number, rank: number): string {
+  return `${FILES[file]}${rank + 1}`
+}
+
+export function randomSquare(random: Random = Math.random): string {
+  return square(randomInt(8, random), randomInt(8, random))
+}
+
+const KNIGHT_STEPS = [
+  [1, 2],
+  [2, 1],
+  [2, -1],
+  [1, -2],
+  [-1, -2],
+  [-2, -1],
+  [-2, 1],
+  [-1, 2],
+]
+const KING_STEPS = [
+  [1, 0],
+  [1, 1],
+  [0, 1],
+  [-1, 1],
+  [-1, 0],
+  [-1, -1],
+  [0, -1],
+  [1, -1],
+]
+const ROOK_DIRS = KING_STEPS.filter(([f, r]) => f === 0 || r === 0)
+const BISHOP_DIRS = KING_STEPS.filter(([f, r]) => f !== 0 && r !== 0)
+
+const onBoard = (f: number, r: number) => f >= 0 && f < 8 && r >= 0 && r < 8
+
+/** Where a lone piece can go on an otherwise empty board (no castling, captures or promotion). */
+export function pieceDestinations(piece: PieceSymbol, color: Color, from: string): string[] {
+  const f = FILES.indexOf(from[0])
+  const r = Number(from[1]) - 1
+  const out: string[] = []
+  const step = (steps: number[][]) => {
+    for (const [df, dr] of steps) if (onBoard(f + df, r + dr)) out.push(square(f + df, r + dr))
+  }
+  const slide = (dirs: number[][]) => {
+    for (const [df, dr] of dirs) {
+      for (let i = 1; onBoard(f + df * i, r + dr * i); i++) out.push(square(f + df * i, r + dr * i))
+    }
+  }
+  switch (piece) {
+    case 'n':
+      step(KNIGHT_STEPS)
+      break
+    case 'k':
+      step(KING_STEPS)
+      break
+    case 'r':
+      slide(ROOK_DIRS)
+      break
+    case 'b':
+      slide(BISHOP_DIRS)
+      break
+    case 'q':
+      slide(KING_STEPS)
+      break
+    case 'p': {
+      const dir = color === 'white' ? 1 : -1
+      if (onBoard(f, r + dir)) out.push(square(f, r + dir))
+      const startRank = color === 'white' ? 1 : 6
+      if (r === startRank) out.push(square(f, r + 2 * dir))
+      break
+    }
+  }
+  return out
+}
+
+export interface PiecePrompt {
+  piece: PieceSymbol
+  color: Color
+  from: string
+  to: string
+}
+
+const PIECES: PieceSymbol[] = ['p', 'n', 'b', 'r', 'q', 'k']
+
+export function randomPiecePrompt(color: Color, random: Random = Math.random): PiecePrompt {
+  const piece = PIECES[randomInt(PIECES.length, random)]
+  let from: string
+  if (piece === 'p') {
+    // Ranks 2–6 from the pawn's side, so its move never promotes.
+    const rank = randomInt(5, random) + 1
+    from = square(randomInt(8, random), color === 'white' ? rank : 7 - rank)
+  } else {
+    from = randomSquare(random)
+  }
+  const destinations = pieceDestinations(piece, color, from)
+  return { piece, color, from, to: destinations[randomInt(destinations.length, random)] }
+}
+
+/** A display-only FEN with just the prompt's piece (no kings, so chess.js won't load it). */
+export function piecePromptFen({ piece, color, from }: PiecePrompt): string {
+  const f = FILES.indexOf(from[0])
+  const r = Number(from[1]) - 1
+  const letter = color === 'white' ? piece.toUpperCase() : piece
+  const rows: string[] = []
+  for (let rank = 7; rank >= 0; rank--) {
+    if (rank !== r) rows.push('8')
+    else rows.push(`${f > 0 ? f : ''}${letter}${7 - f > 0 ? 7 - f : ''}`)
+  }
+  return `${rows.join('/')} ${color === 'white' ? 'w' : 'b'} - - 0 1`
+}
+
+export interface MovePrompt {
+  san: string
+  piece: PieceSymbol
+  color: Color
+  from: string
+  to: string
+  promotion?: PieceSymbol
+  enPassant: boolean
+  /** Another piece of the same kind could reach `to`, so SAN names the origin. */
+  disambiguated: boolean
+}
+
+export function movePrompt(fen: string, san: string): MovePrompt {
+  const chess = new Chess(fen)
+  const moves = chess.moves({ verbose: true })
+  const move = chess.move(san)
+  const disambiguated =
+    move.piece !== 'p' &&
+    moves.some((m) => m.piece === move.piece && m.to === move.to && m.from !== move.from)
+  return {
+    san: move.san,
+    piece: move.piece,
+    color: move.color === 'w' ? 'white' : 'black',
+    from: move.from,
+    to: move.to,
+    promotion: move.promotion,
+    enPassant: move.isEnPassant(),
+    disambiguated,
+  }
+}
+
+export function matchesPrompt(
+  prompt: Pick<MovePrompt, 'from' | 'to' | 'promotion'>,
+  from: string,
+  to: string,
+  promotion?: string,
+): boolean {
+  return (
+    prompt.from === from && prompt.to === to && (prompt.promotion ?? null) === (promotion ?? null)
+  )
+}
+
+/** Random legal moves from the start, until the game ends or `plies` are played. */
+export function randomGameMoves(
+  plies: number = RANDOM_GAME_PLIES,
+  random: Random = Math.random,
+): string[] {
+  const chess = new Chess()
+  const out: string[] = []
+  while (out.length < plies && !chess.isGameOver()) {
+    const moves = chess.moves()
+    const san = moves[randomInt(moves.length, random)]
+    chess.move(san)
+    out.push(san)
+  }
+  return out
+}
+
+/** A random ply in the middle: past the opening, with moves left to play. */
+export function pickStartPly(length: number, random: Random = Math.random): number {
+  const last = Math.max(MIDDLEGAME_FIRST_PLY, length - MIDDLEGAME_TAIL_PLIES)
+  return Math.min(length, MIDDLEGAME_FIRST_PLY + randomInt(last - MIDDLEGAME_FIRST_PLY + 1, random))
+}
+
+export interface VisionGameLine {
+  /** Null for a generated game. */
+  gameId: string | null
+  initialFen: string
+  movesSan: string[]
+  startPly: number
+}
+
+type VisionSourceGame = Pick<Game, 'id' | 'rules' | 'initialFen' | 'movesSan'>
+
+/** A random game to play through, avoiding `excludeIds` while others are left; a generated one
+ *  when there are no games. */
+export function chooseVisionLine(
+  games: VisionSourceGame[],
+  mode: VisionMode,
+  excludeIds: readonly string[] = [],
+  random: Random = Math.random,
+): VisionGameLine {
+  const minPlies = mode === 'middlegame' ? MIDDLEGAME_MIN_PLIES : 2
+  const usable = games.filter(
+    (g) => startsFromStandardPosition(g) && (g.movesSan?.length ?? 0) >= minPlies,
+  )
+  const excluded = new Set(excludeIds)
+  const fresh = usable.filter((g) => !excluded.has(g.id))
+  const pool = fresh.length > 0 ? fresh : usable
+  if (pool.length > 0) {
+    const game = pool[randomInt(pool.length, random)]
+    const movesSan = game.movesSan ?? []
+    return {
+      gameId: game.id,
+      initialFen: START_FEN,
+      movesSan,
+      startPly: mode === 'middlegame' ? pickStartPly(movesSan.length, random) : 0,
+    }
+  }
+  const movesSan = randomGameMoves(RANDOM_GAME_PLIES, random)
+  return {
+    gameId: null,
+    initialFen: START_FEN,
+    movesSan,
+    startPly: mode === 'middlegame' ? Math.min(20, movesSan.length) : 0,
+  }
+}

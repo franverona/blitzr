@@ -1,0 +1,176 @@
+import { Chess } from 'chess.js'
+import { describe, expect, it } from 'vitest'
+import { START_FEN } from '@/lib/positions'
+import {
+  MIDDLEGAME_MIN_PLIES,
+  chooseVisionLine,
+  matchesPrompt,
+  movePrompt,
+  pickStartPly,
+  pieceDestinations,
+  piecePromptFen,
+  randomGameMoves,
+  randomPiecePrompt,
+  randomSquare,
+  resolveSide,
+  sidesFor,
+} from '@/lib/vision'
+
+/** A seeded generator, so random picks are reproducible. */
+function seeded(seed: number): () => number {
+  let state = seed
+  return () => {
+    state = (state * 1664525 + 1013904223) % 2 ** 32
+    return state / 2 ** 32
+  }
+}
+
+describe('randomSquare / resolveSide / sidesFor', () => {
+  it('returns valid squares, covering the edges', () => {
+    expect(randomSquare(() => 0)).toBe('a1')
+    expect(randomSquare(() => 0.999)).toBe('h8')
+    const random = seeded(1)
+    for (let i = 0; i < 200; i++) expect(randomSquare(random)).toMatch(/^[a-h][1-8]$/)
+  })
+
+  it('picks a side only for both', () => {
+    expect(resolveSide('black', () => 0)).toBe('black')
+    expect(resolveSide('both', () => 0.1)).toBe('white')
+    expect(resolveSide('both', () => 0.9)).toBe('black')
+  })
+
+  it('offers both only outside game modes', () => {
+    expect(sidesFor('squares')).toContain('both')
+    expect(sidesFor('middlegame')).toEqual(['white', 'black'])
+  })
+})
+
+describe('pieceDestinations', () => {
+  it('moves a knight from the corner', () => {
+    expect(pieceDestinations('n', 'white', 'a1').sort()).toEqual(['b3', 'c2'])
+  })
+
+  it('slides on an empty board', () => {
+    expect(pieceDestinations('r', 'white', 'd4')).toHaveLength(14)
+    expect(pieceDestinations('b', 'black', 'a1')).toHaveLength(7)
+    expect(pieceDestinations('q', 'white', 'd4')).toHaveLength(27)
+    expect(pieceDestinations('k', 'white', 'e1').sort()).toEqual(['d1', 'd2', 'e2', 'f1', 'f2'])
+  })
+
+  it('pushes pawns forward, two from their start rank', () => {
+    expect(pieceDestinations('p', 'white', 'e2').sort()).toEqual(['e3', 'e4'])
+    expect(pieceDestinations('p', 'white', 'e3')).toEqual(['e4'])
+    expect(pieceDestinations('p', 'black', 'e7').sort()).toEqual(['e5', 'e6'])
+  })
+})
+
+describe('randomPiecePrompt', () => {
+  it('always gives a reachable, non-promoting destination', () => {
+    const random = seeded(7)
+    for (let i = 0; i < 300; i++) {
+      const color = i % 2 === 0 ? 'white' : 'black'
+      const prompt = randomPiecePrompt(color, random)
+      expect(pieceDestinations(prompt.piece, color, prompt.from)).toContain(prompt.to)
+      if (prompt.piece === 'p') expect(prompt.to).not.toMatch(/[18]$/)
+    }
+  })
+
+  it('builds a display FEN with just the piece', () => {
+    expect(piecePromptFen({ piece: 'n', color: 'black', from: 'c6', to: 'd4' })).toBe(
+      '8/8/2n5/8/8/8/8/8 b - - 0 1',
+    )
+    expect(piecePromptFen({ piece: 'k', color: 'white', from: 'h1', to: 'g1' })).toBe(
+      '8/8/8/8/8/8/8/7K w - - 0 1',
+    )
+  })
+})
+
+describe('movePrompt / matchesPrompt', () => {
+  it('describes a plain move', () => {
+    const prompt = movePrompt(START_FEN, 'Nf3')
+    expect(prompt).toMatchObject({
+      san: 'Nf3',
+      piece: 'n',
+      color: 'white',
+      from: 'g1',
+      to: 'f3',
+      enPassant: false,
+      disambiguated: false,
+    })
+    expect(matchesPrompt(prompt, 'g1', 'f3')).toBe(true)
+    expect(matchesPrompt(prompt, 'b1', 'c3')).toBe(false)
+  })
+
+  it('flags a move SAN has to disambiguate', () => {
+    // Knights on b1 and f3 can both reach d2.
+    const fen = new Chess()
+    for (const san of ['Nf3', 'e6', 'd3', 'e5']) fen.move(san)
+    const prompt = movePrompt(fen.fen(), 'Nbd2')
+    expect(prompt).toMatchObject({ san: 'Nbd2', from: 'b1', disambiguated: true })
+    expect(matchesPrompt(prompt, 'f3', 'd2')).toBe(false)
+  })
+
+  it('flags en passant and needs the promotion piece', () => {
+    const ep = movePrompt('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1', 'exd6')
+    expect(ep.enPassant).toBe(true)
+    const promo = movePrompt('8/4P1k1/8/8/8/8/8/4K3 w - - 0 1', 'e8=N')
+    expect(promo.promotion).toBe('n')
+    expect(matchesPrompt(promo, 'e7', 'e8', 'n')).toBe(true)
+    expect(matchesPrompt(promo, 'e7', 'e8', 'q')).toBe(false)
+  })
+
+  it('describes castling as the king move', () => {
+    const fen = 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1'
+    expect(movePrompt(fen, 'O-O')).toMatchObject({ from: 'e1', to: 'g1', piece: 'k' })
+  })
+})
+
+describe('game lines', () => {
+  it('generates a legal random game', () => {
+    const moves = randomGameMoves(60, seeded(3))
+    expect(moves.length).toBeGreaterThan(0)
+    expect(moves.length).toBeLessThanOrEqual(60)
+    const chess = new Chess()
+    for (const san of moves) chess.move(san)
+  })
+
+  it('starts the middlegame past the opening with moves left', () => {
+    for (const r of [0, 0.5, 0.999]) {
+      const ply = pickStartPly(60, () => r)
+      expect(ply).toBeGreaterThanOrEqual(16)
+      expect(ply).toBeLessThanOrEqual(50)
+    }
+  })
+
+  const game = (id: string, plies: number, initialFen = START_FEN) => ({
+    id,
+    rules: 'chess',
+    initialFen,
+    movesSan: randomGameMoves(plies, seeded(plies)),
+  })
+
+  it('prefers games not played recently', () => {
+    const games = [game('a', 40), game('b', 40)]
+    expect(chooseVisionLine(games, 'game', ['a'], () => 0).gameId).toBe('b')
+    // All excluded: any game beats a generated one.
+    expect(chooseVisionLine(games, 'game', ['a', 'b'], () => 0).gameId).toBe('a')
+  })
+
+  it('skips short and non-standard games for the middlegame', () => {
+    const games = [
+      game('short', MIDDLEGAME_MIN_PLIES - 1),
+      game('fen', 60, '8/8/8/8/8/8/8/K6k w - - 0 1'),
+      game('ok', 60),
+    ]
+    const line = chooseVisionLine(games, 'middlegame', [], () => 0)
+    expect(line.gameId).toBe('ok')
+    expect(line.startPly).toBeGreaterThanOrEqual(16)
+  })
+
+  it('generates a game when none is usable', () => {
+    const line = chooseVisionLine([], 'middlegame', [], seeded(5))
+    expect(line.gameId).toBeNull()
+    expect(line.initialFen).toBe(START_FEN)
+    expect(line.startPly).toBe(Math.min(20, line.movesSan.length))
+  })
+})
