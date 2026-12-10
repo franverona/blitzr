@@ -110,7 +110,8 @@ export function PlanBoard({
 
 /** "Show" link + dialog around `PlanBoard`. Remount with a new `key` when the
  *  plan changes. Owns `ply` so the dialog can stop ←/→ from bubbling to
- *  `BoardNavControls`' window listener, which would step the game instead. */
+ *  `BoardNavControls`' window listener, which would step the game instead.
+ *  It renders a `<dialog>`, so it can't sit inside a `<p>`. */
 export function PlanBoardButton({
   betterMove,
   fenBefore,

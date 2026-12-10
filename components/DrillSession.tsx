@@ -715,7 +715,7 @@ function BetterMove({ prompt }: { prompt: DrillPrompt }) {
   const head = describeBetterMove(prompt.fen, '', { ...bestMove, bestLine: [] }, prompt.color)
   if (!full || !head) return null
   return (
-    <p className="text-sm text-zinc-600 dark:text-zinc-400">
+    <div className="text-sm text-zinc-600 dark:text-zinc-400">
       {s.common.betterWas} {head}
       {bestMove.bestLine.length > 0 && (
         <PlanBoardButton
@@ -725,6 +725,6 @@ function BetterMove({ prompt }: { prompt: DrillPrompt }) {
           boardOrientation={prompt.color}
         />
       )}
-    </p>
+    </div>
   )
 }
