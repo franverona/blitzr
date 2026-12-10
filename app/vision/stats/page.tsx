@@ -1,0 +1,82 @@
+import Link from 'next/link'
+import { getVisionStats } from '@/app/actions'
+import { Card } from '@/components/Card'
+import { PageHeader } from '@/components/PageHeader'
+import { ResetVisionStatsButton } from '@/components/ResetVisionStatsButton'
+import { TableShell } from '@/components/TableShell'
+import { VisionScoreChart } from '@/components/VisionScoreChart'
+import { LINK_CLASS } from '@/components/styles'
+import { getStrings } from '@/lib/i18n/strings'
+import { visionCategoryKey } from '@/lib/visionStats'
+
+export default async function VisionStatsPage() {
+  const s = getStrings()
+  const t = s.vision
+  const stats = await getVisionStats()
+  // Every length of every mode would be mostly empty rows; only what's been played.
+  const played = stats.filter((c) => c.runs > 0)
+  const typeLabel = (c: (typeof stats)[number]) =>
+    c.timeLimitMs === null
+      ? t.timeModes[c.timeMode]
+      : `${t.timeModes[c.timeMode]} · ${t.timeLimit(c.timeLimitMs)}`
+  const key = (c: (typeof stats)[number]) => visionCategoryKey(c.mode, c.timeMode, c.timeLimitMs)
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={t.stats.title}
+        subtitle={<p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.intro}</p>}
+        actions={
+          <Link href="/vision" className={`text-sm ${LINK_CLASS}`}>
+            {t.stats.back}
+          </Link>
+        }
+      />
+      {played.length === 0 ? (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.empty}</p>
+      ) : (
+        <>
+          <TableShell
+            head={
+              <>
+                <th className="px-3 py-2">{t.stats.mode}</th>
+                <th className="px-3 py-2">{t.stats.type}</th>
+                <th className="px-3 py-2 text-right">{t.stats.runs}</th>
+                <th className="px-3 py-2 text-right">{t.stats.best}</th>
+                <th className="px-3 py-2 text-right">{t.stats.average}</th>
+                <th className="px-3 py-2 text-right">{t.stats.last}</th>
+              </>
+            }
+          >
+            {played.map((c) => (
+              <tr key={key(c)} className="border-t border-zinc-200 dark:border-zinc-800">
+                <td className="px-3 py-2">{t.modes[c.mode]}</td>
+                <td className="px-3 py-2">{typeLabel(c)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{c.runs}</td>
+                <td className="px-3 py-2 text-right font-semibold tabular-nums">{c.best ?? '—'}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{c.recentAverage ?? '—'}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{c.last ?? '—'}</td>
+              </tr>
+            ))}
+          </TableShell>
+          <div className="grid gap-4 md:grid-cols-2">
+            {played.map((c) => (
+              <Card key={key(c)} title={`${t.modes[c.mode]} · ${typeLabel(c)}`}>
+                <VisionScoreChart
+                  series={c.series}
+                  label={t.stats.chartLabel(t.modes[c.mode], typeLabel(c))}
+                />
+              </Card>
+            ))}
+          </div>
+          {/* At the bottom, away from where /vision's stats link sits, so a double click can't
+              open it. */}
+          <div className="flex flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+            <ResetVisionStatsButton />
+            <p className="text-xs text-zinc-600 dark:text-zinc-400">{s.settings.resetVisionHint}</p>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

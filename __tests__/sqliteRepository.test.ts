@@ -459,3 +459,52 @@ describe('SqliteGameRepository lesson progress', () => {
     expect((await repo.listLessonProgress())['play-lesson'].quizCompleted).toBe(false)
   })
 })
+
+describe('SqliteGameRepository vision runs', () => {
+  it('stores runs and lists them oldest first', async () => {
+    await repo.addVisionRun({
+      mode: 'squares',
+      side: 'both',
+      timeMode: 'time',
+      score: 12,
+      mistakes: 2,
+      durationMs: 30000,
+    })
+    await repo.addVisionRun({
+      mode: 'game',
+      side: 'black',
+      timeMode: 'streak',
+      score: 7,
+      mistakes: 1,
+      durationMs: 41000,
+    })
+    const runs = await repo.listVisionRuns()
+    expect(runs).toMatchObject([
+      {
+        mode: 'squares',
+        side: 'both',
+        timeMode: 'time',
+        score: 12,
+        mistakes: 2,
+        durationMs: 30000,
+      },
+      { mode: 'game', side: 'black', timeMode: 'streak', score: 7, mistakes: 1, durationMs: 41000 },
+    ])
+    expect(Date.parse(runs[0].createdAt)).not.toBeNaN()
+  })
+})
+
+describe('SqliteGameRepository.resetVisionRuns', () => {
+  it('deletes every run', async () => {
+    await repo.addVisionRun({
+      mode: 'piece',
+      side: 'white',
+      timeMode: 'streak',
+      score: 3,
+      mistakes: 1,
+      durationMs: 9000,
+    })
+    await repo.resetVisionRuns()
+    expect(await repo.listVisionRuns()).toEqual([])
+  })
+})

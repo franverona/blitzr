@@ -9,6 +9,7 @@ import {
   isValidGameNote,
   isValidManualGame,
   isValidPracticePayload,
+  isValidVisionRun,
   normalizeRepertoireNode,
   replayBestMoves,
 } from '@/lib/validate'
@@ -187,5 +188,51 @@ describe('isValidGameNote', () => {
     expect(isValidGameNote('x'.repeat(GAME_NOTE_MAX_LENGTH + 1))).toBe(false)
     expect(isValidGameNote(null)).toBe(false)
     expect(isValidGameNote(42)).toBe(false)
+  })
+})
+
+describe('isValidVisionRun', () => {
+  const run = {
+    mode: 'piece',
+    side: 'both',
+    timeMode: 'time',
+    score: 14,
+    mistakes: 3,
+    durationMs: 30000,
+  }
+
+  it('accepts a well-formed run', () => {
+    expect(isValidVisionRun(run)).toBe(true)
+    expect(
+      isValidVisionRun({
+        ...run,
+        mode: 'middlegame',
+        side: 'black',
+        timeMode: 'streak',
+        mistakes: 1,
+      }),
+    ).toBe(true)
+  })
+
+  it('rejects unknown values and impossible counts', () => {
+    expect(isValidVisionRun(null)).toBe(false)
+    expect(isValidVisionRun({ ...run, mode: 'blindfold' })).toBe(false)
+    expect(isValidVisionRun({ ...run, timeMode: 'blitz' })).toBe(false)
+    expect(isValidVisionRun({ ...run, score: -1 })).toBe(false)
+    expect(isValidVisionRun({ ...run, score: 1.5 })).toBe(false)
+    expect(isValidVisionRun({ ...run, durationMs: '30000' })).toBe(false)
+  })
+
+  it('rejects both sides for a game mode, and more than one miss in a streak', () => {
+    expect(isValidVisionRun({ ...run, mode: 'game' })).toBe(false)
+    expect(isValidVisionRun({ ...run, timeMode: 'streak', mistakes: 2 })).toBe(false)
+  })
+
+  it('needs a time trial to last one of the offered lengths', () => {
+    expect(isValidVisionRun({ ...run, durationMs: 180000 })).toBe(true)
+    expect(isValidVisionRun({ ...run, durationMs: 45000 })).toBe(false)
+    expect(isValidVisionRun({ ...run, timeMode: 'streak', mistakes: 1, durationMs: 45000 })).toBe(
+      true,
+    )
   })
 })

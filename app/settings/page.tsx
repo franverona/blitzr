@@ -1,4 +1,4 @@
-import { getSolvedPuzzleCount } from '@/app/actions'
+import { getSolvedPuzzleCount, getVisionRunCount } from '@/app/actions'
 import { SettingsForm } from '@/components/SettingsForm'
 import { getStrings } from '@/lib/i18n/strings'
 import { PageHeader } from '@/components/PageHeader'
@@ -15,7 +15,11 @@ export default async function SettingsPage({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={s.settings.title} />
-      <SettingsForm initialSection={tab} solvedPuzzles={await getSolvedPuzzleCount()} />
+      <SettingsForm
+        initialSection={tab}
+        solvedPuzzles={await getSolvedPuzzleCount()}
+        visionRuns={await getVisionRunCount()}
+      />
     </div>
   )
 }

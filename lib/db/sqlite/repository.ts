@@ -23,6 +23,11 @@ import type {
   PositionEval,
   RepertoireColor,
   RepertoireNode,
+  VisionMode,
+  VisionRun,
+  VisionRunInput,
+  VisionSide,
+  VisionTimeMode,
 } from '../../types'
 import { tidyEcoName } from '../../ecoName'
 import type { SortDir } from '../../gameSort'
@@ -604,6 +609,43 @@ export class SqliteGameRepository {
 
   async getPuzzlePoints(): Promise<number> {
     return puzzlePointsTotal(await this.ready())
+  }
+
+  async addVisionRun(run: VisionRunInput): Promise<void> {
+    const db = await this.ready()
+    await db
+      .insertInto('vision_runs')
+      .values({
+        mode: run.mode,
+        side: run.side,
+        time_mode: run.timeMode,
+        score: run.score,
+        mistakes: run.mistakes,
+        duration_ms: run.durationMs,
+        created_at: new Date().toISOString(),
+      })
+      .execute()
+  }
+
+  async resetVisionRuns(): Promise<void> {
+    const db = await this.ready()
+    await db.deleteFrom('vision_runs').execute()
+  }
+
+  /** Oldest first. */
+  async listVisionRuns(): Promise<VisionRun[]> {
+    const db = await this.ready()
+    const rows = await db.selectFrom('vision_runs').selectAll().orderBy('id').execute()
+    return rows.map((r) => ({
+      id: r.id,
+      mode: r.mode as VisionMode,
+      side: r.side as VisionSide,
+      timeMode: r.time_mode as VisionTimeMode,
+      score: r.score,
+      mistakes: r.mistakes,
+      durationMs: r.duration_ms,
+      createdAt: r.created_at,
+    }))
   }
 
   async listLessonProgress(): Promise<Record<string, LessonProgress>> {

@@ -3,7 +3,8 @@ import { isBotElo } from './botStrength'
 import type { ManualGameSide } from './manualGame'
 import { buildPositions } from './positions'
 import { BEST_LINE_PLIES } from './stockfish/client'
-import type { PositionEval, RepertoireNode } from './types'
+import type { PositionEval, RepertoireNode, VisionRunInput } from './types'
+import { VISION_MODES, VISION_TIME_LIMITS_MS, VISION_TIME_MODES, sidesFor } from './vision'
 
 // Server Actions are plain POST endpoints, so their arguments are untrusted.
 
@@ -175,4 +176,26 @@ export const GAME_NOTE_MAX_LENGTH = 2000
 /** `setGameNote()`'s note: a string, at most `GAME_NOTE_MAX_LENGTH` once trimmed. */
 export function isValidGameNote(note: unknown): note is string {
   return isString(note) && note.trim().length <= GAME_NOTE_MAX_LENGTH
+}
+
+/** A whole day of answers is far past any real run. */
+const VISION_MAX_COUNT = 100_000
+const VISION_MAX_DURATION_MS = 24 * 60 * 60 * 1000
+
+const isCountUpTo = (v: unknown, max: number) => isCount(v) && (v as number) <= max
+
+export function isValidVisionRun(v: unknown): v is VisionRunInput {
+  if (typeof v !== 'object' || v === null) return false
+  const { mode, side, timeMode, score, mistakes, durationMs } = v as Record<string, unknown>
+  return (
+    VISION_MODES.includes(mode as VisionRunInput['mode']) &&
+    sidesFor(mode as VisionRunInput['mode']).includes(side as VisionRunInput['side']) &&
+    VISION_TIME_MODES.includes(timeMode as VisionRunInput['timeMode']) &&
+    isCountUpTo(score, VISION_MAX_COUNT) &&
+    // A streak ends on its first miss.
+    isCountUpTo(mistakes, timeMode === 'streak' ? 1 : VISION_MAX_COUNT) &&
+    isCountUpTo(durationMs, VISION_MAX_DURATION_MS) &&
+    // Only finished time trials are saved, so they last exactly their limit.
+    (timeMode !== 'time' || VISION_TIME_LIMITS_MS.includes(durationMs as number))
+  )
 }

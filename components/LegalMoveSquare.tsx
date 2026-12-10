@@ -9,6 +9,7 @@ export function LegalMoveSquare({
   isHintOrigin,
   isWrongMove,
   isLastMove,
+  isAnswer,
 }: {
   children?: React.ReactNode
   isSelected: boolean
@@ -20,14 +21,18 @@ export function LegalMoveSquare({
   isWrongMove?: boolean
   /** The from/to squares of the move that led here. */
   isLastMove?: boolean
+  /** /vision: the right answer, shown after a miss. */
+  isAnswer?: boolean
 }) {
   const highlight = isSelected
     ? 'bg-yellow-300/40'
     : isWrongMove
       ? 'bg-rose-500/45'
-      : isHintOrigin
-        ? 'bg-sky-400/40'
-        : ''
+      : isAnswer
+        ? 'bg-emerald-500/45'
+        : isHintOrigin
+          ? 'bg-sky-400/40'
+          : ''
   return (
     <div
       className={`relative h-full w-full ${highlight}`}

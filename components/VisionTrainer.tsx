@@ -1,0 +1,857 @@
+'use client'
+
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
+import { Chessboard } from 'react-chessboard'
+import { getVisionGame, saveVisionRun } from '@/app/actions'
+import { getStrings } from '@/lib/i18n/strings'
+import { legalDestinations, moveBetween } from '@/lib/legalMoves'
+import { buildPositions, START_FEN } from '@/lib/positions'
+import { localizeSan, pieceName, type SanPiece } from '@/lib/san'
+import { BOARD_ANIMATION_DURATION_MS } from '@/lib/theme'
+import type { VisionMode, VisionRunInput, VisionSide, VisionTimeMode } from '@/lib/types'
+import {
+  VISION_MODES,
+  VISION_TIME_LIMITS_MS,
+  VISION_TIME_MODES,
+  isGameMode,
+  matchesPrompt,
+  movePrompt,
+  piecePromptFen,
+  randomPiecePrompt,
+  randomSquare,
+  resolveSide,
+  sidesFor,
+  type MovePrompt,
+  type PiecePrompt,
+  type VisionGameLine,
+} from '@/lib/vision'
+import { visionCategoryKey } from '@/lib/visionStats'
+import { BoardCoordinates } from './BoardCoordinates'
+import { Card } from './Card'
+import { ErrorText } from './ErrorText'
+import { LegalMoveSquare } from './LegalMoveSquare'
+import { PieceGlyph } from './PieceGlyph'
+import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
+import { Select } from './Select'
+import { useMoveSound, useSettings } from './SettingsProvider'
+import { INPUT_CLASS, LINK_CLASS, SEGMENTED_CLASS, buttonClass, segmentClass } from './styles'
+
+type Color = 'white' | 'black'
+type Phase = 'idle' | 'running' | 'over'
+type EndReason = 'time' | 'streak' | 'stopped'
+
+type Prompt =
+  | { kind: 'square'; square: string; orientation: Color }
+  | { kind: 'piece'; piece: PiecePrompt; orientation: Color }
+
+interface GameState {
+  line: VisionGameLine
+  positions: string[]
+  ply: number
+}
+
+/** Squares to color after an answer: the miss in rose, the right answer in green. */
+interface Feedback {
+  wrong: string[]
+  answer: string[]
+}
+
+const EMPTY_FEN = '8/8/8/8/8/8/8/8 w - - 0 1'
+const RECENT_GAMES = 10
+
+export function VisionTrainer({ initialBests }: { initialBests: Record<string, number> }) {
+  const s = getStrings()
+  const t = s.vision
+  const boardColors = useSettings()
+  const boardId = useId()
+
+  const [mode, setMode] = useState<VisionMode>('squares')
+  const [side, setSide] = useState<VisionSide>('white')
+  const [timeMode, setTimeMode] = useState<VisionTimeMode>('time')
+  const [timeLimitMs, setTimeLimitMs] = useState(VISION_TIME_LIMITS_MS[0])
+  const [showCoords, setShowCoords] = useState(false)
+
+  const [phase, setPhase] = useState<Phase>('idle')
+  const [endReason, setEndReason] = useState<EndReason | null>(null)
+  const [score, setScore] = useState(0)
+  const [mistakes, setMistakes] = useState(0)
+  const [remainingMs, setRemainingMs] = useState(VISION_TIME_LIMITS_MS[0])
+  const [prompt, setPrompt] = useState<Prompt | null>(null)
+  const [game, setGame] = useState<GameState | null>(null)
+  const [loadingGame, setLoadingGame] = useState(false)
+  const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const [selectedSquare, setSelectedSquare] = useState<string | null>(null)
+  // A correct click on the empty board, briefly green; keyed so the same square twice restarts it.
+  const [hitFlash, setHitFlash] = useState<{ square: string; key: number } | null>(null)
+  const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(
+    null,
+  )
+  const [bests, setBests] = useState(initialBests)
+  const [newBest, setNewBest] = useState(false)
+  const [saveState, setSaveState] = useState<'idle' | 'failed'>('idle')
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  // Read from timers, so kept in refs alongside their state.
+  const scoreRef = useRef(0)
+  const mistakesRef = useRef(0)
+  const startedAtRef = useRef(0)
+  const runIdRef = useRef(0)
+  const recentGameIdsRef = useRef<string[]>([])
+  const timeoutsRef = useRef(new Set<ReturnType<typeof setTimeout>>())
+  const lastRunRef = useRef<VisionRunInput | null>(null)
+
+  const running = phase === 'running'
+  const gameMode = isGameMode(mode)
+  const userColor: Color = side === 'black' ? 'black' : 'white'
+
+  function schedule(fn: () => void, ms: number) {
+    const id = setTimeout(() => {
+      timeoutsRef.current.delete(id)
+      fn()
+    }, ms)
+    timeoutsRef.current.add(id)
+  }
+
+  function clearScheduled() {
+    for (const id of timeoutsRef.current) clearTimeout(id)
+    timeoutsRef.current.clear()
+  }
+
+  useEffect(() => () => clearScheduled(), [])
+
+  useEffect(() => {
+    if (!hitFlash) return
+    const timer = setTimeout(() => setHitFlash(null), HIT_FLASH_MS)
+    return () => clearTimeout(timer)
+  }, [hitFlash])
+
+  const fen = game ? game.positions[game.ply] : null
+  const turnColor: Color | null = fen ? (fen.split(' ')[1] === 'b' ? 'black' : 'white') : null
+  const gameOver = game !== null && game.ply >= game.line.movesSan.length
+  const opponentToMove = gameMode && game !== null && !gameOver && turnColor !== userColor
+
+  const movePromptNow: MovePrompt | null = useMemo(
+    () =>
+      game && !gameOver && turnColor === userColor
+        ? movePrompt(game.positions[game.ply], game.line.movesSan[game.ply])
+        : null,
+    [game, gameOver, turnColor, userColor],
+  )
+
+  const boardFen = gameMode
+    ? (fen ?? START_FEN)
+    : prompt?.kind === 'piece'
+      ? piecePromptFen(prompt.piece)
+      : EMPTY_FEN
+  useMoveSound(mode === 'squares' ? EMPTY_FEN : boardFen)
+
+  const orientation: Color = gameMode
+    ? userColor
+    : (prompt?.orientation ?? (side === 'black' ? 'black' : 'white'))
+
+  const lastMove = useMemo(
+    () =>
+      game && game.ply > 0
+        ? moveBetween(game.positions[game.ply - 1], game.positions[game.ply])
+        : null,
+    [game],
+  )
+
+  const locked = !running || feedback !== null || loadingGame || opponentToMove
+
+  const legalMoveMap = useMemo(() => {
+    if (!gameMode || !fen || !selectedSquare || locked) return new Map<string, boolean>()
+    return new Map(legalDestinations(fen, selectedSquare).map((m) => [m.to, m.isCapture]))
+  }, [gameMode, fen, selectedSquare, locked])
+
+  function nextPrompt() {
+    const color = resolveSide(side)
+    setPrompt(
+      mode === 'squares'
+        ? { kind: 'square', square: randomSquare(), orientation: color }
+        : { kind: 'piece', piece: randomPiecePrompt(color), orientation: color },
+    )
+  }
+
+  async function loadGame(runId: number) {
+    setLoadingGame(true)
+    setSelectedSquare(null)
+    try {
+      const line = await getVisionGame(mode, recentGameIdsRef.current)
+      if (runId !== runIdRef.current) return
+      if (line.gameId) {
+        recentGameIdsRef.current = [line.gameId, ...recentGameIdsRef.current].slice(0, RECENT_GAMES)
+      }
+      if (startedAtRef.current === 0) startedAtRef.current = now()
+      setGame({
+        line,
+        positions: buildPositions(line.initialFen, line.movesSan),
+        ply: line.startPly,
+      })
+    } catch (err) {
+      console.error(err)
+      if (runId === runIdRef.current) finish('stopped')
+    } finally {
+      if (runId === runIdRef.current) setLoadingGame(false)
+    }
+  }
+
+  /** Moves the game on; at its end, the next game takes over and the run goes on. */
+  function advanceGame(runId: number) {
+    if (runId !== runIdRef.current) return
+    setSelectedSquare(null)
+    setFeedback(null)
+    const current = gameRef.current
+    if (!current) return
+    const nextPly = current.ply + 1
+    if (nextPly >= current.line.movesSan.length) {
+      setGame({ ...current, ply: nextPly })
+      void loadGame(runId)
+      return
+    }
+    setGame({ ...current, ply: nextPly })
+  }
+
+  // advanceGame runs from timers, after renders that may have replaced `game`.
+  const gameRef = useRef<GameState | null>(null)
+  useEffect(() => {
+    gameRef.current = game
+  }, [game])
+
+  function start() {
+    clearScheduled()
+    runIdRef.current += 1
+    scoreRef.current = 0
+    mistakesRef.current = 0
+    // Game modes start the clock once the first game has loaded.
+    startedAtRef.current = isGameMode(mode) ? 0 : now()
+    lastRunRef.current = null
+    setScore(0)
+    setMistakes(0)
+    setRemainingMs(timeLimitMs)
+    setFeedback(null)
+    setSelectedSquare(null)
+    setPendingPromotion(null)
+    setEndReason(null)
+    setNewBest(false)
+    setSaveState('idle')
+    setSaveError(null)
+    setLoadingGame(false)
+    setGame(null)
+    setPrompt(null)
+    setPhase('running')
+    if (isGameMode(mode)) void loadGame(runIdRef.current)
+    else nextPrompt()
+  }
+
+  function finish(reason: EndReason) {
+    clearScheduled()
+    runIdRef.current += 1
+    setPhase('over')
+    setEndReason(reason)
+    setLoadingGame(false)
+    setSelectedSquare(null)
+    setPendingPromotion(null)
+    // A time trial cut short isn't comparable with full ones.
+    if (reason === 'stopped' && timeMode === 'time') return
+    // The first game never loaded, so nothing was played.
+    if (startedAtRef.current === 0) return
+    const run: VisionRunInput = {
+      mode,
+      side,
+      timeMode,
+      score: scoreRef.current,
+      mistakes: mistakesRef.current,
+      // A finished time trial lasted its limit, which is how stats tell lengths apart.
+      durationMs: timeMode === 'time' ? timeLimitMs : Math.round(now() - startedAtRef.current),
+    }
+    lastRunRef.current = run
+    const key = visionCategoryKey(mode, timeMode, timeLimitMs)
+    const previousBest = bests[key]
+    if (run.score > 0 && (previousBest === undefined || run.score > previousBest)) {
+      setNewBest(true)
+      setBests({ ...bests, [key]: run.score })
+    }
+    save(run)
+  }
+
+  function save(run: VisionRunInput) {
+    setSaveState('idle')
+    saveVisionRun(run).then(
+      (result) => {
+        if (!result.ok) {
+          setSaveState('failed')
+          setSaveError(result.error)
+        }
+      },
+      (err) => {
+        console.error(err)
+        setSaveState('failed')
+        setSaveError(t.saveFailed)
+      },
+    )
+  }
+
+  const onTimeUp = useEffectEvent(() => finish('time'))
+
+  useEffect(() => {
+    if (phase !== 'running' || timeMode !== 'time') return
+    const interval = setInterval(() => {
+      if (startedAtRef.current === 0) return
+      const left = timeLimitMs - (now() - startedAtRef.current)
+      setRemainingMs(Math.max(0, left))
+      if (left <= 0) {
+        clearInterval(interval)
+        onTimeUp()
+      }
+    }, TIMER_TICK_MS)
+    return () => clearInterval(interval)
+  }, [phase, timeMode, timeLimitMs])
+
+  const onOpponentMove = useEffectEvent(() => advanceGame(runIdRef.current))
+
+  useEffect(() => {
+    if (!running || !opponentToMove || feedback || loadingGame) return
+    const timer = setTimeout(onOpponentMove, OPPONENT_REPLY_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [running, opponentToMove, feedback, loadingGame, game])
+
+  function answer(correct: boolean, shown: Feedback) {
+    const runId = runIdRef.current
+    if (correct) {
+      scoreRef.current += 1
+      setScore(scoreRef.current)
+      if (gameMode) advanceGame(runId)
+      else nextPrompt()
+      return
+    }
+    mistakesRef.current += 1
+    setMistakes(mistakesRef.current)
+    setFeedback(shown)
+    if (timeMode === 'streak') {
+      finish('streak')
+      return
+    }
+    schedule(
+      () => {
+        if (runId !== runIdRef.current) return
+        if (gameMode) advanceGame(runId)
+        else {
+          setFeedback(null)
+          nextPrompt()
+        }
+      },
+      gameMode ? MISSED_MOVE_SHOWN_MS : MISSED_SQUARE_SHOWN_MS,
+    )
+  }
+
+  function attemptGameMove(from: string, to: string, promotion?: PromotionPiece): boolean {
+    if (locked || !movePromptNow || !fen || from === to) return false
+    if (!promotion) {
+      if (pendingPromotion) return false
+      if (legalDestinations(fen, from).some((m) => m.to === to && m.isPromotion)) {
+        setSelectedSquare(null)
+        setPendingPromotion({ from, to })
+        return true
+      }
+    }
+    setPendingPromotion(null)
+    setSelectedSquare(null)
+    const correct = matchesPrompt(movePromptNow, from, to, promotion)
+    answer(correct, { wrong: [from, to], answer: [movePromptNow.from, movePromptNow.to] })
+    return correct
+  }
+
+  function attemptPieceMove(from: string, to: string): boolean {
+    if (locked || prompt?.kind !== 'piece' || from !== prompt.piece.from || from === to)
+      return false
+    setSelectedSquare(null)
+    const correct = to === prompt.piece.to
+    answer(correct, { wrong: [to], answer: [prompt.piece.from, prompt.piece.to] })
+    return correct
+  }
+
+  function handleDrop({
+    sourceSquare,
+    targetSquare,
+  }: {
+    sourceSquare: string
+    targetSquare: string | null
+  }): boolean {
+    if (!targetSquare) return false
+    return gameMode
+      ? attemptGameMove(sourceSquare, targetSquare)
+      : attemptPieceMove(sourceSquare, targetSquare)
+  }
+
+  function handleSquareClick({ square, piece }: { square: string; piece: unknown | null }) {
+    if (locked || pendingPromotion) return
+    if (prompt?.kind === 'square') {
+      const correct = square === prompt.square
+      setHitFlash(correct ? (f) => ({ square, key: (f?.key ?? 0) + 1 }) : null)
+      answer(correct, { wrong: [square], answer: [prompt.square] })
+      return
+    }
+    if (selectedSquare) {
+      if (selectedSquare === square) {
+        setSelectedSquare(null)
+        return
+      }
+      if (gameMode && piece && pieceColorAt(fen, square) === userColor) {
+        setSelectedSquare(square)
+        return
+      }
+      if (gameMode) attemptGameMove(selectedSquare, square)
+      else attemptPieceMove(selectedSquare, square)
+      return
+    }
+    if (!piece) return
+    if (gameMode ? pieceColorAt(fen, square) === userColor : square === prompt?.piece.from) {
+      setSelectedSquare(square)
+    }
+  }
+
+  function choosePromotion(promotion: PromotionPiece) {
+    if (!pendingPromotion) return
+    attemptGameMove(pendingPromotion.from, pendingPromotion.to, promotion)
+  }
+
+  function changeMode(next: VisionMode) {
+    setMode(next)
+    if (!sidesFor(next).includes(side)) setSide('white')
+    setPhase('idle')
+    setGame(null)
+    setPrompt(null)
+    setFeedback(null)
+  }
+
+  const markedOrigin =
+    running && movePromptNow?.disambiguated && !feedback ? movePromptNow.from : null
+  const best = bests[visionCategoryKey(mode, timeMode, timeLimitMs)]
+  const seconds = Math.ceil(remainingMs / 1000)
+
+  return (
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-center">
+      {/* lg+: 3.5rem ≈ chrome around the board (padding, coordinates). */}
+      <div className="flex w-full max-w-160 shrink-0 flex-col gap-3 lg:max-w-[min(52rem,calc(100dvh-3.5rem))] xl:max-w-[min(56rem,calc(100dvh-3.5rem))] 2xl:max-w-[min(60rem,calc(100dvh-3.5rem))]">
+        <BoardCoordinates show={showCoords} orientation={orientation} className="w-full">
+          <div className="relative w-full overflow-hidden rounded shadow-lg">
+            <Chessboard
+              options={{
+                id: boardId,
+                position: boardFen,
+                boardOrientation: orientation,
+                allowDragging: !locked && mode !== 'squares' && !pendingPromotion,
+                canDragPiece: ({ square }) =>
+                  gameMode
+                    ? pieceColorAt(fen, square ?? '') === userColor
+                    : square === (prompt?.kind === 'piece' ? prompt.piece.from : null),
+                onPieceDrop: handleDrop,
+                onSquareClick: handleSquareClick,
+                animationDurationInMs: BOARD_ANIMATION_DURATION_MS,
+                squareRenderer: ({ square, children }) => (
+                  <LegalMoveSquare
+                    isSelected={square === selectedSquare}
+                    isLegalMove={legalMoveMap.has(square)}
+                    isCapture={legalMoveMap.get(square) ?? false}
+                    isWrongMove={feedback?.wrong.includes(square)}
+                    isAnswer={feedback?.answer.includes(square) || square === hitFlash?.square}
+                    isHintOrigin={square === markedOrigin}
+                    isLastMove={gameMode && (square === lastMove?.from || square === lastMove?.to)}
+                  >
+                    {children}
+                  </LegalMoveSquare>
+                ),
+                darkSquareStyle: { backgroundColor: boardColors.dark },
+                lightSquareStyle: { backgroundColor: boardColors.light },
+                pieces: boardColors.pieces,
+                showNotation: false,
+              }}
+            />
+            {pendingPromotion && (
+              <PromotionPicker
+                color={userColor}
+                square={pendingPromotion.to}
+                orientation={orientation}
+                onChoose={choosePromotion}
+              />
+            )}
+          </div>
+        </BoardCoordinates>
+      </div>
+
+      <div className="flex w-full flex-col gap-4 lg:max-w-xs lg:flex-1 xl:max-w-sm">
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="text-base font-semibold">{t.title}</h1>
+            {!running && (
+              <Link href="/vision/stats" className={`text-sm ${LINK_CLASS}`}>
+                {t.statsLink}
+              </Link>
+            )}
+          </div>
+          {!running && <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.intro}</p>}
+        </div>
+
+        {/* Settings only between runs, so a run's sidebar is just the prompt. */}
+        {!running && (
+          <>
+            <fieldset className="flex flex-col gap-3">
+              <label className="flex flex-col gap-1 text-sm">
+                <span className="font-medium">{t.modeLabel}</span>
+                <Select
+                  value={mode}
+                  onChange={(e) => changeMode(e.target.value as VisionMode)}
+                  className={`${INPUT_CLASS} w-full`}
+                >
+                  {VISION_MODES.map((m) => (
+                    <option key={m} value={m}>
+                      {t.modes[m]}
+                    </option>
+                  ))}
+                </Select>
+                <span className="text-zinc-600 dark:text-zinc-400">{t.modeHelp[mode]}</span>
+              </label>
+              <Segmented
+                label={t.sideLabel}
+                options={sidesFor(mode).map((id) => ({ id, label: t.sides[id] }))}
+                selected={side}
+                onSelect={(id) => {
+                  setSide(id)
+                  if (phase === 'over') setPhase('idle')
+                }}
+              />
+              <Segmented
+                label={t.timeModeLabel}
+                options={VISION_TIME_MODES.map((id) => ({ id, label: t.timeModes[id] }))}
+                selected={timeMode}
+                onSelect={(id) => {
+                  setTimeMode(id)
+                  if (phase === 'over') setPhase('idle')
+                }}
+                help={t.timeModeHelp[timeMode]}
+              />
+              {timeMode === 'time' && (
+                <Segmented
+                  label={t.timeLimitLabel}
+                  options={VISION_TIME_LIMITS_MS.map((ms) => ({
+                    id: String(ms),
+                    label: t.timeLimit(ms),
+                  }))}
+                  selected={String(timeLimitMs)}
+                  onSelect={(id) => {
+                    setTimeLimitMs(Number(id))
+                    if (phase === 'over') setPhase('idle')
+                  }}
+                />
+              )}
+            </fieldset>
+
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={showCoords}
+                onChange={(e) => setShowCoords(e.target.checked)}
+              />
+              {t.showCoordinates}
+            </label>
+          </>
+        )}
+
+        {running && (
+          <Card className="gap-3">
+            <PromptView
+              mode={mode}
+              prompt={prompt}
+              movePrompt={movePromptNow}
+              loading={loadingGame}
+              opponentToMove={opponentToMove}
+            />
+            {gameMode && game && !loadingGame && (
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                {game.line.gameId ? t.fromYourGames : t.generatedGame}
+              </p>
+            )}
+            <RunCounters
+              timeMode={timeMode}
+              score={score}
+              mistakes={mistakes}
+              seconds={seconds}
+              remainingMs={remainingMs}
+              timeLimitMs={timeLimitMs}
+            />
+          </Card>
+        )}
+
+        {phase === 'over' && endReason && (
+          <Card>
+            <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+              {endReason === 'time' ? t.timeUp : endReason === 'streak' ? t.streakOver : t.stopped}
+            </p>
+            <p className="text-3xl font-semibold tabular-nums">{score}</p>
+            {timeMode === 'time' && (
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                {t.mistakes}: {mistakes}
+              </p>
+            )}
+            {endReason === 'streak' && feedback && (
+              <p className="text-sm text-zinc-700 dark:text-zinc-300">
+                {t.correctWas(answerLabel(mode, prompt, movePromptNow))}
+              </p>
+            )}
+            {newBest ? (
+              <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                {t.newBest}
+              </p>
+            ) : (
+              best !== undefined && (
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.best(best)}</p>
+              )
+            )}
+            {saveState === 'failed' && (
+              <ErrorText>
+                {saveError ?? t.saveFailed}{' '}
+                <button
+                  onClick={() => lastRunRef.current && save(lastRunRef.current)}
+                  className="font-medium underline"
+                >
+                  {t.retrySave}
+                </button>
+              </ErrorText>
+            )}
+          </Card>
+        )}
+
+        {phase !== 'over' && best !== undefined && !running && (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.best(best)}</p>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          {running ? (
+            <button onClick={() => finish('stopped')} className={buttonClass()}>
+              {t.stop}
+            </button>
+          ) : (
+            <button onClick={start} className={buttonClass({ variant: 'primary' })}>
+              {phase === 'over' ? t.playAgain : t.start}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Only called from handlers and timers.
+const now = () => performance.now()
+
+const TIMER_TICK_MS = 100
+const OPPONENT_REPLY_DELAY_MS = 250
+const MISSED_SQUARE_SHOWN_MS = 600
+const HIT_FLASH_MS = 300
+const MISSED_MOVE_SHOWN_MS = 900
+
+function pieceColorAt(fen: string | null, square: string): Color | null {
+  if (!fen || !/^[a-h][1-8]$/.test(square)) return null
+  const rows = fen.split(' ')[0].split('/')
+  const row = rows[8 - Number(square[1])]
+  let file = 0
+  for (const ch of row) {
+    if (/\d/.test(ch)) file += Number(ch)
+    else {
+      if (file === 'abcdefgh'.indexOf(square[0])) return ch === ch.toUpperCase() ? 'white' : 'black'
+      file += 1
+    }
+  }
+  return null
+}
+
+function moveLabel(prompt: MovePrompt): string {
+  const san = localizeSan(prompt.san)
+  return prompt.enPassant ? `${san} ${getStrings().vision.enPassant}` : san
+}
+
+function answerLabel(mode: VisionMode, prompt: Prompt | null, move: MovePrompt | null): string {
+  if (isGameMode(mode)) return move ? moveLabel(move) : ''
+  if (prompt?.kind === 'square') return prompt.square
+  if (prompt?.kind === 'piece') return prompt.piece.to
+  return ''
+}
+
+function PromptView({
+  mode,
+  prompt,
+  movePrompt,
+  loading,
+  opponentToMove,
+}: {
+  mode: VisionMode
+  prompt: Prompt | null
+  movePrompt: MovePrompt | null
+  loading: boolean
+  opponentToMove: boolean
+}) {
+  const t = getStrings().vision
+  if (isGameMode(mode)) {
+    if (loading) return <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.loadingGame}</p>
+    if (opponentToMove || !movePrompt) {
+      return <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.opponentMoving}</p>
+    }
+    const glyph = movePrompt.piece.toUpperCase() as SanPiece | 'P'
+    return (
+      <div className="flex flex-col gap-1">
+        <span className="text-xs tracking-wide text-zinc-600 uppercase dark:text-zinc-400">
+          {t.playTheMove}
+        </span>
+        <span className="inline-flex items-center gap-2 text-4xl font-semibold tabular-nums">
+          <PieceGlyph piece={glyph} color={movePrompt.color} className="size-10 shrink-0" />
+          {moveLabel(movePrompt)}
+        </span>
+      </div>
+    )
+  }
+  if (!prompt) return null
+  if (prompt.kind === 'square') {
+    return (
+      <div className="flex flex-col gap-1">
+        <ViewFrom color={prompt.orientation} />
+        <span className="text-xs tracking-wide text-zinc-600 uppercase dark:text-zinc-400">
+          {t.findSquare}
+        </span>
+        <span className="text-5xl font-semibold tabular-nums">{prompt.square}</span>
+      </div>
+    )
+  }
+  const { piece } = prompt
+  return (
+    <div className="flex flex-col gap-1">
+      <ViewFrom color={prompt.orientation} />
+      <span className="text-xs tracking-wide text-zinc-600 uppercase dark:text-zinc-400">
+        {t.moveThePiece}
+      </span>
+      <span className="inline-flex items-center gap-2 text-3xl font-semibold">
+        <PieceGlyph
+          piece={piece.piece.toUpperCase() as SanPiece | 'P'}
+          color={piece.color}
+          className="size-10 shrink-0"
+        />
+        {t.moveTo(pieceName(piece.piece), piece.to)}
+      </span>
+    </div>
+  )
+}
+
+/** Which side the board is seen from: with `both` it flips per prompt, and an empty board looks
+ *  the same either way. */
+function ViewFrom({ color }: { color: Color }) {
+  return (
+    <span className="mb-1 inline-flex w-fit items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+      <span
+        aria-hidden
+        className={`size-4 shrink-0 rounded-full border ${
+          color === 'white'
+            ? 'border-zinc-400 bg-white dark:border-zinc-300'
+            : 'border-zinc-900 bg-zinc-900 dark:border-zinc-400 dark:bg-black'
+        }`}
+      />
+      {getStrings().vision.viewFrom(color)}
+    </span>
+  )
+}
+
+const LOW_TIME_SECONDS = 5
+
+/** 23 -> "0:23". */
+function formatCountdown(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+function RunCounters({
+  timeMode,
+  score,
+  mistakes,
+  seconds,
+  remainingMs,
+  timeLimitMs,
+}: {
+  timeMode: VisionTimeMode
+  score: number
+  mistakes: number
+  seconds: number
+  remainingMs: number
+  timeLimitMs: number
+}) {
+  const t = getStrings().vision
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-end justify-between gap-3 text-sm">
+        <span className="flex flex-col">
+          <span className="text-zinc-600 dark:text-zinc-400">
+            {timeMode === 'time' ? t.score : t.timeModes.streak}
+          </span>
+          <span className="text-2xl font-semibold tabular-nums">{score}</span>
+        </span>
+        {timeMode === 'time' && (
+          <span className="flex flex-col items-end">
+            <span className="text-zinc-600 tabular-nums dark:text-zinc-400">
+              {t.mistakes}: {mistakes}
+            </span>
+            <span
+              role="timer"
+              aria-label={t.timeLeft}
+              className={`text-3xl font-semibold tabular-nums ${
+                seconds <= LOW_TIME_SECONDS ? 'text-rose-600 dark:text-rose-400' : ''
+              }`}
+            >
+              {formatCountdown(seconds)}
+            </span>
+          </span>
+        )}
+      </div>
+      {timeMode === 'time' && (
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+          <div
+            className="h-full rounded-full bg-zinc-900 transition-[width] duration-100 ease-linear dark:bg-zinc-200"
+            style={{ width: `${(remainingMs / timeLimitMs) * 100}%` }}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Segmented<T extends string>({
+  label,
+  options,
+  selected,
+  onSelect,
+  help,
+}: {
+  label: string
+  options: { id: T; label: string }[]
+  selected: T
+  onSelect: (id: T) => void
+  help?: string
+}) {
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <span className="font-medium">{label}</span>
+      <div role="radiogroup" aria-label={label} className={`${SEGMENTED_CLASS} w-fit flex-wrap`}>
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={o.id === selected}
+            onClick={() => onSelect(o.id)}
+            className={segmentClass(o.id === selected)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {help && <span className="text-zinc-600 dark:text-zinc-400">{help}</span>}
+    </div>
+  )
+}

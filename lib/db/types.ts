@@ -100,6 +100,18 @@ export interface DrillReviewDaysTable {
   day: string
 }
 
+/** One finished /vision run. */
+export interface VisionRunsTable {
+  id: Generated<number>
+  mode: string
+  side: string
+  time_mode: string
+  score: number
+  mistakes: number
+  duration_ms: number
+  created_at: string
+}
+
 export interface DbSchema {
   games: GamesTable
   sync_state: SyncStateTable
@@ -111,4 +123,5 @@ export interface DbSchema {
   puzzle_points: PuzzlePointsTable
   drill_review_days: DrillReviewDaysTable
   lesson_progress: LessonProgressTable
+  vision_runs: VisionRunsTable
 }

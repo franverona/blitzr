@@ -396,3 +396,24 @@ export interface DrillPrompt {
   /** The game's note, if it has one. */
   gameNote?: string
 }
+
+/** /vision: name the square, move a lone piece, or play a game's moves from its notation. */
+export type VisionMode = 'squares' | 'piece' | 'game' | 'middlegame'
+/** `time`: most correct in 30 s; `streak`: the first miss ends the run. */
+export type VisionTimeMode = 'time' | 'streak'
+/** `both` (squares and piece modes only): each prompt picks a side at random. */
+export type VisionSide = 'white' | 'black' | 'both'
+
+export interface VisionRunInput {
+  mode: VisionMode
+  side: VisionSide
+  timeMode: VisionTimeMode
+  score: number
+  mistakes: number
+  durationMs: number
+}
+
+export interface VisionRun extends VisionRunInput {
+  id: number
+  createdAt: string
+}

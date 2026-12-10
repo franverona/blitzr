@@ -5,6 +5,7 @@ import { Chessboard, defaultPieces } from 'react-chessboard'
 import { BackupButton } from './BackupButton'
 import { BoardCoordinates } from './BoardCoordinates'
 import { ResetPuzzleProgressButton } from './ResetPuzzleProgressButton'
+import { ResetVisionStatsButton } from './ResetVisionStatsButton'
 import { SESSION_SIZES, type SessionSize } from '@/lib/drill'
 import { getStrings } from '@/lib/i18n/strings'
 import { ANALYSIS_STRENGTHS, type AnalysisStrength } from '@/lib/stockfish/analyze'
@@ -40,9 +41,11 @@ const HINT_CLASS = 'text-xs text-zinc-600 dark:text-zinc-500'
 export function SettingsForm({
   initialSection,
   solvedPuzzles,
+  visionRuns,
 }: {
   initialSection?: string
   solvedPuzzles: number
+  visionRuns: number
 }) {
   const s = getStrings()
   const settings = useSettings()
@@ -253,6 +256,12 @@ export function SettingsForm({
                   <ResetPuzzleProgressButton />
                   <p className={HINT_CLASS}>
                     {s.settings.resetPuzzlesHint} {s.settings.resetPuzzlesSolved(solvedPuzzles)}.
+                  </p>
+                </div>
+                <div className={ROW_CLASS}>
+                  <ResetVisionStatsButton />
+                  <p className={HINT_CLASS}>
+                    {s.settings.resetVisionHint} {s.settings.resetVisionRuns(visionRuns)}.
                   </p>
                 </div>
               </>

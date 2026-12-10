@@ -6,6 +6,7 @@ import { getStrings } from '@/lib/i18n/strings'
 import {
   ChessPawnIcon,
   DumbbellIcon,
+  EyeIcon,
   GraduationCapIcon,
   LibraryBigIcon,
   PuzzleIcon,
@@ -22,6 +23,7 @@ const LINK_ROUTES = [
   { href: '/repertoire', key: 'repertoire', Icon: LibraryBigIcon },
   { href: '/drill', key: 'drill', Icon: DumbbellIcon },
   { href: '/puzzles', key: 'puzzles', Icon: PuzzleIcon },
+  { href: '/vision', key: 'vision', Icon: EyeIcon },
   { href: '/blunders', key: 'blunders', Icon: ShieldAlertIcon },
 ] as const
 
