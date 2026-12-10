@@ -81,6 +81,8 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   const [loadingGame, setLoadingGame] = useState(false)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null)
+  // A correct click on the empty board, briefly green; keyed so the same square twice restarts it.
+  const [hitFlash, setHitFlash] = useState<{ square: string; key: number } | null>(null)
   const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(
     null,
   )
@@ -116,6 +118,12 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   }
 
   useEffect(() => () => clearScheduled(), [])
+
+  useEffect(() => {
+    if (!hitFlash) return
+    const timer = setTimeout(() => setHitFlash(null), HIT_FLASH_MS)
+    return () => clearTimeout(timer)
+  }, [hitFlash])
 
   const fen = game ? game.positions[game.ply] : null
   const turnColor: Color | null = fen ? (fen.split(' ')[1] === 'b' ? 'black' : 'white') : null
@@ -377,7 +385,9 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   function handleSquareClick({ square, piece }: { square: string; piece: unknown | null }) {
     if (locked || pendingPromotion) return
     if (prompt?.kind === 'square') {
-      answer(square === prompt.square, { wrong: [square], answer: [prompt.square] })
+      const correct = square === prompt.square
+      setHitFlash(correct ? (f) => ({ square, key: (f?.key ?? 0) + 1 }) : null)
+      answer(correct, { wrong: [square], answer: [prompt.square] })
       return
     }
     if (selectedSquare) {
@@ -443,7 +453,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
                     isLegalMove={legalMoveMap.has(square)}
                     isCapture={legalMoveMap.get(square) ?? false}
                     isWrongMove={feedback?.wrong.includes(square)}
-                    isAnswer={feedback?.answer.includes(square)}
+                    isAnswer={feedback?.answer.includes(square) || square === hitFlash?.square}
                     isHintOrigin={square === markedOrigin}
                     isLastMove={gameMode && (square === lastMove?.from || square === lastMove?.to)}
                   >
@@ -610,6 +620,7 @@ const now = () => performance.now()
 const TIMER_TICK_MS = 100
 const OPPONENT_REPLY_DELAY_MS = 250
 const MISSED_SQUARE_SHOWN_MS = 600
+const HIT_FLASH_MS = 300
 const MISSED_MOVE_SHOWN_MS = 900
 
 function pieceColorAt(fen: string | null, square: string): Color | null {
