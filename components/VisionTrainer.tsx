@@ -38,7 +38,7 @@ import { useMoveSound, useSettings } from './SettingsProvider'
 import { INPUT_CLASS, LINK_CLASS, SEGMENTED_CLASS, buttonClass, segmentClass } from './styles'
 
 type Color = 'white' | 'black'
-type Phase = 'idle' | 'running' | 'over'
+type Phase = 'idle' | 'countdown' | 'running' | 'over'
 type EndReason = 'time' | 'streak' | 'stopped'
 
 type Prompt =
@@ -77,6 +77,8 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   const [score, setScore] = useState(0)
   const [mistakes, setMistakes] = useState(0)
   const [remainingMs, setRemainingMs] = useState(VISION_TIME_LIMITS_MS[0])
+  /** Seconds left before a time trial starts; 0 shows "Go!". */
+  const [countdown, setCountdown] = useState(0)
   const [prompt, setPrompt] = useState<Prompt | null>(null)
   const [game, setGame] = useState<GameState | null>(null)
   const [loadingGame, setLoadingGame] = useState(false)
@@ -102,6 +104,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   const lastRunRef = useRef<VisionRunInput | null>(null)
 
   const running = phase === 'running'
+  const inRun = running || phase === 'countdown'
   const gameMode = isGameMode(mode)
   const userColor: Color = side === 'black' ? 'black' : 'white'
 
@@ -224,8 +227,6 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     runIdRef.current += 1
     scoreRef.current = 0
     mistakesRef.current = 0
-    // Game modes start the clock once the first game has loaded.
-    startedAtRef.current = isGameMode(mode) ? 0 : now()
     lastRunRef.current = null
     setScore(0)
     setMistakes(0)
@@ -240,9 +241,30 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     setLoadingGame(false)
     setGame(null)
     setPrompt(null)
+    if (timeMode !== 'time') {
+      launch()
+      return
+    }
+    setPhase('countdown')
+    setCountdown(COUNTDOWN_SECONDS)
+    for (let i = 1; i <= COUNTDOWN_SECONDS; i++) {
+      schedule(() => setCountdown(COUNTDOWN_SECONDS - i), i * 1000)
+    }
+    schedule(launch, COUNTDOWN_SECONDS * 1000 + GO_SHOWN_MS)
+  }
+
+  function launch() {
+    // Game modes start the clock once the first game has loaded.
+    startedAtRef.current = isGameMode(mode) ? 0 : now()
     setPhase('running')
     if (isGameMode(mode)) void loadGame(runIdRef.current)
     else nextPrompt()
+  }
+
+  function cancelCountdown() {
+    clearScheduled()
+    runIdRef.current += 1
+    setPhase('idle')
   }
 
   function finish(reason: EndReason) {
@@ -469,6 +491,20 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
                 showNotation: false,
               }}
             />
+            {phase === 'countdown' && (
+              <div
+                role="status"
+                aria-live="assertive"
+                className="absolute inset-0 z-10 flex items-center justify-center bg-zinc-950/40"
+              >
+                <span
+                  key={countdown}
+                  className="animate-pop-in text-8xl font-bold text-white tabular-nums drop-shadow-lg motion-reduce:animate-none"
+                >
+                  {countdown > 0 ? countdown : t.go}
+                </span>
+              </div>
+            )}
             {pendingPromotion && (
               <PromotionPicker
                 color={userColor}
@@ -485,17 +521,17 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-base font-semibold">{t.title}</h1>
-            {!running && (
+            {!inRun && (
               <Link href="/vision/stats" className={`text-sm ${LINK_CLASS}`}>
                 {t.statsLink}
               </Link>
             )}
           </div>
-          {!running && <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.intro}</p>}
+          {!inRun && <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.intro}</p>}
         </div>
 
         {/* Settings only between runs, so a run's sidebar is just the prompt. */}
-        {!running && (
+        {!inRun && (
           <>
             <fieldset className="flex flex-col gap-3">
               <label className="flex flex-col gap-1 text-sm">
@@ -559,15 +595,19 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
           </>
         )}
 
-        {running && (
+        {inRun && (
           <Card className="gap-3">
-            <PromptView
-              mode={mode}
-              prompt={prompt}
-              movePrompt={movePromptNow}
-              loading={loadingGame}
-              opponentToMove={opponentToMove}
-            />
+            {phase === 'countdown' ? (
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.getReady}</p>
+            ) : (
+              <PromptView
+                mode={mode}
+                prompt={prompt}
+                movePrompt={movePromptNow}
+                loading={loadingGame}
+                opponentToMove={opponentToMove}
+              />
+            )}
             {gameMode && game && !loadingGame && (
               <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 {game.line.gameId ? t.fromYourGames : t.generatedGame}
@@ -623,13 +663,16 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
           </Card>
         )}
 
-        {phase !== 'over' && best !== undefined && !running && (
+        {phase === 'idle' && best !== undefined && (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.best(best)}</p>
         )}
 
         <div className="flex flex-wrap gap-2">
-          {running ? (
-            <button onClick={() => finish('stopped')} className={buttonClass()}>
+          {inRun ? (
+            <button
+              onClick={() => (running ? finish('stopped') : cancelCountdown())}
+              className={buttonClass()}
+            >
               {t.stop}
             </button>
           ) : (
@@ -647,6 +690,8 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
 const now = () => performance.now()
 
 const TIMER_TICK_MS = 100
+const COUNTDOWN_SECONDS = 3
+const GO_SHOWN_MS = 500
 const OPPONENT_REPLY_DELAY_MS = 250
 const MISSED_SQUARE_SHOWN_MS = 600
 const HIT_FLASH_MS = 300
