@@ -959,6 +959,8 @@ const en = {
     start: 'Start',
     stop: 'Stop',
     playAgain: 'Play again',
+    getReady: 'Get ready…',
+    go: 'Go!',
     findSquare: 'Find the square',
     moveThePiece: 'Move the piece',
     viewFrom: (color: 'white' | 'black'): string =>
@@ -1976,6 +1978,8 @@ const es: Strings = {
     start: 'Empezar',
     stop: 'Parar',
     playAgain: 'Jugar otra vez',
+    getReady: 'Prepárate…',
+    go: '¡Ya!',
     findSquare: 'Encuentra la casilla',
     moveThePiece: 'Mueve la pieza',
     viewFrom: (color: 'white' | 'black'): string =>

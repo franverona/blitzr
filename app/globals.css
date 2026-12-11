@@ -22,6 +22,14 @@
   --color-accent: #769656;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --animate-pop-in: pop-in 300ms ease-out;
+
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      scale: 1.6;
+    }
+  }
 }
 
 body {
