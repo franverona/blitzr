@@ -7,7 +7,7 @@ import {
   type AnalysisStrength,
   DEFAULT_ANALYSIS_STRENGTH,
 } from '@/lib/stockfish/analyze'
-import { type MoveSound, moveSoundFor } from '@/lib/moveSound'
+import { MOVE_SOUNDS, type MoveSound, moveSoundFor } from '@/lib/moveSound'
 import { piecesFor } from './pieceSets'
 import type { SessionSize } from '@/lib/drill'
 import {
@@ -110,6 +110,9 @@ export function SettingsProvider({
 }) {
   const [theme, setThemeState] = useState(initialTheme)
   const [moveSounds, setMoveSoundsState] = useState(initialMoveSounds)
+  useEffect(() => {
+    if (moveSounds) preloadMoveSounds()
+  }, [moveSounds])
   const [moveNotation, setMoveNotationState] = useState(initialMoveNotation)
   const [trainingOrientation, setTrainingOrientationState] = useState(initialTrainingOrientation)
   const [playSpeed, setPlaySpeedState] = useState(initialPlaySpeed)
@@ -233,9 +236,43 @@ export function SettingsProvider({
 // Audio per move lets rapid moves overlap.
 const SOUND_BASE_URL = 'https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default'
 
+const SOUND_VOLUME = 0.6
+
+// Decoded once and played from memory: a streamed <audio> often clips its first play.
+let audioContext: AudioContext | null = null
+const soundBuffers = new Map<MoveSound, AudioBuffer>()
+let preloadStarted = false
+
+function preloadMoveSounds() {
+  if (preloadStarted || typeof AudioContext === 'undefined') return
+  preloadStarted = true
+  audioContext = new AudioContext()
+  const ctx = audioContext
+  for (const sound of MOVE_SOUNDS) {
+    fetch(`${SOUND_BASE_URL}/${sound}.mp3`)
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(res.status)))
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => soundBuffers.set(sound, buffer))
+      .catch(() => {})
+  }
+}
+
 export function playMoveSound(sound: MoveSound) {
+  const buffer = soundBuffers.get(sound)
+  if (audioContext && buffer) {
+    // Starts suspended until a user gesture; resume() is a no-op once running.
+    void audioContext.resume().catch(() => {})
+    const gain = audioContext.createGain()
+    gain.gain.value = SOUND_VOLUME
+    gain.connect(audioContext.destination)
+    const source = audioContext.createBufferSource()
+    source.buffer = buffer
+    source.connect(gain)
+    source.start()
+    return
+  }
   const audio = new Audio(`${SOUND_BASE_URL}/${sound}.mp3`)
-  audio.volume = 0.6
+  audio.volume = SOUND_VOLUME
   // Autoplay may be blocked before the first user gesture.
   audio.play().catch(() => {})
 }

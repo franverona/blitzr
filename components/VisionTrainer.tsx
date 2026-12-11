@@ -34,7 +34,7 @@ import { LegalMoveSquare } from './LegalMoveSquare'
 import { PieceGlyph } from './PieceGlyph'
 import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
 import { Select } from './Select'
-import { useMoveSound, useSettings } from './SettingsProvider'
+import { playMoveSound, useMoveSound, useSettings } from './SettingsProvider'
 import { INPUT_CLASS, LINK_CLASS, SEGMENTED_CLASS, buttonClass, segmentClass } from './styles'
 
 type Color = 'white' | 'black'
@@ -246,11 +246,11 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       return
     }
     setPhase('countdown')
-    setCountdown(COUNTDOWN_SECONDS)
-    for (let i = 1; i <= COUNTDOWN_SECONDS; i++) {
-      schedule(() => setCountdown(COUNTDOWN_SECONDS - i), i * 1000)
+    setCountdown(COUNTDOWN_STEPS)
+    for (let i = 1; i <= COUNTDOWN_STEPS; i++) {
+      schedule(() => setCountdown(COUNTDOWN_STEPS - i), i * COUNTDOWN_STEP_MS)
     }
-    schedule(launch, COUNTDOWN_SECONDS * 1000 + GO_SHOWN_MS)
+    schedule(launch, COUNTDOWN_STEPS * COUNTDOWN_STEP_MS + GO_SHOWN_MS)
   }
 
   function launch() {
@@ -410,6 +410,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   function handleSquareClick({ square, piece }: { square: string; piece: unknown | null }) {
     if (locked || pendingPromotion) return
     if (prompt?.kind === 'square') {
+      if (boardColors.moveSounds) playMoveSound('move-self')
       const correct = square === prompt.square
       setHitFlash(correct ? (f) => ({ square, key: (f?.key ?? 0) + 1 }) : null)
       answer(correct, { wrong: [square], answer: [prompt.square] })
@@ -690,7 +691,8 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
 const now = () => performance.now()
 
 const TIMER_TICK_MS = 100
-const COUNTDOWN_SECONDS = 3
+const COUNTDOWN_STEPS = 3
+const COUNTDOWN_STEP_MS = 500
 const GO_SHOWN_MS = 500
 const OPPONENT_REPLY_DELAY_MS = 250
 const MISSED_SQUARE_SHOWN_MS = 600

@@ -1,6 +1,15 @@
 import { Chess } from 'chess.js'
 
-export type MoveSound = 'game-end' | 'move-check' | 'promote' | 'castle' | 'capture' | 'move-self'
+export const MOVE_SOUNDS = [
+  'game-end',
+  'move-check',
+  'promote',
+  'castle',
+  'capture',
+  'move-self',
+] as const
+
+export type MoveSound = (typeof MOVE_SOUNDS)[number]
 
 function placement(fen: string): string {
   return fen.split(' ')[0]

@@ -5,8 +5,9 @@ const isDev = process.env.NODE_ENV === 'development'
 
 // Injected script would reach every Server Action, so only Next's own (nonced) scripts and what
 // they load run; 'wasm-unsafe-eval' is Stockfish. Styles stay inline: react-chessboard sets style
-// attributes, which a nonce can't cover. chess.com's CDN serves avatars and move sounds. No
-// upgrade-insecure-requests: it would send http://127.0.0.1's own requests to https.
+// attributes, which a nonce can't cover. chess.com's CDN serves avatars and move sounds (fetched,
+// to decode them ahead of the first move). No upgrade-insecure-requests: it would send
+// http://127.0.0.1's own requests to https.
 function contentSecurityPolicy(nonce: string): string {
   return [
     "default-src 'self'",
@@ -14,6 +15,7 @@ function contentSecurityPolicy(nonce: string): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     'media-src https://images.chesscomfiles.com',
+    "connect-src 'self' https://images.chesscomfiles.com",
     "worker-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
