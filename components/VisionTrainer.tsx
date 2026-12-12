@@ -390,6 +390,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       return false
     setSelectedSquare(null)
     const correct = to === prompt.piece.to
+    setHitFlash(correct ? (f) => ({ square: to, key: (f?.key ?? 0) + 1 }) : null)
     answer(correct, { wrong: [to], answer: [prompt.piece.from, prompt.piece.to] })
     return correct
   }
@@ -459,7 +460,9 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       {/* lg+: 3.5rem ≈ chrome around the board (padding, coordinates). */}
       <div className="flex w-full max-w-160 shrink-0 flex-col gap-3 lg:max-w-[min(52rem,calc(100dvh-3.5rem))] xl:max-w-[min(56rem,calc(100dvh-3.5rem))] 2xl:max-w-[min(60rem,calc(100dvh-3.5rem))]">
         <BoardCoordinates show={showCoords} orientation={orientation} className="w-full">
-          <div className="relative w-full overflow-hidden rounded shadow-lg">
+          <div
+            className={`relative w-full overflow-hidden rounded shadow-lg ${gameMode ? '' : 'cursor-pointer'}`}
+          >
             <Chessboard
               options={{
                 id: boardId,
@@ -484,6 +487,12 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
                     isLastMove={gameMode && (square === lastMove?.from || square === lastMove?.to)}
                   >
                     {children}
+                    {!gameMode && square === hitFlash?.square && (
+                      <SquareMark key={hitFlash.key} correct />
+                    )}
+                    {!gameMode && feedback?.wrong.includes(square) && (
+                      <SquareMark correct={false} />
+                    )}
                   </LegalMoveSquare>
                 ),
                 darkSquareStyle: { backgroundColor: boardColors.dark },
@@ -900,5 +909,26 @@ function Segmented<T extends string>({
       </div>
       {help && <span className="text-zinc-600 dark:text-zinc-400">{help}</span>}
     </div>
+  )
+}
+
+function SquareMark({ correct }: { correct: boolean }) {
+  return (
+    <span
+      className={`animate-pop-in pointer-events-none absolute top-[6%] right-[6%] flex aspect-square w-[30%] items-center justify-center rounded-full text-white shadow ${correct ? 'bg-emerald-600' : 'bg-rose-600'}`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={3.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="h-[65%] w-[65%]"
+        aria-hidden
+      >
+        {correct ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <path d="M7 7l10 10M17 7L7 17" />}
+      </svg>
+    </span>
   )
 }
