@@ -49,6 +49,29 @@ describe('fetchPlayerAvatar', () => {
     expect(await fetchPlayerAvatar('slow-user')).toBeNull()
   })
 
+  it('retries a timeout after 30 s, but a 429 only after 5 min', async () => {
+    vi.useFakeTimers()
+    try {
+      const timeout = vi.fn(async () => {
+        throw new DOMException('timed out', 'TimeoutError')
+      })
+      vi.stubGlobal('fetch', timeout)
+      await fetchPlayerAvatar('timeout-user')
+      vi.advanceTimersByTime(31 * 1000)
+      await fetchPlayerAvatar('timeout-user')
+      expect(timeout).toHaveBeenCalledTimes(2)
+
+      const limited = vi.fn(async () => new Response(null, { status: 429 }))
+      vi.stubGlobal('fetch', limited)
+      await fetchPlayerAvatar('limited-user')
+      vi.advanceTimersByTime(31 * 1000)
+      await fetchPlayerAvatar('limited-user')
+      expect(limited).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps the last known avatar when a refresh fails', async () => {
     vi.useFakeTimers()
     try {

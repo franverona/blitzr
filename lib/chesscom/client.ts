@@ -93,8 +93,14 @@ export async function fetchArchiveMonth(
 const AVATAR_TIMEOUT_MS = 2000
 const AVATAR_TTL_MS = 60 * 60 * 1000
 const AVATAR_FAILURE_TTL_MS = 5 * 60 * 1000
+// A heavy render can block the event loop past the timeout even when Chess.com answered in time.
+const AVATAR_TIMEOUT_TTL_MS = 30 * 1000
 const AVATAR_CACHE_MAX = 1000
-const avatarCache = new Map<string, { url: string | null; expires: number }>()
+// On globalThis so instrumentation.ts's warm-up fills the same cache the pages read.
+const globalForAvatars = globalThis as typeof globalThis & {
+  chesscomAvatarCache?: Map<string, { url: string | null; expires: number }>
+}
+const avatarCache = (globalForAvatars.chesscomAvatarCache ??= new Map())
 
 /** Decorative, so no retries and any failure returns null. */
 export async function fetchPlayerAvatar(username: string): Promise<string | null> {
@@ -104,6 +110,7 @@ export async function fetchPlayerAvatar(username: string): Promise<string | null
 
   let url: string | null = null
   let ok = false
+  let threw = false
   try {
     // Lowercase: Chess.com 301-redirects any other case, a round trip eating into the timeout.
     const res = await fetch(`${BASE_URL}/player/${encodeURIComponent(key)}`, {
@@ -114,6 +121,7 @@ export async function fetchPlayerAvatar(username: string): Promise<string | null
     if (res.ok) url = ((await res.json()) as { avatar?: string }).avatar ?? null
   } catch {
     ok = false
+    threw = true
   }
   // A blip (timeout, 429) keeps the last known avatar rather than blanking it for the failure TTL.
   if (!ok && cached) url = cached.url
@@ -121,7 +129,8 @@ export async function fetchPlayerAvatar(username: string): Promise<string | null
   avatarCache.delete(key)
   avatarCache.set(key, {
     url,
-    expires: Date.now() + (ok ? AVATAR_TTL_MS : AVATAR_FAILURE_TTL_MS),
+    expires:
+      Date.now() + (ok ? AVATAR_TTL_MS : threw ? AVATAR_TIMEOUT_TTL_MS : AVATAR_FAILURE_TTL_MS),
   })
   if (avatarCache.size > AVATAR_CACHE_MAX) avatarCache.delete(avatarCache.keys().next().value!)
   return url
