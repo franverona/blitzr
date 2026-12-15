@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { VisionRun } from '@/lib/types'
-import { buildVisionStats } from '@/lib/visionStats'
+import { buildVisionStats, visionSummary } from '@/lib/visionStats'
 
 let nextId = 1
 function run(partial: Partial<VisionRun>): VisionRun {
@@ -57,5 +57,52 @@ describe('buildVisionStats', () => {
   it('averages only the last ten runs', () => {
     const runs = [run({ score: 100 }), ...Array.from({ length: 10 }, () => run({ score: 5 }))]
     expect(buildVisionStats(runs)[0].recentAverage).toBe(5)
+  })
+})
+
+describe('visionSummary', () => {
+  const now = new Date(2026, 0, 20, 9, 0)
+  const at = (day: number, hour = 12) => new Date(2026, 0, day, hour).toISOString()
+
+  it('is null before the first run', () => {
+    expect(visionSummary([], now)).toBeNull()
+  })
+
+  it('counts local calendar days since the latest run', () => {
+    expect(visionSummary([run({ createdAt: at(20, 0) })], now)?.daysSinceLastRun).toBe(0)
+    expect(visionSummary([run({ createdAt: at(19, 23) })], now)?.daysSinceLastRun).toBe(1)
+    expect(
+      visionSummary([run({ createdAt: at(18) }), run({ createdAt: at(10) })], now)
+        ?.daysSinceLastRun,
+    ).toBe(2)
+  })
+
+  it('picks the category with the most runs, with its best score', () => {
+    const summary = visionSummary(
+      [
+        run({ score: 9, createdAt: at(1) }),
+        run({ score: 14, createdAt: at(2) }),
+        run({ mode: 'game', timeMode: 'streak', score: 40, createdAt: at(3) }),
+      ],
+      now,
+    )
+    expect(summary?.mostPlayed).toMatchObject({
+      mode: 'squares',
+      timeMode: 'time',
+      timeLimitMs: 30000,
+      runs: 2,
+      best: 14,
+    })
+  })
+
+  it('keeps time trial lengths apart and breaks ties by the latest run', () => {
+    const summary = visionSummary(
+      [
+        run({ score: 9, createdAt: at(1) }),
+        run({ score: 30, durationMs: 60000, createdAt: at(2) }),
+      ],
+      now,
+    )
+    expect(summary?.mostPlayed).toMatchObject({ timeLimitMs: 60000, runs: 1, best: 30 })
   })
 })

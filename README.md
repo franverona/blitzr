@@ -42,7 +42,8 @@ any way that implies endorsement.
   notation. Time trial (30 s, 1 min or 3 min, after a 3-2-1 countdown) or streak (one miss ends it); every run played to its end is saved,
   with best, recent average and a score chart per mode and type on `/vision/stats` (resettable
   there or in Settings → Data)
-- **Today**: what's due, what's unanalyzed, and how last week went
+- **Today**: what's due, what's unanalyzed, how last week went, and when you last trained board
+  vision, with your best in the mode you play most
 - **Settings**: theme, board colors, piece set, coordinates, notation, sounds, auto-play speed,
   analysis strength, hiding engine hints (eval bar, best-move arrow), lesson and puzzle board
   orientation, drill size, auto-advancing puzzles, backups, resetting puzzle progress and vision

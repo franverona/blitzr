@@ -183,6 +183,8 @@ rolls into the next game when one ends. The clock starts once the first game has
 while the next one loads; `listVisionSourceGames()` reads only the columns `chooseVisionLine()`
 needs. Time trials open with a 3-2-1 countdown (streaks skip it); square and piece modes tick a hit
 and cross a miss.
+Today shows `visionSummary()` (days since the last run, the most-played category's best). Runs
+don't count toward Today's streak: it sits on the Drill card and means days with a drill review.
 
 ## i18n
 
