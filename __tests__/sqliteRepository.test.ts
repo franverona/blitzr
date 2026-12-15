@@ -51,29 +51,27 @@ beforeAll(async () => {
   ])
 })
 
-describe('SqliteGameRepository.listGames opponent search', () => {
+describe('SqliteGameRepository.listGames search', () => {
   it('matches the opponent on either color', async () => {
-    expect((await repo.listGames({ opponent: 'alice' })).games.map((g) => g.id)).toEqual(['1'])
-    expect((await repo.listGames({ opponent: 'bob' })).games.map((g) => g.id)).toEqual(['2'])
+    expect((await repo.listGames({ search: 'alice' })).games.map((g) => g.id)).toEqual(['1'])
+    expect((await repo.listGames({ search: 'bob' })).games.map((g) => g.id)).toEqual(['2'])
   })
 
   it("doesn't match the account's own username", async () => {
-    const { games, total } = await repo.listGames({ opponent: 'veron' })
+    const { games, total } = await repo.listGames({ search: 'veron' })
     expect(games.map((g) => g.id)).toEqual(['3'])
     expect(total).toBe(1)
   })
 
   it('treats % and _ literally, not as LIKE wildcards', async () => {
-    expect((await repo.listGames({ opponent: '_' })).games.map((g) => g.id)).toEqual(['4'])
-    expect((await repo.listGames({ opponent: '%' })).total).toBe(0)
+    expect((await repo.listGames({ search: '_' })).games.map((g) => g.id)).toEqual(['4'])
+    expect((await repo.listGames({ search: '%' })).total).toBe(0)
     // LIKE would read `_` as "any one character" and match alice.
-    expect((await repo.listGames({ opponent: 'ali_e' })).total).toBe(0)
+    expect((await repo.listGames({ search: 'ali_e' })).total).toBe(0)
   })
 
   it('stays case-insensitive', async () => {
-    expect((await repo.listGames({ opponent: 'under_score' })).games.map((g) => g.id)).toEqual([
-      '4',
-    ])
+    expect((await repo.listGames({ search: 'under_score' })).games.map((g) => g.id)).toEqual(['4'])
   })
 })
 
@@ -98,8 +96,8 @@ describe('SqliteGameRepository.saveGameAnalysis', () => {
 describe('SqliteGameRepository "not me" games', () => {
   it('matches either player on search but never the result/color filters', async () => {
     await repo.upsertGames([{ ...game('nm', 'carol', 'dave', 'white'), isMine: false }])
-    expect((await repo.listGames({ opponent: 'carol' })).games.map((g) => g.id)).toEqual(['nm'])
-    expect((await repo.listGames({ opponent: 'dave' })).games.map((g) => g.id)).toEqual(['nm'])
+    expect((await repo.listGames({ search: 'carol' })).games.map((g) => g.id)).toEqual(['nm'])
+    expect((await repo.listGames({ search: 'dave' })).games.map((g) => g.id)).toEqual(['nm'])
     const wins = await repo.listGames({ result: 'win', limit: 5000 })
     expect(wins.games.some((g) => g.id === 'nm')).toBe(false)
     expect((await repo.getGame('nm'))?.isMine).toBe(false)
@@ -225,6 +223,21 @@ describe('SqliteGameRepository notes', () => {
     await repo.setGameNote('3', null)
     expect((await repo.getGame('3'))?.note).toBeUndefined()
     await repo.deleteGame('lichess:note')
+  })
+
+  it('finds games by note text and filters to games with a note', async () => {
+    await repo.setGameNote('2', 'Lost on time in a won ending (100%_sure)')
+    await repo.setGameNote('4', 'Flagged')
+    expect((await repo.listGames({ search: 'WON ENDING' })).games.map((g) => g.id)).toEqual(['2'])
+    expect((await repo.listGames({ search: '%_sure' })).games.map((g) => g.id)).toEqual(['2'])
+    expect((await repo.listGames({ search: 'x%e' })).total).toBe(0)
+    const ids = (await repo.listGames({ hasNote: true })).games.map((g) => g.id)
+    expect(ids.sort()).toEqual(['2', '4'])
+    expect((await repo.listGames({ hasNote: true, search: 'bob' })).games.map((g) => g.id)).toEqual(
+      ['2'],
+    )
+    await repo.setGameNote('2', null)
+    await repo.setGameNote('4', null)
   })
 })
 
@@ -412,7 +425,7 @@ describe('SqliteGameRepository.listGames sort', () => {
   })
 
   const ids = async (params: Parameters<typeof repo.listGames>[0]) =>
-    (await repo.listGames({ opponent: 'sorter', ...params })).games.map((g) => g.id)
+    (await repo.listGames({ search: 'sorter', ...params })).games.map((g) => g.id)
 
   it('sorts by date, newest first by default', async () => {
     expect(await ids({})).toEqual(['s5', 's4', 's3', 's2', 's1'])
@@ -425,13 +438,13 @@ describe('SqliteGameRepository.listGames sort', () => {
   })
 
   it('pages the sorted order and keeps the total', async () => {
-    const page = await repo.listGames({ opponent: 'sorter', sort: 'rating', limit: 2, offset: 2 })
+    const page = await repo.listGames({ search: 'sorter', sort: 'rating', limit: 2, offset: 2 })
     expect(page.games.map((g) => g.id)).toEqual(['s1', 's5'])
     expect(page.total).toBe(5)
   })
 
   it('lists every matching id, newest first', async () => {
-    expect(await repo.listGameIds({ opponent: 'sorter' })).toEqual(['s5', 's4', 's3', 's2', 's1'])
+    expect(await repo.listGameIds({ search: 'sorter' })).toEqual(['s5', 's4', 's3', 's2', 's1'])
     expect(await repo.listGameIds({ gameIds: [] })).toEqual([])
   })
 })

@@ -41,6 +41,7 @@ type GamesSearchParams = {
   accValue?: string
   practice?: string
   fav?: string
+  note?: string
   sort?: string
   dir?: string
 }
@@ -63,6 +64,7 @@ export default async function GamesPage({
     accValue,
     practice,
     fav,
+    note,
     sort: sortParam,
     dir: dirParam,
   }: GamesSearchParams = Object.fromEntries(
@@ -72,8 +74,9 @@ export default async function GamesPage({
   // Practice games only; they have no accuracy filter, since getGameAccuracyById() skips them.
   const practiceOnly = practice === '1'
   const favoritesOnly = !practiceOnly && fav === '1'
+  const notedOnly = !practiceOnly && note === '1'
   const page = parsePageParam(pageParam)
-  const opponent = q?.trim() || undefined
+  const search = q?.trim() || undefined
 
   // Accuracy isn't a column, so the filter narrows to an id set first.
   const [accuracyByGameId, unanalyzedGames, sites, timeClasses] = await Promise.all([
@@ -98,7 +101,7 @@ export default async function GamesPage({
   const { sort, dir } = parseGameSort(sortParam, dirParam)
   const offset = (page - 1) * PAGE_SIZE
   const filterParams: ListGamesParams = {
-    opponent,
+    search,
     result: result as MyResult | undefined,
     color: color as MyColor | undefined,
     rated: rated ? rated === 'true' : undefined,
@@ -107,6 +110,7 @@ export default async function GamesPage({
     gameIds,
     practice: practiceOnly,
     favorite: favoritesOnly,
+    hasNote: notedOnly,
   }
   let games: Game[]
   let total: number
@@ -136,7 +140,18 @@ export default async function GamesPage({
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const filters = practiceOnly
     ? { q, result, color, practice }
-    : { q, result, color, rated, site, tc, accOp, accValue, fav: favoritesOnly ? '1' : undefined }
+    : {
+        q,
+        result,
+        color,
+        rated,
+        site,
+        tc,
+        accOp,
+        accValue,
+        fav: favoritesOnly ? '1' : undefined,
+        note: notedOnly ? '1' : undefined,
+      }
   const filtered = Object.values(filters).some((v) => v !== undefined && v !== '')
   // The default sort stays out of the URL.
   const sortQuery = (col: GameSort, d: SortDir) =>
@@ -191,6 +206,7 @@ export default async function GamesPage({
         accValue={accValue}
         practice={practiceOnly ? '1' : undefined}
         fav={favoritesOnly ? '1' : undefined}
+        note={notedOnly ? '1' : undefined}
         sort={sortQuery(sort, dir)}
         count={
           total > 0
@@ -211,9 +227,7 @@ export default async function GamesPage({
         selectable={practiceOnly}
         sort={{ sort, dir, hrefs: sortHrefs }}
         emptyText={
-          practiceOnly && !opponent && !result && !color && !rated
-            ? s.gameList.noPractice
-            : undefined
+          practiceOnly && !search && !result && !color && !rated ? s.gameList.noPractice : undefined
         }
       />
 
