@@ -4,7 +4,14 @@ import type { ManualGameSide } from './manualGame'
 import { buildPositions } from './positions'
 import { BEST_LINE_PLIES } from './stockfish/client'
 import type { PositionEval, RepertoireNode, VisionRunInput } from './types'
-import { VISION_MODES, VISION_TIME_LIMITS_MS, VISION_TIME_MODES, sidesFor } from './vision'
+import {
+  VISION_MAX_MISSED_SQUARES,
+  VISION_MODES,
+  VISION_TIME_LIMITS_MS,
+  VISION_TIME_MODES,
+  isGameMode,
+  sidesFor,
+} from './vision'
 
 // Server Actions are plain POST endpoints, so their arguments are untrusted.
 
@@ -183,10 +190,14 @@ const VISION_MAX_COUNT = 100_000
 const VISION_MAX_DURATION_MS = 24 * 60 * 60 * 1000
 
 const isCountUpTo = (v: unknown, max: number) => isCount(v) && (v as number) <= max
+const isSquare = (v: unknown) => typeof v === 'string' && /^[a-h][1-8]$/.test(v)
 
 export function isValidVisionRun(v: unknown): v is VisionRunInput {
   if (typeof v !== 'object' || v === null) return false
-  const { mode, side, timeMode, score, mistakes, durationMs } = v as Record<string, unknown>
+  const { mode, side, timeMode, score, mistakes, durationMs, missedSquares } = v as Record<
+    string,
+    unknown
+  >
   return (
     VISION_MODES.includes(mode as VisionRunInput['mode']) &&
     sidesFor(mode as VisionRunInput['mode']).includes(side as VisionRunInput['side']) &&
@@ -196,6 +207,13 @@ export function isValidVisionRun(v: unknown): v is VisionRunInput {
     isCountUpTo(mistakes, timeMode === 'streak' ? 1 : VISION_MAX_COUNT) &&
     isCountUpTo(durationMs, VISION_MAX_DURATION_MS) &&
     // Only finished time trials are saved, so they last exactly their limit.
-    (timeMode !== 'time' || VISION_TIME_LIMITS_MS.includes(durationMs as number))
+    (timeMode !== 'time' || VISION_TIME_LIMITS_MS.includes(durationMs as number)) &&
+    Array.isArray(missedSquares) &&
+    missedSquares.every(isSquare) &&
+    // At most one per miss; game modes' misses are moves, not squares.
+    missedSquares.length <=
+      (isGameMode(mode as VisionRunInput['mode'])
+        ? 0
+        : Math.min(mistakes as number, VISION_MAX_MISSED_SQUARES))
   )
 }

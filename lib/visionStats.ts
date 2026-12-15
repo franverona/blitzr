@@ -1,4 +1,4 @@
-import type { VisionMode, VisionRun, VisionTimeMode } from './types'
+import type { VisionMiss, VisionMode, VisionRun, VisionTimeMode } from './types'
 import { VISION_MODES, VISION_TIME_LIMITS_MS } from './vision'
 
 const RECENT_RUNS = 10
@@ -83,4 +83,37 @@ export function visionSummary(runs: readonly VisionRun[], now: Date): VisionSumm
     (midnight(now) - midnight(new Date(latest))) / (24 * 60 * 60 * 1000),
   )
   return { daysSinceLastRun, mostPlayed }
+}
+
+/** Modes whose misses are squares; a game mode's miss is a move. */
+export const SQUARE_MISS_MODES = ['squares', 'piece'] as const satisfies readonly VisionMode[]
+export type SquareMissMode = (typeof SQUARE_MISS_MODES)[number]
+const MOST_MISSED_LIMIT = 5
+
+export interface MissedSquareStats {
+  mode: SquareMissMode
+  total: number
+  /** Misses per square; squares never missed are absent. */
+  counts: Record<string, number>
+  max: number
+  /** Most missed first, ties by square name, at most `MOST_MISSED_LIMIT`. */
+  mostMissed: { square: string; count: number }[]
+}
+
+/** One entry per square-miss mode, in display order, empty ones included. */
+export function buildMissedSquares(misses: readonly VisionMiss[]): MissedSquareStats[] {
+  return SQUARE_MISS_MODES.map((mode) => {
+    const counts: Record<string, number> = {}
+    for (const m of misses) if (m.mode === mode) counts[m.square] = (counts[m.square] ?? 0) + 1
+    const ranked = Object.entries(counts)
+      .map(([square, count]) => ({ square, count }))
+      .sort((a, b) => b.count - a.count || a.square.localeCompare(b.square))
+    return {
+      mode,
+      total: ranked.reduce((sum, r) => sum + r.count, 0),
+      counts,
+      max: ranked[0]?.count ?? 0,
+      mostMissed: ranked.slice(0, MOST_MISSED_LIMIT),
+    }
+  })
 }

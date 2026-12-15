@@ -112,6 +112,13 @@ export interface VisionRunsTable {
   created_at: string
 }
 
+/** One missed square of a /vision run (squares and piece modes). */
+export interface VisionMissesTable {
+  id: Generated<number>
+  run_id: number
+  square: string
+}
+
 export interface DbSchema {
   games: GamesTable
   sync_state: SyncStateTable
@@ -124,4 +131,5 @@ export interface DbSchema {
   drill_review_days: DrillReviewDaysTable
   lesson_progress: LessonProgressTable
   vision_runs: VisionRunsTable
+  vision_misses: VisionMissesTable
 }

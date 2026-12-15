@@ -411,9 +411,17 @@ export interface VisionRunInput {
   score: number
   mistakes: number
   durationMs: number
+  /** Squares and piece modes: the square asked for, once per miss. Empty in game modes. */
+  missedSquares: string[]
 }
 
-export interface VisionRun extends VisionRunInput {
+export interface VisionRun extends Omit<VisionRunInput, 'missedSquares'> {
   id: number
   createdAt: string
+}
+
+/** One missed square, with the mode of the run it was missed in. */
+export interface VisionMiss {
+  mode: VisionMode
+  square: string
 }

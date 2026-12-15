@@ -495,6 +495,7 @@ describe('SqliteGameRepository vision runs', () => {
       score: 12,
       mistakes: 2,
       durationMs: 30000,
+      missedSquares: ['e4', 'a1'],
     })
     await repo.addVisionRun({
       mode: 'game',
@@ -503,6 +504,7 @@ describe('SqliteGameRepository vision runs', () => {
       score: 7,
       mistakes: 1,
       durationMs: 41000,
+      missedSquares: [],
     })
     const runs = await repo.listVisionRuns()
     expect(runs).toMatchObject([
@@ -517,11 +519,15 @@ describe('SqliteGameRepository vision runs', () => {
       { mode: 'game', side: 'black', timeMode: 'streak', score: 7, mistakes: 1, durationMs: 41000 },
     ])
     expect(Date.parse(runs[0].createdAt)).not.toBeNaN()
+    expect(await repo.listVisionMisses()).toEqual([
+      { mode: 'squares', square: 'e4' },
+      { mode: 'squares', square: 'a1' },
+    ])
   })
 })
 
 describe('SqliteGameRepository.resetVisionRuns', () => {
-  it('deletes every run', async () => {
+  it('deletes every run and its misses', async () => {
     await repo.addVisionRun({
       mode: 'piece',
       side: 'white',
@@ -529,8 +535,10 @@ describe('SqliteGameRepository.resetVisionRuns', () => {
       score: 3,
       mistakes: 1,
       durationMs: 9000,
+      missedSquares: ['h8'],
     })
     await repo.resetVisionRuns()
     expect(await repo.listVisionRuns()).toEqual([])
+    expect(await repo.listVisionMisses()).toEqual([])
   })
 })

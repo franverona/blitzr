@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RepertoireNode } from '@/lib/types'
+import { VISION_MAX_MISSED_SQUARES } from '@/lib/vision'
 import {
   decodeGameIdParam,
   GAME_NOTE_MAX_LENGTH,
@@ -199,6 +200,7 @@ describe('isValidVisionRun', () => {
     score: 14,
     mistakes: 3,
     durationMs: 30000,
+    missedSquares: ['e4'],
   }
 
   it('accepts a well-formed run', () => {
@@ -210,8 +212,32 @@ describe('isValidVisionRun', () => {
         side: 'black',
         timeMode: 'streak',
         mistakes: 1,
+        missedSquares: [],
       }),
     ).toBe(true)
+  })
+
+  it('needs missed squares to be real squares, at most one per miss, none in game modes', () => {
+    expect(isValidVisionRun({ ...run, missedSquares: undefined })).toBe(false)
+    expect(isValidVisionRun({ ...run, missedSquares: ['i9'] })).toBe(false)
+    expect(isValidVisionRun({ ...run, missedSquares: ['E4'] })).toBe(false)
+    expect(isValidVisionRun({ ...run, missedSquares: [4] })).toBe(false)
+    expect(isValidVisionRun({ ...run, missedSquares: ['a1', 'a2', 'a3', 'a4'] })).toBe(false)
+    expect(
+      isValidVisionRun({
+        ...run,
+        mode: 'game',
+        side: 'white',
+        timeMode: 'streak',
+        mistakes: 1,
+        missedSquares: ['e4'],
+      }),
+    ).toBe(false)
+    const many = Array.from({ length: VISION_MAX_MISSED_SQUARES + 1 }, () => 'e4')
+    expect(isValidVisionRun({ ...run, mistakes: many.length, missedSquares: many })).toBe(false)
+    expect(isValidVisionRun({ ...run, mistakes: many.length, missedSquares: many.slice(1) })).toBe(
+      true,
+    )
   })
 
   it('rejects unknown values and impossible counts', () => {
