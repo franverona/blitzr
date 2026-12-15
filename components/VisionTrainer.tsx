@@ -275,8 +275,8 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     setLoadingGame(false)
     setSelectedSquare(null)
     setPendingPromotion(null)
-    // A time trial cut short isn't comparable with full ones.
-    if (reason === 'stopped' && timeMode === 'time') return
+    // A run cut short isn't comparable: a trial ends on time, a streak on a miss.
+    if (reason === 'stopped') return
     // The first game never loaded, so nothing was played.
     if (startedAtRef.current === 0) return
     const run: VisionRunInput = {
@@ -639,6 +639,9 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
             <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
               {endReason === 'time' ? t.timeUp : endReason === 'streak' ? t.streakOver : t.stopped}
             </p>
+            {endReason === 'stopped' && (
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stoppedNotSaved}</p>
+            )}
             <p className="text-3xl font-semibold tabular-nums">{score}</p>
             {timeMode === 'time' && (
               <p className="text-sm text-zinc-600 dark:text-zinc-400">

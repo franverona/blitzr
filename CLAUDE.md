@@ -174,9 +174,9 @@ the total never goes below 0, which makes it a plain `SUM`. Only a puzzle's firs
 ## Board vision
 
 `/vision` (`components/VisionTrainer.tsx`, pure logic in `lib/vision.ts`): four modes × time trial
-or streak, each finished run a `vision_runs` row (`saveVisionRun()`). A time trial stopped early
-isn't saved, so a saved one's `durationMs` is exactly its length: that's how stats and bests keep
-30 s, 1 min and 3 min apart without a column of their own. Game modes replay a game from
+or streak, each finished run a `vision_runs` row (`saveVisionRun()`). A run stopped early isn't
+saved (a streak ends only on a miss), so a saved time trial's `durationMs` is exactly its length:
+that's how stats and bests keep 30 s, 1 min and 3 min apart without a column of their own. Game modes replay a game from
 `getVisionGame()` (a generated one with no synced games); the user plays only their side,
 prompted as SAN in the locale's letters whatever the notation setting, and a run rolls into the
 next game when one ends. The clock starts once the first game has loaded. Time trials open with a
