@@ -616,6 +616,8 @@ const en = {
     alsoGood: (moves: string) => `Good move too — the engine preferred ${moves}.`,
     enginePlan: "The engine's plan",
     theLine: 'The line',
+    forcedOnly: 'their only legal move',
+    forcedOutOfCheck: (n: number) => `one of only ${n} ways out of check`,
     checkingMove: 'Checking your move…',
     or: 'or',
     next: 'Next',
@@ -1628,6 +1630,8 @@ const es: Strings = {
     alsoGood: (moves: string) => `También es buena — el motor prefería ${moves}.`,
     enginePlan: 'El plan del motor',
     theLine: 'La línea',
+    forcedOnly: 'su única jugada legal',
+    forcedOutOfCheck: (n: number) => `una de solo ${n} formas de salir del jaque`,
     checkingMove: 'Comprobando tu jugada…',
     or: 'o',
     next: 'Siguiente',
@@ -2029,6 +2033,6 @@ const es: Strings = {
 
 const STRINGS: Record<Locale, Strings> = { en, es }
 
-export function getStrings(): Strings {
-  return STRINGS[getLocale()]
+export function getStrings(locale: Locale = getLocale()): Strings {
+  return STRINGS[locale]
 }
