@@ -262,6 +262,7 @@ describe('SqliteGameRepository puzzle points', () => {
   it('pays a solve once and floors penalties at 0', async () => {
     expect(await repo.getPuzzlePoints()).toBe(0)
     expect(await repo.recordPuzzleFail(1)).toEqual({ delta: 0, total: 0 })
+    expect(await repo.hasPuzzlePointsEntries()).toBe(false)
     expect(await repo.markPuzzleSolved(1, 20)).toEqual({ delta: 20, total: 20 })
     expect(await repo.markPuzzleSolved(1, 20)).toEqual({ delta: 0, total: 20 })
     expect(await repo.recordPuzzleFail(1)).toEqual({ delta: -5, total: 15 })
@@ -270,6 +271,10 @@ describe('SqliteGameRepository puzzle points', () => {
     expect(await repo.recordPuzzleFail(2)).toEqual({ delta: 0, total: 0 })
     expect(await repo.getPuzzlePoints()).toBe(0)
     expect(await repo.listSolvedPuzzleIds()).toEqual([1, 2])
+    expect((await repo.listPuzzlePointsEntries()).map((e) => e.delta)).toEqual([
+      20, -5, 10, -5, -5, -5, -5, -5,
+    ])
+    expect(await repo.hasPuzzlePointsEntries()).toBe(true)
   })
 })
 
@@ -282,6 +287,8 @@ describe('SqliteGameRepository.resetPuzzleProgress', () => {
     expect(await repo.listSolvedPuzzleIds()).toEqual([])
     expect(await repo.listRevealedPuzzleIds()).toEqual([])
     expect(await repo.getPuzzlePoints()).toBe(0)
+    expect(await repo.listPuzzlePointsEntries()).toEqual([])
+    expect(await repo.hasPuzzlePointsEntries()).toBe(false)
     expect(await repo.markPuzzleSolved(1, 20)).toEqual({ delta: 20, total: 20 })
   })
 })
