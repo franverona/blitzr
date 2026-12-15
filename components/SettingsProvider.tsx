@@ -241,19 +241,22 @@ const SOUND_VOLUME = 0.6
 // Decoded once and played from memory: a streamed <audio> often clips its first play.
 let audioContext: AudioContext | null = null
 const soundBuffers = new Map<MoveSound, AudioBuffer>()
-let preloadStarted = false
+const soundsLoading = new Set<MoveSound>()
 
+/** Loads each sound not loaded or loading; one that failed is tried again on the next call. */
 function preloadMoveSounds() {
-  if (preloadStarted || typeof AudioContext === 'undefined') return
-  preloadStarted = true
-  audioContext = new AudioContext()
+  if (typeof AudioContext === 'undefined') return
+  audioContext ??= new AudioContext()
   const ctx = audioContext
   for (const sound of MOVE_SOUNDS) {
+    if (soundBuffers.has(sound) || soundsLoading.has(sound)) continue
+    soundsLoading.add(sound)
     fetch(`${SOUND_BASE_URL}/${sound}.mp3`)
       .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(res.status)))
       .then((data) => ctx.decodeAudioData(data))
       .then((buffer) => soundBuffers.set(sound, buffer))
       .catch(() => {})
+      .finally(() => soundsLoading.delete(sound))
   }
 }
 
@@ -271,6 +274,7 @@ export function playMoveSound(sound: MoveSound) {
     source.start()
     return
   }
+  preloadMoveSounds()
   const audio = new Audio(`${SOUND_BASE_URL}/${sound}.mp3`)
   audio.volume = SOUND_VOLUME
   // Autoplay may be blocked before the first user gesture.

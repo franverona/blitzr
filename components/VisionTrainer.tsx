@@ -98,6 +98,8 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   const scoreRef = useRef(0)
   const mistakesRef = useRef(0)
   const startedAtRef = useRef(0)
+  // Set while a game loads after the clock has started; the load's time isn't counted.
+  const pausedAtRef = useRef(0)
   const runIdRef = useRef(0)
   const recentGameIdsRef = useRef<string[]>([])
   const timeoutsRef = useRef(new Set<ReturnType<typeof setTimeout>>())
@@ -180,6 +182,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   async function loadGame(runId: number) {
     setLoadingGame(true)
     setSelectedSquare(null)
+    if (startedAtRef.current !== 0) pausedAtRef.current = now()
     try {
       const line = await getVisionGame(mode, recentGameIdsRef.current)
       if (runId !== runIdRef.current) return
@@ -196,7 +199,11 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       console.error(err)
       if (runId === runIdRef.current) finish('stopped')
     } finally {
-      if (runId === runIdRef.current) setLoadingGame(false)
+      if (runId === runIdRef.current) {
+        if (pausedAtRef.current !== 0) startedAtRef.current += now() - pausedAtRef.current
+        pausedAtRef.current = 0
+        setLoadingGame(false)
+      }
     }
   }
 
@@ -228,6 +235,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     scoreRef.current = 0
     mistakesRef.current = 0
     lastRunRef.current = null
+    pausedAtRef.current = 0
     setScore(0)
     setMistakes(0)
     setRemainingMs(timeLimitMs)
@@ -275,8 +283,8 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     setLoadingGame(false)
     setSelectedSquare(null)
     setPendingPromotion(null)
-    // A time trial cut short isn't comparable with full ones.
-    if (reason === 'stopped' && timeMode === 'time') return
+    // A run cut short isn't comparable: a trial ends on time, a streak on a miss.
+    if (reason === 'stopped') return
     // The first game never loaded, so nothing was played.
     if (startedAtRef.current === 0) return
     const run: VisionRunInput = {
@@ -321,7 +329,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     if (phase !== 'running' || timeMode !== 'time') return
     const interval = setInterval(() => {
       if (startedAtRef.current === 0) return
-      const left = timeLimitMs - (now() - startedAtRef.current)
+      const left = timeLimitMs - ((pausedAtRef.current || now()) - startedAtRef.current)
       setRemainingMs(Math.max(0, left))
       if (left <= 0) {
         clearInterval(interval)
@@ -639,6 +647,9 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
             <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
               {endReason === 'time' ? t.timeUp : endReason === 'streak' ? t.streakOver : t.stopped}
             </p>
+            {endReason === 'stopped' && (
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stoppedNotSaved}</p>
+            )}
             <p className="text-3xl font-semibold tabular-nums">{score}</p>
             {timeMode === 'time' && (
               <p className="text-sm text-zinc-600 dark:text-zinc-400">

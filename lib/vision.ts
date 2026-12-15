@@ -15,6 +15,7 @@ export const MIDDLEGAME_MIN_PLIES = 30
 const MIDDLEGAME_FIRST_PLY = 16
 const MIDDLEGAME_TAIL_PLIES = 10
 const RANDOM_GAME_PLIES = 120
+const GENERATED_GAME_RETRIES = 20
 
 const FILES = 'abcdefgh'
 
@@ -244,7 +245,11 @@ export function chooseVisionLine(
       startPly: mode === 'middlegame' ? pickStartPly(movesSan.length, random) : 0,
     }
   }
-  const movesSan = randomGameMoves(RANDOM_GAME_PLIES, random)
+  let movesSan = randomGameMoves(RANDOM_GAME_PLIES, random)
+  // A random game can end in a quick mate, before the middlegame's start ply.
+  for (let i = 0; i < GENERATED_GAME_RETRIES && movesSan.length < minPlies; i++) {
+    movesSan = randomGameMoves(RANDOM_GAME_PLIES, random)
+  }
   return {
     gameId: null,
     initialFen: START_FEN,

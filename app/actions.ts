@@ -372,7 +372,7 @@ export async function deleteManualGame(id: string): Promise<void> {
   const game = await repo.getGame(id)
   if (game?.archiveYm !== 'manual' && game?.archiveYm !== 'practice') return
   await repo.deleteGame(id)
-  if (game.practiceOf) revalidatePath(`/games/${game.practiceOf.gameId}`)
+  if (game.practiceOf) revalidatePath('/games/[id]', 'page')
   for (const path of ['/', '/games', '/openings', '/blunders', '/drill']) revalidatePath(path)
 }
 
@@ -417,9 +417,9 @@ export async function deletePracticeGames(gameIds: string[]): Promise<number> {
     const game = await repo.getGame(id)
     if (game?.archiveYm !== 'practice') continue
     await repo.deleteGame(id)
-    if (game.practiceOf) revalidatePath(`/games/${game.practiceOf.gameId}`)
     deleted++
   }
+  if (deleted > 0) revalidatePath('/games/[id]', 'page')
   revalidatePath('/games')
   return deleted
 }
@@ -461,7 +461,7 @@ export async function savePracticeGame(
     if (!(err instanceof PracticeGameError)) console.error(err)
     return { ok: false, error }
   }
-  revalidatePath(`/games/${sourceGameId}`)
+  revalidatePath('/games/[id]', 'page')
   return { ok: true, gameId: game.id }
 }
 
@@ -589,7 +589,7 @@ export async function saveGameAnalysis(
     console.error(err)
     return { ok: false, error }
   }
-  revalidatePath(`/games/${gameId}`)
+  revalidatePath('/games/[id]', 'page')
   revalidatePath('/blunders')
   revalidatePath('/games')
   revalidatePath('/')
@@ -1068,7 +1068,7 @@ export async function getVisionGame(
 ): Promise<VisionGameLine> {
   const safeMode = VISION_MODES.includes(mode) ? mode : 'game'
   const exclude = Array.isArray(excludeIds) ? excludeIds.filter((id) => typeof id === 'string') : []
-  return chooseVisionLine(await getRepository().listAllGames(), safeMode, exclude)
+  return chooseVisionLine(await getRepository().listVisionSourceGames(), safeMode, exclude)
 }
 
 export async function resetVisionStats(): Promise<ActionResult> {

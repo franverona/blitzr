@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import { getLocale } from './i18n/locale'
+import { getStrings } from './i18n/strings'
 import type { Locale } from './i18n/locale'
 import { describeMove, formatMoveSequence, type FormattedMove } from './san'
 
@@ -24,7 +25,7 @@ export function explainLine(
   moves: string[],
   locale: Locale = getLocale(),
 ): ExplainedLine {
-  const es = locale === 'es'
+  const t = getStrings(locale).drill
   const chess = new Chess(fen)
   const plies: ExplainedPly[] = []
   const formatted = formatMoveSequence(fen, moves)
@@ -41,11 +42,9 @@ export function explainLine(
     }
     let forced: string | null = null
     if (!mine && replies === 1) {
-      forced = es ? 'su única jugada legal' : 'their only legal move'
+      forced = t.forcedOnly
     } else if (!mine && inCheck) {
-      forced = es
-        ? `una de solo ${replies} formas de salir del jaque`
-        : `one of only ${replies} ways out of check`
+      forced = t.forcedOutOfCheck(replies)
     }
     plies.push({
       ...formatted[i],
