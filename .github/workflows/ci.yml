@@ -143,6 +143,8 @@ jobs:
             e(-1000, null, 'b8', 'c6', 'Nc6'), e(-1000, null, 'g1', 'f3', 'Nf3'), e(-1000, null, 'g7', 'g6', 'g6'),
             e(null, 1, 'h5', 'f7', 'Qxf7#'), e(null, 1),
           ]))
+          // The games list's search and "With a note" filter find it by this.
+          db.prepare(`UPDATE games SET note = 'Threw it, smoke-noted' WHERE id = 'smoke-thrown'`).run()
           // A white repertoire line the smoke game follows, for the quiz and its per-line game counts.
           const node = db.prepare(`INSERT INTO repertoire_moves (id, color, parent_id, ply, move_san,
             fen, created_at) VALUES (?, 'white', ?, ?, ?, ?, '1970-01-01T00:00:00.000Z')`)
@@ -188,6 +190,9 @@ jobs:
           check '/games?sort=errors' smoke-black
           check '/games?result=win&color=white&q=smoke' smoke-black
           check '/games?accOp=gte&accValue=0' smoke-black
+          check '/games?q=SMOKE-NOTED' smoke-thrower
+          check '/games?note=1' smoke-thrower
+          check_absent '/games?note=1' smoke-black
           for tab in appearance playback analysis training data; do
             check "/settings?tab=$tab" "tab-$tab\" type=\"button\" role=\"tab\" aria-selected=\"true\""
           done

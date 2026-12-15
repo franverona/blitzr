@@ -25,6 +25,7 @@ type Filters = {
   accValue?: string
   practice?: string
   fav?: string
+  note?: string
   sort?: string
   dir?: string
 }
@@ -35,7 +36,7 @@ function sliderAccuracy(accValue: string | undefined): number {
   return Number.isFinite(n) ? n : DEFAULT_ACCURACY_THRESHOLD
 }
 
-/** Opponent search, plus a Filters button whose side panel holds the rest, all in the URL.
+/** Opponent and note search, plus a Filters button whose side panel holds the rest, all in the URL.
  *  Text and slider changes are debounced; everything else navigates immediately, panel open. */
 export function GameSearchForm({
   defaultValue,
@@ -50,6 +51,7 @@ export function GameSearchForm({
   accValue,
   practice,
   fav,
+  note,
   sort,
   count,
 }: {
@@ -68,6 +70,8 @@ export function GameSearchForm({
   /** `'1'`: practice games only, which have no accuracy filter (it reads stats data). */
   practice?: string
   fav?: string
+  /** `'1'`: games with a note only. */
+  note?: string
   /** The list's sort, kept across filter changes, which go back to page 1. */
   sort?: { sort?: string; dir?: string }
   /** "612 games · 1–50", shown beside the Filters button. */
@@ -119,6 +123,7 @@ export function GameSearchForm({
       accValue,
       practice,
       fav,
+      note,
       ...sort,
       ...next,
     }
@@ -135,7 +140,7 @@ export function GameSearchForm({
     debounceRef.current = setTimeout(() => navigate(next), SEARCH_DEBOUNCE_MS)
   }
 
-  const active = [result, color, rated, site, tc, accOp, practice, fav].filter(Boolean).length
+  const active = [result, color, rated, site, tc, accOp, practice, fav, note].filter(Boolean).length
 
   return (
     <form
@@ -293,6 +298,14 @@ export function GameSearchForm({
           </button>
           <button
             type="button"
+            aria-pressed={Boolean(note)}
+            onClick={() => navigate(note ? { note: '' } : { note: '1', practice: '' })}
+            className={chipClass(Boolean(note))}
+          >
+            {s.gamesPage.notedOnly}
+          </button>
+          <button
+            type="button"
             aria-pressed={Boolean(practice)}
             onClick={() =>
               navigate(
@@ -306,6 +319,7 @@ export function GameSearchForm({
                       site: '',
                       tc: '',
                       fav: '',
+                      note: '',
                     },
               )
             }
@@ -329,6 +343,7 @@ export function GameSearchForm({
                 accValue: '',
                 practice: '',
                 fav: '',
+                note: '',
               })
             }
             className={`self-start ${buttonClass({ size: 'sm' })}`}

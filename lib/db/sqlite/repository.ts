@@ -186,13 +186,13 @@ function drillCardToRow(card: DrillCard): DrillCardsTable {
 
 const UPSERT_CHUNK_SIZE = 500
 
-/** `opponent` is a case-insensitive substring match on either player.
+/** `search` is a case-insensitive substring match on the opponent's name or the game's note.
  *  `gameIds` restricts to that id set (the accuracy filter, computed in app
  *  code); an empty array returns nothing without querying. */
 export interface ListGamesParams {
   limit?: number
   offset?: number
-  opponent?: string
+  search?: string
   result?: MyResult
   color?: MyColor
   rated?: boolean
@@ -202,26 +202,28 @@ export interface ListGamesParams {
   /** Only practice games instead of none (`/games?practice=1`). */
   practice?: boolean
   favorite?: boolean
+  hasNote?: boolean
   /** Default `date`, newest first; the list's other sorts aren't columns (see listGameIds()). */
   sort?: 'date' | 'rating'
   dir?: SortDir
 }
 
 function gameFilter(params: ListGamesParams) {
-  const opponent = params.opponent?.trim()
+  const search = params.search?.trim()
   // instr(), not LIKE, so `%`/`_` aren't wildcards.
-  const needle = opponent?.toLowerCase()
-  const contains = (column: 'white_username' | 'black_username') =>
+  const needle = search?.toLowerCase()
+  const contains = (column: 'white_username' | 'black_username' | 'note') =>
     sql<boolean>`instr(lower(${sql.ref(column)}), ${needle}) > 0`
 
   return (eb: ExpressionBuilder<DbSchema, 'games'>) => {
     // Practice games only show up when asked for; see listAllGames().
     const conditions = [eb('archive_ym', params.practice ? '=' : '!=', 'practice')]
-    if (opponent) {
+    if (search) {
       // Opponent side only; matching both also matched the user's own name.
       // A "not me" game has no user side, so either player matches.
       conditions.push(
         eb.or([
+          contains('note'),
           eb.and([
             eb('is_mine', '=', 0),
             eb.or([contains('white_username'), contains('black_username')]),
@@ -239,6 +241,7 @@ function gameFilter(params: ListGamesParams) {
     if (params.site) conditions.push(eb('site', '=', params.site))
     if (params.timeClass) conditions.push(eb('time_class', '=', params.timeClass))
     if (params.favorite) conditions.push(eb('favorite', '=', 1))
+    if (params.hasNote) conditions.push(eb('note', 'is not', null))
     if (params.gameIds) conditions.push(eb('id', 'in', params.gameIds))
     return eb.and(conditions)
   }

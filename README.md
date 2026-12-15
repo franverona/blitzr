@@ -20,8 +20,8 @@ any way that implies endorsement.
 
 - **Sync** from Chess.com's [Published-Data API](https://www.chess.com/news/view/published-data-api)
   and the [Lichess API](https://lichess.org/api) (either or both), plus adding any game by PGN
-- **Games list** with search, filters (result, color, rated, site, time class, accuracy,
-  favorites) and sorting by date, rating, accuracy or errors
+- **Games list** with search by opponent or note text, filters (result, color, rated, site, time
+  class, accuracy, favorites, games with a note) and sorting by date, rating, accuracy or errors
 - **Game page**: replay with player strips and clocks, in-browser Stockfish analysis (blunders with
   plain-English tactical explanations, move quality, accuracy by phase, eval graph, a written
   summary), live engine lines, free exploration, playing any position out against Stockfish

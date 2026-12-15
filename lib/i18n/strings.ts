@@ -752,7 +752,7 @@ const en = {
   },
   gamesPage: {
     title: 'Games',
-    searchPlaceholder: 'Search by opponent name…',
+    searchPlaceholder: 'Search by opponent or note…',
     // The range only when it isn't every game.
     gameCount: (total: number, from: number, to: number) =>
       `${total} ${total === 1 ? 'game' : 'games'}${from > 1 || to < total ? ` · ${from}–${to}` : ''}`,
@@ -764,6 +764,7 @@ const en = {
     unrated: 'Unrated only',
     practiceOnly: 'Practice games',
     favoritesOnly: 'Favorites only',
+    notedOnly: 'With a note',
     anyAccuracy: 'Any accuracy',
     filters: 'Filters',
     filtersActive: (n: number) => `Filters, ${n} active`,
@@ -1767,7 +1768,7 @@ const es: Strings = {
   },
   gamesPage: {
     title: 'Partidas',
-    searchPlaceholder: 'Buscar por nombre del rival…',
+    searchPlaceholder: 'Buscar por rival o nota…',
     gameCount: (total: number, from: number, to: number) =>
       `${total} ${total === 1 ? 'partida' : 'partidas'}${from > 1 || to < total ? ` · ${from}–${to}` : ''}`,
     allResults: 'Todos los resultados',
@@ -1778,6 +1779,7 @@ const es: Strings = {
     unrated: 'Solo no clasificadas',
     practiceOnly: 'Partidas de práctica',
     favoritesOnly: 'Solo favoritas',
+    notedOnly: 'Con nota',
     anyAccuracy: 'Cualquier precisión',
     filters: 'Filtros',
     filtersActive: (n: number) => `Filtros, ${n} ${n === 1 ? 'activo' : 'activos'}`,
