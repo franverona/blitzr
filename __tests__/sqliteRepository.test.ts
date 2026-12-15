@@ -336,6 +336,12 @@ describe('SqliteGameRepository practice games', () => {
     expect(total).toBe(totalBefore)
   })
 
+  it('keeps them out of listVisionSourceGames()', async () => {
+    const ids = (await repo.listVisionSourceGames()).map((g) => g.id)
+    expect(ids).toContain('src')
+    expect(ids).not.toContain('p1')
+  })
+
   it('lists only them with practice: true', async () => {
     const { games, total } = await repo.listGames({ practice: true })
     expect(games.map((g) => g.id)).toEqual(['p1'])

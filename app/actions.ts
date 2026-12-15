@@ -1068,7 +1068,7 @@ export async function getVisionGame(
 ): Promise<VisionGameLine> {
   const safeMode = VISION_MODES.includes(mode) ? mode : 'game'
   const exclude = Array.isArray(excludeIds) ? excludeIds.filter((id) => typeof id === 'string') : []
-  return chooseVisionLine(await getRepository().listAllGames(), safeMode, exclude)
+  return chooseVisionLine(await getRepository().listVisionSourceGames(), safeMode, exclude)
 }
 
 export async function resetVisionStats(): Promise<ActionResult> {

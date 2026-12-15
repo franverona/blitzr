@@ -354,6 +354,26 @@ export class SqliteGameRepository {
     return rows.map(rowToGame)
   }
 
+  /** Just what `chooseVisionLine()` reads, from the user's own games, practice ones left out. */
+  async listVisionSourceGames(): Promise<
+    Pick<Game, 'id' | 'rules' | 'initialFen' | 'movesSan' | 'isMine'>[]
+  > {
+    const db = await this.ready()
+    const rows = await db
+      .selectFrom('games')
+      .select(['id', 'rules', 'initial_fen', 'moves_san', 'is_mine'])
+      .where('archive_ym', '!=', 'practice')
+      .where('is_mine', '=', 1)
+      .execute()
+    return rows.map((row) => ({
+      id: row.id,
+      rules: row.rules,
+      initialFen: row.initial_fen,
+      movesSan: row.moves_san ? JSON.parse(row.moves_san) : null,
+      isMine: true,
+    }))
+  }
+
   /** Practice games played from `sourceGameId`, newest first. */
   async listPracticeGames(sourceGameId: string): Promise<Game[]> {
     const db = await this.ready()
