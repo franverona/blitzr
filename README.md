@@ -43,8 +43,10 @@ any way that implies endorsement.
   with best, recent average and a score chart per mode and type on `/vision/stats` (resettable
   there or in Settings → Data)
 - **Today**: what's due, what's unanalyzed, and how last week went
-- **Settings**: theme, board colors, piece set, notation, sounds, analysis strength, drill size,
-  auto-advancing puzzles, backups, resetting puzzle progress. English and Spanish UI.
+- **Settings**: theme, board colors, piece set, coordinates, notation, sounds, auto-play speed,
+  analysis strength, hiding engine hints (eval bar, best-move arrow), lesson and puzzle board
+  orientation, drill size, auto-advancing puzzles, backups, resetting puzzle progress and vision
+  stats. English and Spanish UI.
 
 ## Screenshots
 
