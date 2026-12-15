@@ -170,6 +170,8 @@ lessons or puzzles.
 **Points** (`lib/puzzlePoints.ts`) are a `puzzle_points` ledger of deltas as applied, clamped so
 the total never goes below 0, which makes it a plain `SUM`. Only a puzzle's first solve pays
 (`markPuzzleSolved()` checks its `puzzle_progress` insert); every wrong move costs points.
+`/puzzles` charts that running sum per day (`cumulativePointsByDay()`), and hides the chart while
+the ledger is empty (no points yet, or just reset).
 
 ## Board vision
 

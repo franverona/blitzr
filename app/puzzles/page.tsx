@@ -1,6 +1,11 @@
 import { cookies } from 'next/headers'
 import Link from 'next/link'
-import { getPuzzlePoints, getRevealedPuzzleIds, getSolvedPuzzleIds } from '../actions'
+import {
+  getPuzzlePoints,
+  getPuzzlePointsHistory,
+  getRevealedPuzzleIds,
+  getSolvedPuzzleIds,
+} from '../actions'
 import { MiniBoard } from '@/components/MiniBoard'
 import { SideToMove } from '@/components/SideToMove'
 import {
@@ -20,9 +25,11 @@ import {
 import { allMateProblems } from '@/lib/puzzleSet'
 import { getTrainingOrientation, resolveOrientation } from '@/lib/theme'
 import { Badge } from '@/components/Badge'
+import { Card } from '@/components/Card'
 import { PageHeader } from '@/components/PageHeader'
 import { Pagination } from '@/components/Pagination'
 import { PuzzlePoints } from '@/components/PuzzlePoints'
+import { ScoreChart } from '@/components/ScoreChart'
 import { buttonClass } from '@/components/styles'
 
 // Each card is a live react-chessboard; rendering 200+ at once hit
@@ -62,10 +69,11 @@ export default async function PuzzlesPage({
   const kind: PuzzleKindFilter = kindParam === 'mate' || kindParam === 'defend' ? kindParam : 'all'
   const mateIn = mateInParam ? Number(mateInParam) : undefined
 
-  const [solvedIdList, revealedIds, points] = await Promise.all([
+  const [solvedIdList, revealedIds, points, pointsHistory] = await Promise.all([
     getSolvedPuzzleIds(),
     getRevealedPuzzleIds(),
     getPuzzlePoints(),
+    getPuzzlePointsHistory(),
   ])
   const solvedIds = new Set(solvedIdList)
   const problems = allMateProblems()
@@ -133,6 +141,15 @@ export default async function PuzzlesPage({
         <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.puzzlesPage.empty}</p>
       ) : (
         <>
+          {pointsHistory.length > 0 && (
+            <Card title={s.puzzlesPage.pointsChart.title} className="md:max-w-xl">
+              <ScoreChart
+                series={pointsHistory.map((d) => ({ score: d.total, createdAt: d.createdAt }))}
+                label={s.puzzlesPage.pointsChart.label}
+              />
+            </Card>
+          )}
+
           <PuzzleFilters
             status={status}
             color={color}

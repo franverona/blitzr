@@ -36,7 +36,12 @@ import { listInboxFiles, splitPgnGames } from '@/lib/pgnInbox'
 import { buildOpeningFamilies, openingFamilyLabel, openingFamilyLabels } from '@/lib/openings'
 import { nextPuzzle } from '@/lib/mateProblems'
 import { allMateProblems, getMateProblem } from '@/lib/puzzleSet'
-import { solvePoints, type PuzzlePointsChange } from '@/lib/puzzlePoints'
+import {
+  cumulativePointsByDay,
+  solvePoints,
+  type PuzzlePointsChange,
+  type PuzzlePointsDay,
+} from '@/lib/puzzlePoints'
 import { OPENING_LESSONS, countGamesReachingLine, getOpeningLesson } from '@/lib/openingTheory'
 import { ENDGAME_LESSONS, getEndgameLesson } from '@/lib/endgameTheory'
 import { findGamesReachingMaterial } from '@/lib/endgameGames'
@@ -1042,6 +1047,10 @@ export async function recordPuzzleFail(puzzleId: number): Promise<PuzzlePointsCh
 
 export async function getPuzzlePoints(): Promise<number> {
   return getRepository().getPuzzlePoints()
+}
+
+export async function getPuzzlePointsHistory(): Promise<PuzzlePointsDay[]> {
+  return cumulativePointsByDay(await getRepository().listPuzzlePointsEntries())
 }
 
 export async function resetPuzzleProgress(): Promise<ActionResult> {

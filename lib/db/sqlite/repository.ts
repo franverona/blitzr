@@ -31,7 +31,12 @@ import type {
 } from '../../types'
 import { tidyEcoName } from '../../ecoName'
 import type { SortDir } from '../../gameSort'
-import { applyPoints, FAIL_POINTS, type PuzzlePointsChange } from '../../puzzlePoints'
+import {
+  applyPoints,
+  FAIL_POINTS,
+  type PuzzlePointsChange,
+  type PuzzlePointsEntry,
+} from '../../puzzlePoints'
 import { ensureSchema } from './migrate'
 
 async function puzzlePointsTotal(db: Kysely<DbSchema>): Promise<number> {
@@ -632,6 +637,17 @@ export class SqliteGameRepository {
 
   async getPuzzlePoints(): Promise<number> {
     return puzzlePointsTotal(await this.ready())
+  }
+
+  /** The ledger in the order it was written. */
+  async listPuzzlePointsEntries(): Promise<PuzzlePointsEntry[]> {
+    const db = await this.ready()
+    const rows = await db
+      .selectFrom('puzzle_points')
+      .select(['delta', 'created_at'])
+      .orderBy('id')
+      .execute()
+    return rows.map((r) => ({ delta: r.delta, createdAt: r.created_at }))
   }
 
   async addVisionRun(run: VisionRunInput): Promise<void> {

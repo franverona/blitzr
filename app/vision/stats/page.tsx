@@ -4,7 +4,7 @@ import { Card } from '@/components/Card'
 import { PageHeader } from '@/components/PageHeader'
 import { ResetVisionStatsButton } from '@/components/ResetVisionStatsButton'
 import { TableShell } from '@/components/TableShell'
-import { VisionScoreChart } from '@/components/VisionScoreChart'
+import { ScoreChart } from '@/components/ScoreChart'
 import { LINK_CLASS } from '@/components/styles'
 import { getStrings } from '@/lib/i18n/strings'
 import { visionCategoryKey } from '@/lib/visionStats'
@@ -62,7 +62,7 @@ export default async function VisionStatsPage() {
           <div className="grid gap-4 md:grid-cols-2">
             {played.map((c) => (
               <Card key={key(c)} title={`${t.modes[c.mode]} · ${typeLabel(c)}`}>
-                <VisionScoreChart
+                <ScoreChart
                   series={c.series}
                   label={t.stats.chartLabel(t.modes[c.mode], typeLabel(c))}
                 />
