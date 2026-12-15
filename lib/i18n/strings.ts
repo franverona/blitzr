@@ -848,6 +848,8 @@ const en = {
     pointsChart: {
       title: 'Points over time',
       label: 'Puzzle points total at the end of each day',
+      loading: 'Loading…',
+      loadFailed: 'Couldn’t load your points history.',
     },
     backToList: '← All puzzles',
     filters: {
@@ -1877,6 +1879,8 @@ const es: Strings = {
     pointsChart: {
       title: 'Puntos a lo largo del tiempo',
       label: 'Total de puntos de problemas al final de cada día',
+      loading: 'Cargando…',
+      loadFailed: 'No se pudo cargar el historial de puntos.',
     },
     backToList: '← Todos los problemas',
     filters: {

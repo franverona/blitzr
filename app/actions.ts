@@ -1049,6 +1049,11 @@ export async function getPuzzlePoints(): Promise<number> {
   return getRepository().getPuzzlePoints()
 }
 
+/** False with no ledger rows yet, or after a reset: then there's nothing to chart. */
+export async function hasPuzzlePointsHistory(): Promise<boolean> {
+  return getRepository().hasPuzzlePointsEntries()
+}
+
 export async function getPuzzlePointsHistory(): Promise<PuzzlePointsDay[]> {
   return cumulativePointsByDay(await getRepository().listPuzzlePointsEntries())
 }

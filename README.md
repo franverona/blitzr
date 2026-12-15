@@ -36,7 +36,7 @@ any way that implies endorsement.
 - **Puzzles**: mate-in-N and defence puzzles (you play your moves, the opponent's replies play
   themselves), with a points total (+10 per mate move on a
   puzzle's first solve, −5 per wrong move, never below 0) shown while solving, on the puzzle list
-  (with a chart of the total at the end of each day you played) and on Today
+  (click it for a chart of the total at the end of each day you played) and on Today
 - **Board vision**: drills for reading the board — find a named square, move a lone piece to a
   square, or play your side of one of your games (from the start or mid-game) from each move's
   notation. Time trial (30 s, 1 min or 3 min, after a 3-2-1 countdown) or streak (one miss ends it); every run played to its end is saved,

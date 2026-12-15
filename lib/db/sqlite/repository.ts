@@ -639,6 +639,13 @@ export class SqliteGameRepository {
     return puzzlePointsTotal(await this.ready())
   }
 
+  async hasPuzzlePointsEntries(): Promise<boolean> {
+    const db = await this.ready()
+    return (
+      (await db.selectFrom('puzzle_points').select('id').limit(1).executeTakeFirst()) !== undefined
+    )
+  }
+
   /** The ledger in the order it was written. */
   async listPuzzlePointsEntries(): Promise<PuzzlePointsEntry[]> {
     const db = await this.ready()

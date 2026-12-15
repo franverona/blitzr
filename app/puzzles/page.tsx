@@ -2,7 +2,7 @@ import { cookies } from 'next/headers'
 import Link from 'next/link'
 import {
   getPuzzlePoints,
-  getPuzzlePointsHistory,
+  hasPuzzlePointsHistory,
   getRevealedPuzzleIds,
   getSolvedPuzzleIds,
 } from '../actions'
@@ -25,11 +25,10 @@ import {
 import { allMateProblems } from '@/lib/puzzleSet'
 import { getTrainingOrientation, resolveOrientation } from '@/lib/theme'
 import { Badge } from '@/components/Badge'
-import { Card } from '@/components/Card'
 import { PageHeader } from '@/components/PageHeader'
 import { Pagination } from '@/components/Pagination'
 import { PuzzlePoints } from '@/components/PuzzlePoints'
-import { ScoreChart } from '@/components/ScoreChart'
+import { PuzzlePointsButton } from '@/components/PuzzlePointsButton'
 import { buttonClass } from '@/components/styles'
 
 // Each card is a live react-chessboard; rendering 200+ at once hit
@@ -69,11 +68,11 @@ export default async function PuzzlesPage({
   const kind: PuzzleKindFilter = kindParam === 'mate' || kindParam === 'defend' ? kindParam : 'all'
   const mateIn = mateInParam ? Number(mateInParam) : undefined
 
-  const [solvedIdList, revealedIds, points, pointsHistory] = await Promise.all([
+  const [solvedIdList, revealedIds, points, hasPointsHistory] = await Promise.all([
     getSolvedPuzzleIds(),
     getRevealedPuzzleIds(),
     getPuzzlePoints(),
-    getPuzzlePointsHistory(),
+    hasPuzzlePointsHistory(),
   ])
   const solvedIds = new Set(solvedIdList)
   const problems = allMateProblems()
@@ -115,7 +114,11 @@ export default async function PuzzlesPage({
         actions={
           problems.length > 0 && (
             <div className="flex flex-wrap items-center gap-3">
-              <PuzzlePoints points={points} size="sm" />
+              {hasPointsHistory ? (
+                <PuzzlePointsButton points={points} size="sm" />
+              ) : (
+                <PuzzlePoints points={points} size="sm" />
+              )}
               <div className="flex items-center gap-2">
                 <div className="h-1.5 w-24 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
                   <div
@@ -141,15 +144,6 @@ export default async function PuzzlesPage({
         <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.puzzlesPage.empty}</p>
       ) : (
         <>
-          {pointsHistory.length > 0 && (
-            <Card title={s.puzzlesPage.pointsChart.title} className="md:max-w-xl">
-              <ScoreChart
-                series={pointsHistory.map((d) => ({ score: d.total, createdAt: d.createdAt }))}
-                label={s.puzzlesPage.pointsChart.label}
-              />
-            </Card>
-          )}
-
           <PuzzleFilters
             status={status}
             color={color}
