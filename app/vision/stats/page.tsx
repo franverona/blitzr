@@ -5,10 +5,11 @@ import { PageHeader } from '@/components/PageHeader'
 import { ResetVisionStatsButton } from '@/components/ResetVisionStatsButton'
 import { TableShell } from '@/components/TableShell'
 import { ScoreChart } from '@/components/ScoreChart'
+import { ViewFrom } from '@/components/ViewFrom'
 import { VisionMissHeatmap } from '@/components/VisionMissHeatmap'
 import { LINK_CLASS } from '@/components/styles'
 import { getStrings } from '@/lib/i18n/strings'
-import { visionCategoryKey } from '@/lib/visionStats'
+import { SQUARE_MISS_MODES, visionCategoryKey } from '@/lib/visionStats'
 
 export default async function VisionStatsPage() {
   const s = getStrings()
@@ -73,17 +74,29 @@ export default async function VisionStatsPage() {
           <section className="flex flex-col gap-2">
             <SectionLabel>{t.stats.missedTitle}</SectionLabel>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.missedIntro}</p>
-            <div className="grid gap-4 md:grid-cols-2">
-              {missed.map((m) => (
-                <Card key={m.mode} title={t.modes[m.mode]}>
-                  {m.total === 0 ? (
+            {SQUARE_MISS_MODES.map((mode) => {
+              // A side never missed from (one never played, often) would be an empty board.
+              const sides = missed.filter((m) => m.mode === mode && m.total > 0)
+              return (
+                <Card key={mode} title={t.modes[mode]}>
+                  {sides.length === 0 ? (
                     <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.missedNone}</p>
                   ) : (
-                    <VisionMissHeatmap stats={m} label={t.stats.heatmapLabel(t.modes[m.mode])} />
+                    <div className="grid gap-6 md:grid-cols-2">
+                      {sides.map((m) => (
+                        <div key={m.color} className="flex flex-col gap-2">
+                          <ViewFrom color={m.color} />
+                          <VisionMissHeatmap
+                            stats={m}
+                            label={t.stats.heatmapLabel(t.modes[mode], t.viewFrom(m.color))}
+                          />
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </Card>
-              ))}
-            </div>
+              )
+            })}
           </section>
           {/* At the bottom, away from where /vision's stats link sits, so a double click can't
               open it. */}

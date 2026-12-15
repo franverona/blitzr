@@ -495,7 +495,10 @@ describe('SqliteGameRepository vision runs', () => {
       score: 12,
       mistakes: 2,
       durationMs: 30000,
-      missedSquares: ['e4', 'a1'],
+      missedSquares: [
+        { square: 'e4', color: 'white' },
+        { square: 'a1', color: 'black' },
+      ],
     })
     await repo.addVisionRun({
       mode: 'game',
@@ -520,8 +523,8 @@ describe('SqliteGameRepository vision runs', () => {
     ])
     expect(Date.parse(runs[0].createdAt)).not.toBeNaN()
     expect(await repo.listVisionMisses()).toEqual([
-      { mode: 'squares', square: 'e4' },
-      { mode: 'squares', square: 'a1' },
+      { mode: 'squares', square: 'e4', color: 'white' },
+      { mode: 'squares', square: 'a1', color: 'black' },
     ])
   })
 })
@@ -535,7 +538,7 @@ describe('SqliteGameRepository.resetVisionRuns', () => {
       score: 3,
       mistakes: 1,
       durationMs: 9000,
-      missedSquares: ['h8'],
+      missedSquares: [{ square: 'h8', color: 'white' }],
     })
     await repo.resetVisionRuns()
     expect(await repo.listVisionRuns()).toEqual([])

@@ -41,7 +41,8 @@ any way that implies endorsement.
   square, or play your side of one of your games (from the start or mid-game) from each move's
   notation. Time trial (30 s, 1 min or 3 min, after a 3-2-1 countdown) or streak (one miss ends it); every run played to its end is saved,
   with best, recent average and a score chart per mode and type on `/vision/stats`, plus a heatmap
-  of the squares you miss most in the square and piece modes (resettable there or in Settings → Data)
+  of the squares you miss most in the square and piece modes, one board per side you viewed it from
+  (resettable there or in Settings → Data)
 - **Today**: what's due, what's unanalyzed, how last week went, and when you last trained board
   vision, with your best in the mode you play most
 - **Settings**: theme, board colors, piece set, coordinates, notation, sounds, auto-play speed,

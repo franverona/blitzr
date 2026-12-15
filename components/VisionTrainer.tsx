@@ -9,7 +9,13 @@ import { legalDestinations, moveBetween } from '@/lib/legalMoves'
 import { buildPositions, START_FEN } from '@/lib/positions'
 import { localizeSan, pieceName, type SanPiece } from '@/lib/san'
 import { BOARD_ANIMATION_DURATION_MS } from '@/lib/theme'
-import type { VisionMode, VisionRunInput, VisionSide, VisionTimeMode } from '@/lib/types'
+import type {
+  VisionMissedSquare,
+  VisionMode,
+  VisionRunInput,
+  VisionSide,
+  VisionTimeMode,
+} from '@/lib/types'
 import {
   VISION_MAX_MISSED_SQUARES,
   VISION_MODES,
@@ -29,6 +35,7 @@ import {
 } from '@/lib/vision'
 import { visionCategoryKey } from '@/lib/visionStats'
 import { BoardCoordinates } from './BoardCoordinates'
+import { ViewFrom } from './ViewFrom'
 import { Card } from './Card'
 import { ErrorText } from './ErrorText'
 import { LegalMoveSquare } from './LegalMoveSquare'
@@ -98,7 +105,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   // Read from timers, so kept in refs alongside their state.
   const scoreRef = useRef(0)
   const mistakesRef = useRef(0)
-  const missedSquaresRef = useRef<string[]>([])
+  const missedSquaresRef = useRef<VisionMissedSquare[]>([])
   const startedAtRef = useRef(0)
   // Set while a game loads after the clock has started; the load's time isn't counted.
   const pausedAtRef = useRef(0)
@@ -351,7 +358,11 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     return () => clearTimeout(timer)
   }, [running, opponentToMove, feedback, loadingGame, game])
 
-  function answer(correct: boolean, shown: Feedback, missedSquare: string | null = null) {
+  function answer(
+    correct: boolean,
+    shown: Feedback,
+    missedSquare: VisionMissedSquare | null = null,
+  ) {
     const runId = runIdRef.current
     if (correct) {
       scoreRef.current += 1
@@ -404,7 +415,11 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     setSelectedSquare(null)
     const correct = to === prompt.piece.to
     setHitFlash(correct ? (f) => ({ square: to, key: (f?.key ?? 0) + 1 }) : null)
-    answer(correct, { wrong: [to], answer: [prompt.piece.from, prompt.piece.to] }, prompt.piece.to)
+    answer(
+      correct,
+      { wrong: [to], answer: [prompt.piece.from, prompt.piece.to] },
+      { square: prompt.piece.to, color: prompt.orientation },
+    )
     return correct
   }
 
@@ -427,7 +442,11 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       if (boardColors.moveSounds) playMoveSound('move-self')
       const correct = square === prompt.square
       setHitFlash(correct ? (f) => ({ square, key: (f?.key ?? 0) + 1 }) : null)
-      answer(correct, { wrong: [square], answer: [prompt.square] }, prompt.square)
+      answer(
+        correct,
+        { wrong: [square], answer: [prompt.square] },
+        { square: prompt.square, color: prompt.orientation },
+      )
       return
     }
     if (selectedSquare) {
@@ -811,24 +830,6 @@ function PromptView({
         {t.moveTo(pieceName(piece.piece), piece.to)}
       </span>
     </div>
-  )
-}
-
-/** Which side the board is seen from: with `both` it flips per prompt, and an empty board looks
- *  the same either way. */
-function ViewFrom({ color }: { color: Color }) {
-  return (
-    <span className="mb-1 inline-flex w-fit items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-      <span
-        aria-hidden
-        className={`size-4 shrink-0 rounded-full border ${
-          color === 'white'
-            ? 'border-zinc-400 bg-white dark:border-zinc-300'
-            : 'border-zinc-900 bg-zinc-900 dark:border-zinc-400 dark:bg-black'
-        }`}
-      />
-      {getStrings().vision.viewFrom(color)}
-    </span>
   )
 }
 
