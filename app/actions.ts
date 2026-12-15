@@ -86,7 +86,12 @@ import {
   isValidVisionRun,
 } from '@/lib/validate'
 import { VISION_MODES, chooseVisionLine, type VisionGameLine } from '@/lib/vision'
-import { buildVisionStats, type VisionCategoryStats } from '@/lib/visionStats'
+import {
+  buildVisionStats,
+  visionSummary,
+  type VisionCategoryStats,
+  type VisionSummary,
+} from '@/lib/visionStats'
 import type {
   ArchiveSyncStatus,
   BlunderStats,
@@ -861,6 +866,7 @@ export async function getTodaySummary(): Promise<{
   repertoire: ReturnType<typeof repertoireDeviations>
   /** `retry`: the next puzzle is one whose solution was revealed, coming back first. */
   puzzles: { nextId: number | null; retry: boolean; solved: number; total: number; points: number }
+  vision: VisionSummary | null
   lastSyncedAt: string | null
   /** Not yet stale by auto-sync's `isSyncStale()`. */
   syncIsFresh: boolean
@@ -877,6 +883,7 @@ export async function getTodaySummary(): Promise<{
     puzzlePoints,
     reviewDays,
     syncStatus,
+    visionRuns,
   ] = await Promise.all([
     cachedListAllGames(),
     reconcileDrillCards(),
@@ -888,6 +895,7 @@ export async function getTodaySummary(): Promise<{
     repo.getPuzzlePoints(),
     repo.listDrillReviewDays(),
     repo.getArchiveSyncStatus(),
+    repo.listVisionRuns(),
   ])
 
   const due = dueDrillCards(liveCards, now, undefined, () => undefined)
@@ -975,6 +983,7 @@ export async function getTodaySummary(): Promise<{
       total: problems.length,
       points: puzzlePoints,
     },
+    vision: visionSummary(visionRuns, now),
     lastSyncedAt: syncedAts.at(-1) ?? null,
     worstBlunder: worst
       ? {
@@ -1058,6 +1067,7 @@ export async function saveVisionRun(run: unknown): Promise<ActionResult> {
     return { ok: false, error }
   }
   revalidatePath('/vision', 'layout')
+  revalidatePath('/')
   return { ok: true }
 }
 
@@ -1080,6 +1090,7 @@ export async function resetVisionStats(): Promise<ActionResult> {
   }
   revalidatePath('/vision', 'layout')
   revalidatePath('/settings')
+  revalidatePath('/')
   return { ok: true }
 }
 

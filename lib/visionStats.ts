@@ -60,3 +60,27 @@ export function buildVisionStats(runs: readonly VisionRun[]): VisionCategoryStat
     }),
   )
 }
+
+export interface VisionSummary {
+  /** Local calendar days since the latest run: 0 today, 1 yesterday. */
+  daysSinceLastRun: number
+  /** The category with the most runs (ties go to the one played last). */
+  mostPlayed: VisionCategoryStats
+}
+
+/** What Today shows of board vision, or null before the first run. */
+export function visionSummary(runs: readonly VisionRun[], now: Date): VisionSummary | null {
+  const stats = buildVisionStats(runs).filter((c) => c.runs > 0)
+  if (stats.length === 0) return null
+  const lastPlayed = (c: VisionCategoryStats) => c.series.at(-1)!.createdAt
+  const mostPlayed = stats.reduce((best, c) =>
+    c.runs > best.runs || (c.runs === best.runs && lastPlayed(c) > lastPlayed(best)) ? c : best,
+  )
+  const latest = runs.reduce((a, r) => (r.createdAt > a ? r.createdAt : a), runs[0].createdAt)
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  // Rounded: a day across a DST change isn't 24 hours.
+  const daysSinceLastRun = Math.round(
+    (midnight(now) - midnight(new Date(latest))) / (24 * 60 * 60 * 1000),
+  )
+  return { daysSinceLastRun, mostPlayed }
+}

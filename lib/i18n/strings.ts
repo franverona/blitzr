@@ -120,6 +120,12 @@ const en = {
     studyLesson: 'Study',
     endgameLessonLabel: 'Suggested endgame',
     endgameLessonDetail: (n: number) => `${n} of your games reached these pieces, pawns aside`,
+    visionLastRun: (ago: string) => `Last run ${ago}`,
+    visionBest: (best: number, runs: number) =>
+      `best ${best} in ${runs} run${runs === 1 ? '' : 's'}`,
+    visionNone: 'No runs yet: a few minutes a day to read the board faster.',
+    visionTry: 'Try it',
+    visionTrain: 'Train',
     noWeakSpot: 'No blunders in analyzed games this week.',
     repertoireLabel: 'Repertoire',
     repertoireDeviations: (deviated: number, considered: number) =>
@@ -1116,6 +1122,12 @@ const es: Strings = {
     endgameLessonLabel: 'Final sugerido',
     endgameLessonDetail: (n: number) =>
       `${n} de tus partidas ${n === 1 ? 'llegó' : 'llegaron'} a estas piezas, sin contar peones`,
+    visionLastRun: (ago: string) => `Última ronda ${ago}`,
+    visionBest: (best: number, runs: number) =>
+      `mejor ${best} en ${runs} ${runs === 1 ? 'ronda' : 'rondas'}`,
+    visionNone: 'Aún no hay rondas: unos minutos al día para leer el tablero más rápido.',
+    visionTry: 'Pruébalo',
+    visionTrain: 'Entrenar',
     noWeakSpot: 'Ningún error en las partidas analizadas esta semana.',
     repertoireLabel: 'Repertorio',
     repertoireDeviations: (deviated: number, considered: number) =>

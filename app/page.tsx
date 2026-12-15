@@ -7,6 +7,7 @@ import { MiniBoard } from '@/components/MiniBoard'
 import { SideToMove } from '@/components/SideToMove'
 import { ResultBadge } from '@/components/ResultBadge'
 import {
+  EyeIcon,
   FlagIcon,
   FlameIcon,
   GraduationCapIcon,
@@ -35,7 +36,7 @@ const mutedClassName = 'text-sm text-zinc-600 dark:text-zinc-400'
 export default async function TodayPage() {
   const s = getStrings()
   const today = await getTodaySummary()
-  const { drill, accuracy, results, weakSpot, lastGame, repertoire, puzzles } = today
+  const { drill, accuracy, results, weakSpot, lastGame, repertoire, puzzles, vision } = today
   const lossCount = today.losses.reduce((sum, l) => sum + l.count, 0)
   const puzzle = puzzles.nextId === null ? undefined : getMateProblem(puzzles.nextId)
   const orientation = getTrainingOrientation(
@@ -442,6 +443,35 @@ export default async function TodayPage() {
                 </p>
               </FocusRow>
             )}
+
+            <FocusRow
+              icon={<EyeIcon className="size-4" />}
+              tone="accent"
+              label={s.vision.title}
+              action={{ href: '/vision', label: vision ? s.today.visionTrain : s.today.visionTry }}
+            >
+              {vision ? (
+                <>
+                  <p className="text-sm font-medium">{s.vision.modes[vision.mostPlayed.mode]}</p>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                    {s.vision.timeModes[vision.mostPlayed.timeMode]}
+                    {vision.mostPlayed.timeLimitMs !== null &&
+                      ` · ${s.vision.timeLimit(vision.mostPlayed.timeLimitMs)}`}{' '}
+                    · {s.today.visionBest(vision.mostPlayed.best ?? 0, vision.mostPlayed.runs)}
+                  </p>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                    {s.today.visionLastRun(
+                      new Intl.RelativeTimeFormat(getLocale(), { numeric: 'auto' }).format(
+                        -vision.daysSinceLastRun,
+                        'day',
+                      ),
+                    )}
+                  </p>
+                </>
+              ) : (
+                <p className={mutedClassName}>{s.today.visionNone}</p>
+              )}
+            </FocusRow>
           </ul>
         </Card>
       </div>
