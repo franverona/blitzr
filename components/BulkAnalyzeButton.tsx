@@ -10,24 +10,18 @@ export function BulkAnalyzeButton({ unanalyzedGames }: { unanalyzedGames: number
   const { progress, start, cancel } = useBulkAnalysis()
   const s = getStrings()
   // A page-load snapshot; start() still re-checks.
-  const hasUnanalyzedGames = unanalyzedGames > 0
-  const disabled = progress !== null || !hasUnanalyzedGames
+  if (progress === null && unanalyzedGames === 0) return null
 
   return (
     <div className="flex flex-wrap items-center gap-3">
       {progress === null && (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {hasUnanalyzedGames
-            ? s.bulkAnalyze.unanalyzed(unanalyzedGames)
-            : s.bulkAnalyze.allAnalyzed}
+          {s.bulkAnalyze.unanalyzed(unanalyzedGames)}
         </p>
       )}
       <button
         onClick={start}
-        disabled={disabled}
-        title={
-          !hasUnanalyzedGames && progress === null ? s.bulkAnalyze.nothingToAnalyze : undefined
-        }
+        disabled={progress !== null}
         className={`flex items-center gap-1.5 whitespace-nowrap ${buttonClass({ size: 'sm' })}`}
       >
         {progress ? <Spinner /> : <CpuIcon className="size-4 shrink-0" />}

@@ -53,9 +53,7 @@ export default async function TodayPage() {
         title={s.today.title}
         actions={
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            {today.unanalyzedGames > 0 && (
-              <BulkAnalyzeButton unanalyzedGames={today.unanalyzedGames} />
-            )}
+            <BulkAnalyzeButton unanalyzedGames={today.unanalyzedGames} />
             {today.lastSyncedAt && (
               <SyncBadge syncedAt={today.lastSyncedAt} fresh={today.syncIsFresh} />
             )}
