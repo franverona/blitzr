@@ -11,6 +11,7 @@ import { localizeSan, pieceName, type SanPiece } from '@/lib/san'
 import { BOARD_ANIMATION_DURATION_MS } from '@/lib/theme'
 import type { VisionMode, VisionRunInput, VisionSide, VisionTimeMode } from '@/lib/types'
 import {
+  VISION_MAX_MISSED_SQUARES,
   VISION_MODES,
   VISION_TIME_LIMITS_MS,
   VISION_TIME_MODES,
@@ -97,6 +98,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   // Read from timers, so kept in refs alongside their state.
   const scoreRef = useRef(0)
   const mistakesRef = useRef(0)
+  const missedSquaresRef = useRef<string[]>([])
   const startedAtRef = useRef(0)
   // Set while a game loads after the clock has started; the load's time isn't counted.
   const pausedAtRef = useRef(0)
@@ -234,6 +236,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     runIdRef.current += 1
     scoreRef.current = 0
     mistakesRef.current = 0
+    missedSquaresRef.current = []
     lastRunRef.current = null
     pausedAtRef.current = 0
     setScore(0)
@@ -295,6 +298,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       mistakes: mistakesRef.current,
       // A finished time trial lasted its limit, which is how stats tell lengths apart.
       durationMs: timeMode === 'time' ? timeLimitMs : Math.round(now() - startedAtRef.current),
+      missedSquares: missedSquaresRef.current.slice(0, VISION_MAX_MISSED_SQUARES),
     }
     lastRunRef.current = run
     const key = visionCategoryKey(mode, timeMode, timeLimitMs)
@@ -347,7 +351,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     return () => clearTimeout(timer)
   }, [running, opponentToMove, feedback, loadingGame, game])
 
-  function answer(correct: boolean, shown: Feedback) {
+  function answer(correct: boolean, shown: Feedback, missedSquare: string | null = null) {
     const runId = runIdRef.current
     if (correct) {
       scoreRef.current += 1
@@ -357,6 +361,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       return
     }
     mistakesRef.current += 1
+    if (missedSquare) missedSquaresRef.current.push(missedSquare)
     setMistakes(mistakesRef.current)
     setFeedback(shown)
     if (timeMode === 'streak') {
@@ -399,7 +404,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     setSelectedSquare(null)
     const correct = to === prompt.piece.to
     setHitFlash(correct ? (f) => ({ square: to, key: (f?.key ?? 0) + 1 }) : null)
-    answer(correct, { wrong: [to], answer: [prompt.piece.from, prompt.piece.to] })
+    answer(correct, { wrong: [to], answer: [prompt.piece.from, prompt.piece.to] }, prompt.piece.to)
     return correct
   }
 
@@ -422,7 +427,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       if (boardColors.moveSounds) playMoveSound('move-self')
       const correct = square === prompt.square
       setHitFlash(correct ? (f) => ({ square, key: (f?.key ?? 0) + 1 }) : null)
-      answer(correct, { wrong: [square], answer: [prompt.square] })
+      answer(correct, { wrong: [square], answer: [prompt.square] }, prompt.square)
       return
     }
     if (selectedSquare) {

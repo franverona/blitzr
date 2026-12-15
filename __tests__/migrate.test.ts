@@ -126,6 +126,23 @@ describe('ensureSchema', { timeout: 60_000 }, () => {
     raw.close()
   })
 
+  it('adds vision_misses to a database with vision runs, keeping them', async () => {
+    const raw = new Database(':memory:')
+    raw.pragma('foreign_keys = ON')
+    raw.exec(`
+      CREATE TABLE vision_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, mode TEXT NOT NULL,
+        side TEXT NOT NULL, time_mode TEXT NOT NULL, score INTEGER NOT NULL,
+        mistakes INTEGER NOT NULL, duration_ms INTEGER NOT NULL, created_at TEXT NOT NULL);
+      INSERT INTO vision_runs VALUES (1, 'squares', 'white', 'time', 9, 2, 30000, 'x');
+    `)
+    const ensureSchema = await freshEnsureSchema()
+    await ensureSchema(new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: raw }) }))
+    raw.exec(`INSERT INTO vision_misses (run_id, square) VALUES (1, 'e4')`)
+    raw.exec('DELETE FROM vision_runs')
+    expect(raw.prepare('SELECT * FROM vision_misses').all()).toEqual([])
+    raw.close()
+  })
+
   it('copies only once when a migration keeps failing', async () => {
     const dir2 = fs.mkdtempSync(path.join(dir, 'failing-'))
     const raw = new Database(path.join(dir2, 'blitzr.db'))

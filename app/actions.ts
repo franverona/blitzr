@@ -92,8 +92,10 @@ import {
 } from '@/lib/validate'
 import { VISION_MODES, chooseVisionLine, type VisionGameLine } from '@/lib/vision'
 import {
+  buildMissedSquares,
   buildVisionStats,
   visionSummary,
+  type MissedSquareStats,
   type VisionCategoryStats,
   type VisionSummary,
 } from '@/lib/visionStats'
@@ -1114,6 +1116,10 @@ export async function getVisionRunCount(): Promise<number> {
 
 export async function getVisionStats(): Promise<VisionCategoryStats[]> {
   return buildVisionStats(await getRepository().listVisionRuns())
+}
+
+export async function getVisionMissedSquares(): Promise<MissedSquareStats[]> {
+  return buildMissedSquares(await getRepository().listVisionMisses())
 }
 
 /** Solved puzzles in the current set, as /puzzles counts them. */

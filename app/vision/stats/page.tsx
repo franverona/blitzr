@@ -1,10 +1,11 @@
 import Link from 'next/link'
-import { getVisionStats } from '@/app/actions'
-import { Card } from '@/components/Card'
+import { getVisionMissedSquares, getVisionStats } from '@/app/actions'
+import { Card, SectionLabel } from '@/components/Card'
 import { PageHeader } from '@/components/PageHeader'
 import { ResetVisionStatsButton } from '@/components/ResetVisionStatsButton'
 import { TableShell } from '@/components/TableShell'
 import { ScoreChart } from '@/components/ScoreChart'
+import { VisionMissHeatmap } from '@/components/VisionMissHeatmap'
 import { LINK_CLASS } from '@/components/styles'
 import { getStrings } from '@/lib/i18n/strings'
 import { visionCategoryKey } from '@/lib/visionStats'
@@ -12,7 +13,7 @@ import { visionCategoryKey } from '@/lib/visionStats'
 export default async function VisionStatsPage() {
   const s = getStrings()
   const t = s.vision
-  const stats = await getVisionStats()
+  const [stats, missed] = await Promise.all([getVisionStats(), getVisionMissedSquares()])
   // Every length of every mode would be mostly empty rows; only what's been played.
   const played = stats.filter((c) => c.runs > 0)
   const typeLabel = (c: (typeof stats)[number]) =>
@@ -69,6 +70,21 @@ export default async function VisionStatsPage() {
               </Card>
             ))}
           </div>
+          <section className="flex flex-col gap-2">
+            <SectionLabel>{t.stats.missedTitle}</SectionLabel>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.missedIntro}</p>
+            <div className="grid gap-4 md:grid-cols-2">
+              {missed.map((m) => (
+                <Card key={m.mode} title={t.modes[m.mode]}>
+                  {m.total === 0 ? (
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.missedNone}</p>
+                  ) : (
+                    <VisionMissHeatmap stats={m} label={t.stats.heatmapLabel(t.modes[m.mode])} />
+                  )}
+                </Card>
+              ))}
+            </div>
+          </section>
           {/* At the bottom, away from where /vision's stats link sits, so a double click can't
               open it. */}
           <div className="flex flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">

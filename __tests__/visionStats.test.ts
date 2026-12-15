@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { VisionRun } from '@/lib/types'
-import { buildVisionStats, visionSummary } from '@/lib/visionStats'
+import { buildMissedSquares, buildVisionStats, visionSummary } from '@/lib/visionStats'
 
 let nextId = 1
 function run(partial: Partial<VisionRun>): VisionRun {
@@ -104,5 +104,42 @@ describe('visionSummary', () => {
       now,
     )
     expect(summary?.mostPlayed).toMatchObject({ timeLimitMs: 60000, runs: 1, best: 30 })
+  })
+})
+
+describe('buildMissedSquares', () => {
+  it('has squares and piece modes, empty ones included', () => {
+    expect(buildMissedSquares([])).toEqual([
+      { mode: 'squares', total: 0, counts: {}, max: 0, mostMissed: [] },
+      { mode: 'piece', total: 0, counts: {}, max: 0, mostMissed: [] },
+    ])
+  })
+
+  it('counts misses per square and mode, most missed first', () => {
+    const [squares, piece] = buildMissedSquares([
+      { mode: 'squares', square: 'e4' },
+      { mode: 'squares', square: 'b7' },
+      { mode: 'squares', square: 'e4' },
+      { mode: 'squares', square: 'a2' },
+      { mode: 'piece', square: 'h1' },
+      { mode: 'game', square: 'd4' },
+    ])
+    expect(squares.total).toBe(4)
+    expect(squares.max).toBe(2)
+    expect(squares.counts).toEqual({ e4: 2, b7: 1, a2: 1 })
+    expect(squares.mostMissed).toEqual([
+      { square: 'e4', count: 2 },
+      { square: 'a2', count: 1 },
+      { square: 'b7', count: 1 },
+    ])
+    expect(piece.counts).toEqual({ h1: 1 })
+  })
+
+  it('lists at most five squares', () => {
+    const misses = ['a1', 'b2', 'c3', 'd4', 'e5', 'f6'].map((square) => ({
+      mode: 'squares' as const,
+      square,
+    }))
+    expect(buildMissedSquares(misses)[0].mostMissed).toHaveLength(5)
   })
 })

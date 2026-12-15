@@ -24,6 +24,7 @@ import type {
   RepertoireColor,
   RepertoireNode,
   VisionMode,
+  VisionMiss,
   VisionRun,
   VisionRunInput,
   VisionSide,
@@ -659,23 +660,44 @@ export class SqliteGameRepository {
 
   async addVisionRun(run: VisionRunInput): Promise<void> {
     const db = await this.ready()
-    await db
-      .insertInto('vision_runs')
-      .values({
-        mode: run.mode,
-        side: run.side,
-        time_mode: run.timeMode,
-        score: run.score,
-        mistakes: run.mistakes,
-        duration_ms: run.durationMs,
-        created_at: new Date().toISOString(),
-      })
-      .execute()
+    await db.transaction().execute(async (trx) => {
+      const { id } = await trx
+        .insertInto('vision_runs')
+        .values({
+          mode: run.mode,
+          side: run.side,
+          time_mode: run.timeMode,
+          score: run.score,
+          mistakes: run.mistakes,
+          duration_ms: run.durationMs,
+          created_at: new Date().toISOString(),
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+      if (run.missedSquares.length === 0) return
+      await trx
+        .insertInto('vision_misses')
+        .values(run.missedSquares.map((square) => ({ run_id: id, square })))
+        .execute()
+    })
   }
 
   async resetVisionRuns(): Promise<void> {
     const db = await this.ready()
-    await db.deleteFrom('vision_runs').execute()
+    await db.transaction().execute(async (trx) => {
+      await trx.deleteFrom('vision_misses').execute()
+      await trx.deleteFrom('vision_runs').execute()
+    })
+  }
+
+  async listVisionMisses(): Promise<VisionMiss[]> {
+    const db = await this.ready()
+    const rows = await db
+      .selectFrom('vision_misses')
+      .innerJoin('vision_runs', 'vision_runs.id', 'vision_misses.run_id')
+      .select(['vision_runs.mode', 'vision_misses.square'])
+      .execute()
+    return rows.map((r) => ({ mode: r.mode as VisionMode, square: r.square }))
   }
 
   /** Oldest first. */

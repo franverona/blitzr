@@ -10,6 +10,8 @@ export const VISION_MODES: readonly VisionMode[] = ['squares', 'piece', 'game', 
 export const VISION_TIME_MODES: readonly VisionTimeMode[] = ['time', 'streak']
 /** A time trial's length; a saved time trial's `durationMs` is exactly one of these. */
 export const VISION_TIME_LIMITS_MS: readonly number[] = [30_000, 60_000, 180_000]
+/** A run's saved misses are capped; a 3 min trial stays far below it. */
+export const VISION_MAX_MISSED_SQUARES = 500
 /** Long enough that a middlegame start leaves moves to play. */
 export const MIDDLEGAME_MIN_PLIES = 30
 const MIDDLEGAME_FIRST_PLY = 16
