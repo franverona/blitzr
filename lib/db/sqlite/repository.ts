@@ -677,7 +677,7 @@ export class SqliteGameRepository {
       if (run.missedSquares.length === 0) return
       await trx
         .insertInto('vision_misses')
-        .values(run.missedSquares.map((square) => ({ run_id: id, square })))
+        .values(run.missedSquares.map(({ square, color }) => ({ run_id: id, square, color })))
         .execute()
     })
   }
@@ -695,9 +695,13 @@ export class SqliteGameRepository {
     const rows = await db
       .selectFrom('vision_misses')
       .innerJoin('vision_runs', 'vision_runs.id', 'vision_misses.run_id')
-      .select(['vision_runs.mode', 'vision_misses.square'])
+      .select(['vision_runs.mode', 'vision_misses.square', 'vision_misses.color'])
       .execute()
-    return rows.map((r) => ({ mode: r.mode as VisionMode, square: r.square }))
+    return rows.map((r) => ({
+      mode: r.mode as VisionMode,
+      square: r.square,
+      color: r.color as VisionMiss['color'],
+    }))
   }
 
   /** Oldest first. */

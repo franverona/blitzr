@@ -236,12 +236,25 @@ async function runMigrations(db: Kysely<DbSchema>): Promise<void> {
     CREATE TABLE IF NOT EXISTS vision_misses (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       run_id INTEGER NOT NULL REFERENCES vision_runs(id) ON DELETE CASCADE,
-      square TEXT NOT NULL
+      square TEXT NOT NULL,
+      color TEXT NOT NULL
     )
   `.execute(db)
   await sql`CREATE INDEX IF NOT EXISTS vision_misses_run_id_idx ON vision_misses (run_id)`.execute(
     db,
   )
+  const missColumns = await sql<{ name: string }>`PRAGMA table_info(vision_misses)`.execute(db)
+  if (!missColumns.rows.some((c) => c.name === 'color')) {
+    await alter(sql`ALTER TABLE vision_misses ADD COLUMN color TEXT NOT NULL DEFAULT 'white'`)
+    await sql`
+      UPDATE vision_misses SET color = 'black'
+      WHERE run_id IN (SELECT id FROM vision_runs WHERE side = 'black')
+    `.execute(db)
+    // A "both" run flipped the board per prompt, so its misses' side is unknown.
+    await sql`
+      DELETE FROM vision_misses WHERE run_id IN (SELECT id FROM vision_runs WHERE side = 'both')
+    `.execute(db)
+  }
 
   // Variants stopped being supported; ones synced before go, their analysis and cards cascading.
   const variants = await sql`SELECT 1 FROM games WHERE rules <> 'chess' LIMIT 1`.execute(db)

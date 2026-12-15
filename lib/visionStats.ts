@@ -92,6 +92,8 @@ const MOST_MISSED_LIMIT = 5
 
 export interface MissedSquareStats {
   mode: SquareMissMode
+  /** The side the board was seen from; the squares sit elsewhere on a flipped board. */
+  color: VisionMiss['color']
   total: number
   /** Misses per square; squares never missed are absent. */
   counts: Record<string, number>
@@ -100,20 +102,30 @@ export interface MissedSquareStats {
   mostMissed: { square: string; count: number }[]
 }
 
-/** One entry per square-miss mode, in display order, empty ones included. */
+/** One entry per square-miss mode and side, in display order, empty ones included. */
 export function buildMissedSquares(misses: readonly VisionMiss[]): MissedSquareStats[] {
-  return SQUARE_MISS_MODES.map((mode) => {
-    const counts: Record<string, number> = {}
-    for (const m of misses) if (m.mode === mode) counts[m.square] = (counts[m.square] ?? 0) + 1
-    const ranked = Object.entries(counts)
-      .map(([square, count]) => ({ square, count }))
-      .sort((a, b) => b.count - a.count || a.square.localeCompare(b.square))
-    return {
-      mode,
-      total: ranked.reduce((sum, r) => sum + r.count, 0),
-      counts,
-      max: ranked[0]?.count ?? 0,
-      mostMissed: ranked.slice(0, MOST_MISSED_LIMIT),
-    }
-  })
+  return SQUARE_MISS_MODES.flatMap((mode) =>
+    (['white', 'black'] as const).map((color) => missedSquaresOf(misses, mode, color)),
+  )
+}
+
+function missedSquaresOf(
+  misses: readonly VisionMiss[],
+  mode: SquareMissMode,
+  color: VisionMiss['color'],
+): MissedSquareStats {
+  const counts: Record<string, number> = {}
+  for (const m of misses)
+    if (m.mode === mode && m.color === color) counts[m.square] = (counts[m.square] ?? 0) + 1
+  const ranked = Object.entries(counts)
+    .map(([square, count]) => ({ square, count }))
+    .sort((a, b) => b.count - a.count || a.square.localeCompare(b.square))
+  return {
+    mode,
+    color,
+    total: ranked.reduce((sum, r) => sum + r.count, 0),
+    counts,
+    max: ranked[0]?.count ?? 0,
+    mostMissed: ranked.slice(0, MOST_MISSED_LIMIT),
+  }
 }

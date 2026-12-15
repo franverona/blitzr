@@ -187,9 +187,10 @@ needs. Time trials open with a 3-2-1 countdown (streaks skip it); square and pie
 and cross a miss.
 Today shows `visionSummary()` (days since the last run, the most-played category's best). Runs
 don't count toward Today's streak: it sits on the Drill card and means days with a drill review.
-Squares and piece modes also save each miss's asked-for square (the piece's target) as
-`vision_misses` rows (`run_id` cascades), for `/vision/stats`' heatmap (`buildMissedSquares()`);
-a game mode's miss is a move, so it saves none.
+Squares and piece modes also save each miss's asked-for square (the piece's target) and the side
+the board was seen from as `vision_misses` rows (`run_id` cascades), for `/vision/stats`' heatmaps
+(`buildMissedSquares()`, one per mode and side, since `both` flips the board per prompt); a game
+mode's miss is a move, so it saves none.
 
 ## i18n
 

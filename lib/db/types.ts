@@ -117,6 +117,8 @@ export interface VisionMissesTable {
   id: Generated<number>
   run_id: number
   square: string
+  /** The side the board was seen from. */
+  color: string
 }
 
 export interface DbSchema {

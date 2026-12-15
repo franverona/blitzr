@@ -137,9 +137,33 @@ describe('ensureSchema', { timeout: 60_000 }, () => {
     `)
     const ensureSchema = await freshEnsureSchema()
     await ensureSchema(new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: raw }) }))
-    raw.exec(`INSERT INTO vision_misses (run_id, square) VALUES (1, 'e4')`)
+    raw.exec(`INSERT INTO vision_misses (run_id, square, color) VALUES (1, 'e4', 'white')`)
     raw.exec('DELETE FROM vision_runs')
     expect(raw.prepare('SELECT * FROM vision_misses').all()).toEqual([])
+    raw.close()
+  })
+
+  it("adds vision_misses.color from the run's side, dropping misses of runs on both", async () => {
+    const raw = new Database(':memory:')
+    raw.exec(`
+      CREATE TABLE vision_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, mode TEXT NOT NULL,
+        side TEXT NOT NULL, time_mode TEXT NOT NULL, score INTEGER NOT NULL,
+        mistakes INTEGER NOT NULL, duration_ms INTEGER NOT NULL, created_at TEXT NOT NULL);
+      CREATE TABLE vision_misses (id INTEGER PRIMARY KEY AUTOINCREMENT,
+        run_id INTEGER NOT NULL REFERENCES vision_runs(id) ON DELETE CASCADE,
+        square TEXT NOT NULL);
+      INSERT INTO vision_runs VALUES
+        (1, 'squares', 'white', 'time', 9, 1, 30000, 'x'),
+        (2, 'squares', 'black', 'time', 9, 1, 30000, 'x'),
+        (3, 'piece', 'both', 'time', 9, 1, 30000, 'x');
+      INSERT INTO vision_misses (run_id, square) VALUES (1, 'e4'), (2, 'd6'), (3, 'g8');
+    `)
+    const ensureSchema = await freshEnsureSchema()
+    await ensureSchema(new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: raw }) }))
+    expect(raw.prepare('SELECT run_id, square, color FROM vision_misses').all()).toEqual([
+      { run_id: 1, square: 'e4', color: 'white' },
+      { run_id: 2, square: 'd6', color: 'black' },
+    ])
     raw.close()
   })
 

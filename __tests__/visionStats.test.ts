@@ -108,21 +108,25 @@ describe('visionSummary', () => {
 })
 
 describe('buildMissedSquares', () => {
-  it('has squares and piece modes, empty ones included', () => {
+  it('has squares and piece modes from each side, empty ones included', () => {
+    const empty = { total: 0, counts: {}, max: 0, mostMissed: [] }
     expect(buildMissedSquares([])).toEqual([
-      { mode: 'squares', total: 0, counts: {}, max: 0, mostMissed: [] },
-      { mode: 'piece', total: 0, counts: {}, max: 0, mostMissed: [] },
+      { mode: 'squares', color: 'white', ...empty },
+      { mode: 'squares', color: 'black', ...empty },
+      { mode: 'piece', color: 'white', ...empty },
+      { mode: 'piece', color: 'black', ...empty },
     ])
   })
 
-  it('counts misses per square and mode, most missed first', () => {
-    const [squares, piece] = buildMissedSquares([
-      { mode: 'squares', square: 'e4' },
-      { mode: 'squares', square: 'b7' },
-      { mode: 'squares', square: 'e4' },
-      { mode: 'squares', square: 'a2' },
-      { mode: 'piece', square: 'h1' },
-      { mode: 'game', square: 'd4' },
+  it('counts misses per square, mode and side, most missed first', () => {
+    const [squares, squaresBlack, piece] = buildMissedSquares([
+      { mode: 'squares', square: 'e4', color: 'white' },
+      { mode: 'squares', square: 'b7', color: 'white' },
+      { mode: 'squares', square: 'e4', color: 'white' },
+      { mode: 'squares', square: 'a2', color: 'white' },
+      { mode: 'squares', square: 'e4', color: 'black' },
+      { mode: 'piece', square: 'h1', color: 'white' },
+      { mode: 'game', square: 'd4', color: 'white' },
     ])
     expect(squares.total).toBe(4)
     expect(squares.max).toBe(2)
@@ -132,6 +136,7 @@ describe('buildMissedSquares', () => {
       { square: 'a2', count: 1 },
       { square: 'b7', count: 1 },
     ])
+    expect(squaresBlack.counts).toEqual({ e4: 1 })
     expect(piece.counts).toEqual({ h1: 1 })
   })
 
@@ -139,6 +144,7 @@ describe('buildMissedSquares', () => {
     const misses = ['a1', 'b2', 'c3', 'd4', 'e5', 'f6'].map((square) => ({
       mode: 'squares' as const,
       square,
+      color: 'white' as const,
     }))
     expect(buildMissedSquares(misses)[0].mostMissed).toHaveLength(5)
   })

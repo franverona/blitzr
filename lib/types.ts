@@ -412,7 +412,13 @@ export interface VisionRunInput {
   mistakes: number
   durationMs: number
   /** Squares and piece modes: the square asked for, once per miss. Empty in game modes. */
-  missedSquares: string[]
+  missedSquares: VisionMissedSquare[]
+}
+
+/** `color`: the side the board was seen from, so a flipped board's misses stay apart. */
+export interface VisionMissedSquare {
+  square: string
+  color: 'white' | 'black'
 }
 
 export interface VisionRun extends Omit<VisionRunInput, 'missedSquares'> {
@@ -421,7 +427,6 @@ export interface VisionRun extends Omit<VisionRunInput, 'missedSquares'> {
 }
 
 /** One missed square, with the mode of the run it was missed in. */
-export interface VisionMiss {
+export interface VisionMiss extends VisionMissedSquare {
   mode: VisionMode
-  square: string
 }

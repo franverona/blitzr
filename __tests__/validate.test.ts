@@ -200,7 +200,7 @@ describe('isValidVisionRun', () => {
     score: 14,
     mistakes: 3,
     durationMs: 30000,
-    missedSquares: ['e4'],
+    missedSquares: [{ square: 'e4', color: 'black' }],
   }
 
   it('accepts a well-formed run', () => {
@@ -219,10 +219,17 @@ describe('isValidVisionRun', () => {
 
   it('needs missed squares to be real squares, at most one per miss, none in game modes', () => {
     expect(isValidVisionRun({ ...run, missedSquares: undefined })).toBe(false)
-    expect(isValidVisionRun({ ...run, missedSquares: ['i9'] })).toBe(false)
-    expect(isValidVisionRun({ ...run, missedSquares: ['E4'] })).toBe(false)
-    expect(isValidVisionRun({ ...run, missedSquares: [4] })).toBe(false)
-    expect(isValidVisionRun({ ...run, missedSquares: ['a1', 'a2', 'a3', 'a4'] })).toBe(false)
+    const miss = (square: unknown, color: unknown = 'white') => [{ square, color }]
+    expect(isValidVisionRun({ ...run, missedSquares: miss('i9') })).toBe(false)
+    expect(isValidVisionRun({ ...run, missedSquares: miss('E4') })).toBe(false)
+    expect(isValidVisionRun({ ...run, missedSquares: miss(4) })).toBe(false)
+    expect(isValidVisionRun({ ...run, missedSquares: ['e4'] })).toBe(false)
+    expect(
+      isValidVisionRun({
+        ...run,
+        missedSquares: ['a1', 'a2', 'a3', 'a4'].map((square) => ({ square, color: 'white' })),
+      }),
+    ).toBe(false)
     expect(
       isValidVisionRun({
         ...run,
@@ -230,14 +237,26 @@ describe('isValidVisionRun', () => {
         side: 'white',
         timeMode: 'streak',
         mistakes: 1,
-        missedSquares: ['e4'],
+        missedSquares: miss('e4'),
       }),
     ).toBe(false)
-    const many = Array.from({ length: VISION_MAX_MISSED_SQUARES + 1 }, () => 'e4')
+    const many = Array.from({ length: VISION_MAX_MISSED_SQUARES + 1 }, () => ({
+      square: 'e4',
+      color: 'white',
+    }))
     expect(isValidVisionRun({ ...run, mistakes: many.length, missedSquares: many })).toBe(false)
     expect(isValidVisionRun({ ...run, mistakes: many.length, missedSquares: many.slice(1) })).toBe(
       true,
     )
+  })
+
+  it("needs each miss's side, matching the run's unless it's both", () => {
+    const miss = (color: unknown) => [{ square: 'e4', color }]
+    expect(isValidVisionRun({ ...run, missedSquares: miss('white') })).toBe(true)
+    expect(isValidVisionRun({ ...run, missedSquares: miss('both') })).toBe(false)
+    expect(isValidVisionRun({ ...run, missedSquares: miss(undefined) })).toBe(false)
+    expect(isValidVisionRun({ ...run, side: 'white', missedSquares: miss('white') })).toBe(true)
+    expect(isValidVisionRun({ ...run, side: 'white', missedSquares: miss('black') })).toBe(false)
   })
 
   it('rejects unknown values and impossible counts', () => {

@@ -1014,11 +1014,11 @@ const en = {
       chartLabel: (mode: string, type: string) => `${mode} — ${type}: score per run`,
       missedTitle: 'Most missed squares',
       missedIntro:
-        "Each miss counts the square you were asked for: in Move the piece, where the piece should have gone. Game modes miss moves, not squares, so they aren't counted.",
+        "Each miss counts the square you were asked for: in Move the piece, where the piece should have gone. White's and Black's side are kept apart, since the board is flipped. Game modes miss moves, not squares, so they aren't counted.",
       missedNone: 'No misses yet.',
       mostMissed: 'Most missed',
       missedCount: (square: string, n: number) => `${square}: ${n} miss${n === 1 ? '' : 'es'}`,
-      heatmapLabel: (mode: string) => `${mode}: misses per square`,
+      heatmapLabel: (mode: string, side: string) => `${mode}, ${side}: misses per square`,
     },
   },
   metadata: {
@@ -2055,11 +2055,11 @@ const es: Strings = {
       chartLabel: (mode: string, type: string) => `${mode} — ${type}: puntuación por partida`,
       missedTitle: 'Casillas más falladas',
       missedIntro:
-        'Cada fallo cuenta la casilla que se pedía: en Mueve la pieza, adonde debía ir la pieza. Los modos de partida fallan jugadas, no casillas, así que no cuentan.',
+        'Cada fallo cuenta la casilla que se pedía: en Mueve la pieza, adonde debía ir la pieza. El lado de las blancas y el de las negras van por separado, ya que el tablero está girado. Los modos de partida fallan jugadas, no casillas, así que no cuentan.',
       missedNone: 'Aún no hay fallos.',
       mostMissed: 'Más falladas',
       missedCount: (square: string, n: number) => `${square}: ${n} fallo${n === 1 ? '' : 's'}`,
-      heatmapLabel: (mode: string) => `${mode}: fallos por casilla`,
+      heatmapLabel: (mode: string, side: string) => `${mode}, ${side}: fallos por casilla`,
     },
   },
   metadata: {

@@ -209,7 +209,13 @@ export function isValidVisionRun(v: unknown): v is VisionRunInput {
     // Only finished time trials are saved, so they last exactly their limit.
     (timeMode !== 'time' || VISION_TIME_LIMITS_MS.includes(durationMs as number)) &&
     Array.isArray(missedSquares) &&
-    missedSquares.every(isSquare) &&
+    missedSquares.every(
+      (m) =>
+        typeof m === 'object' &&
+        m !== null &&
+        isSquare(m.square) &&
+        (side === 'both' ? m.color === 'white' || m.color === 'black' : m.color === side),
+    ) &&
     // At most one per miss; game modes' misses are moves, not squares.
     missedSquares.length <=
       (isGameMode(mode as VisionRunInput['mode'])
