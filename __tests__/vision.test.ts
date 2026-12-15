@@ -179,4 +179,21 @@ describe('game lines', () => {
     expect(line.initialFen).toBe(START_FEN)
     expect(line.startPly).toBe(Math.min(20, line.movesSan.length))
   })
+
+  it('generates another middlegame line when the first ends too soon', () => {
+    // Plays fool's mate first, then seeded random moves.
+    const script = ['f3', 'e5', 'g4', 'Qh4#']
+    const chess = new Chess()
+    const picks = script.map((san) => {
+      const moves = chess.moves()
+      chess.move(san)
+      return (moves.indexOf(san) + 0.5) / moves.length
+    })
+    const rest = seeded(5)
+    const random = () => picks.shift() ?? rest()
+    const line = chooseVisionLine([], 'middlegame', [], random)
+    expect(picks).toHaveLength(0)
+    expect(line.movesSan.length).toBeGreaterThanOrEqual(MIDDLEGAME_MIN_PLIES)
+    expect(line.startPly).toBeLessThan(line.movesSan.length)
+  })
 })
