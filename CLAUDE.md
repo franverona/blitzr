@@ -34,6 +34,8 @@ major, so tsc rejects APIs Node 22 lacks; Dependabot ignores its majors. Bump al
 - `components/` — `styles.ts` holds shared class helpers (no `'use client'`, so Server Components
   can import it).
 - `proxy.ts` — 403 unless `Host` is loopback; per-request CSP nonce.
+- `instrumentation.ts` — runs once at server start: warms the Chess.com avatar
+  (`lib/chesscom/CLAUDE.md`).
 - `scripts/` — postinstall, `pnpm backup`, the puzzle importers, `check-defenses.mjs`,
   `check-lessons.mjs` (Lichess tablebase), and `stockfish.mjs` (native Stockfish, for the defence importer and checker).
 
@@ -175,7 +177,8 @@ isn't saved, so a saved one's `durationMs` is exactly its length: that's how sta
 30 s, 1 min and 3 min apart without a column of their own. Game modes replay a game from
 `getVisionGame()` (a generated one with no synced games); the user plays only their side,
 prompted as SAN in the locale's letters whatever the notation setting, and a run rolls into the
-next game when one ends. The clock starts once the first game has loaded.
+next game when one ends. The clock starts once the first game has loaded. Time trials open with a
+3-2-1 countdown (streaks skip it); square and piece modes tick a hit and cross a miss.
 
 ## i18n
 
