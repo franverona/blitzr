@@ -492,6 +492,19 @@ describe('describeBetterMove', () => {
     ).toBe('Ta5 (Torre a a5) — Plan: Rg8 Ta7.')
   })
 
+  it('passes formatSan the move alone, so localizeSan can be given as is', () => {
+    const before = '7k/8/8/8/8/8/8/R6K w - - 0 1'
+    expect(
+      describeBetterMove(
+        before,
+        'Kg2',
+        { from: 'a1', to: 'a5', san: 'Ra5', bestLine: ['Kg8', 'Ra7'] },
+        'white',
+        { formatSan: (...args: unknown[]) => `[${args.join(',')}]` },
+      ),
+    ).toBe('[Ra5] (Rook to a5) — Plan: [Kg8] [Ra7].')
+  })
+
   it('omits the plan clause for a game_analysis row saved before bestLine existed', () => {
     // Old analyses have no `bestLine` key at all; this once crashed callers.
     const before = '7k/8/8/8/8/8/8/R6K w - - 0 1'

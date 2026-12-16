@@ -9,7 +9,7 @@ const OUTLINE =
 /** For SAN inside plain text, where no glyph can go: localized letters if that's the setting. */
 export function useFormatSan(): (san: string) => string {
   const { moveNotation } = useSettings()
-  return moveNotation === 'letters' ? localizeSan : (san) => san
+  return moveNotation === 'letters' ? (san) => localizeSan(san) : (san) => san
 }
 
 export function PieceMoveLabel({ san }: { san: string }) {

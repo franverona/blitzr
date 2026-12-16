@@ -445,7 +445,7 @@ function formatPlan(
   formatSan: (san: string) => string,
 ): string | null {
   if (!bestLine || bestLine.length === 0) return null
-  return `Plan: ${bestLine.map(formatSan).join(' ')}.`
+  return `Plan: ${bestLine.map((san) => formatSan(san)).join(' ')}.`
 }
 
 /** The full "better was ..." text; null if there's no suggestion or it
