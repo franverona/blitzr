@@ -148,12 +148,15 @@ export function PuzzleIcon({ className }: IconProps) {
   )
 }
 
-export function MessageCircleQuestionIcon({ className }: IconProps) {
+// Not Lucide: the `!?` annotation mark, boxed so it carries the weight of the other nav icons.
+export function AnnotationIcon({ className }: IconProps) {
   return (
     <svg {...svgProps} className={className}>
-      <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
-      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-      <path d="M12 17h.01" />
+      <rect x="2" y="3" width="20" height="18" rx="2" />
+      <path d="M8 7v6" />
+      <path d="M8 17h.01" />
+      <path d="M12.5 9a2.5 2.5 0 1 1 3.75 2.17c-.72.41-1.25 1.02-1.25 1.86V13" />
+      <path d="M15 17h.01" />
     </svg>
   )
 }
