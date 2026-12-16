@@ -13,7 +13,7 @@ import { LINK_CLASS } from './styles'
 import { TableShell } from './TableShell'
 import { useSettings } from './SettingsProvider'
 import { PieceGlyph } from './PieceGlyph'
-import { useFormatSan } from './PieceMoveLabel'
+import { PieceMoveLabel, useFormatSan } from './PieceMoveLabel'
 
 // Castling is a king move.
 const GLYPH_BY_KEY: Record<string, SanPiece | 'P'> = {
@@ -199,7 +199,7 @@ export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">
                   <span className="flex items-center gap-1.5">
-                    {plyLabel(b.ply, b.initialFen)} {b.moveSan}
+                    {plyLabel(b.ply, b.initialFen)} <PieceMoveLabel san={b.moveSan} />
                     {mixedSeverity && <BlunderSeverityBadge winDrop={b.winDrop} />}
                   </span>
                 </td>
