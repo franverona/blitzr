@@ -75,6 +75,14 @@ describe('chooseSymbolQuestions', () => {
     expect(question.choices).toEqual(['good', 'only', 'fine', 'inaccuracy', 'mistake', 'blunder'])
   })
 
+  it('skips forced moves, which have no runner-up to compare', () => {
+    const evals = [...EVALS]
+    evals[8] = { ...at(20), secondBest: null }
+    const keys = chooseSymbolQuestions([source(evals)], 'rate', 10).map((q) => q.key)
+    expect(keys).not.toContain('rate:g:9')
+    expect(keys).toContain('rate:g:10')
+  })
+
   it('evaluates positions from White’s side, skipping finished ones', () => {
     const evals = [...EVALS]
     evals[12] = { ...evals[12], bestMove: null }

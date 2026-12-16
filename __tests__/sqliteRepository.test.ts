@@ -1,12 +1,14 @@
 import Database from 'better-sqlite3'
 import { Kysely, SqliteDialect } from 'kysely'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { registerSqlFunctions } from '@/lib/db/sqlite/connection'
 import { SqliteGameRepository } from '@/lib/db/sqlite/repository'
 import type { DbSchema } from '@/lib/db/types'
 import type { Game, PositionEval } from '@/lib/types'
 
 // In-memory SQLite: exercises the real SQL, never touches data/blitzr.db.
 const sqlite = new Database(':memory:')
+registerSqlFunctions(sqlite)
 const repo = new SqliteGameRepository(
   new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: sqlite }) }),
 )
@@ -231,6 +233,10 @@ describe('SqliteGameRepository notes', () => {
     expect((await repo.listGames({ search: 'WON ENDING' })).games.map((g) => g.id)).toEqual(['2'])
     expect((await repo.listGames({ search: '%_sure' })).games.map((g) => g.id)).toEqual(['2'])
     expect((await repo.listGames({ search: 'x%e' })).total).toBe(0)
+    await repo.setGameNote('4', 'Árbol de ÉXITO')
+    expect((await repo.listGames({ search: 'árbol' })).games.map((g) => g.id)).toEqual(['4'])
+    expect((await repo.listGames({ search: 'ÉxItO' })).games.map((g) => g.id)).toEqual(['4'])
+    await repo.setGameNote('4', 'Flagged')
     const ids = (await repo.listGames({ hasNote: true })).games.map((g) => g.id)
     expect(ids.sort()).toEqual(['2', '4'])
     expect((await repo.listGames({ hasNote: true, search: 'bob' })).games.map((g) => g.id)).toEqual(
