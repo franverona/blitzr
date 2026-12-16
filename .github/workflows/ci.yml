@@ -199,9 +199,11 @@ jobs:
           check /games/smoke-practice 'practice vs the bot'
           # Only analysis data puts these there: the worst blunder, the drill card (in the page's RSC
           # payload), and Today's last-game accuracy.
-          check /blunders smoke-black
-          check /blunders 'By time left'
-          check /blunders 'href="/games/smoke-thrown/play?ply=2"'
+          # The seeded games are from 1970, outside /blunders' default last week.
+          check '/blunders?range=all' smoke-black
+          check '/blunders?range=all' 'By time left'
+          check '/blunders?range=all' 'href="/games/smoke-thrown/play?ply=2"'
+          check_absent /blunders 'By time left'
           # No ?elo=, as the thrown-win link goes: the level comes from the game's rating.
           check '/games/smoke-thrown/play?ply=2' 'value="1800" selected=""'
           check '/repertoire?mode=quiz' 'Line 1 of 1, from memory'

@@ -159,6 +159,9 @@ Every game has a `site` (`chesscom` | `lichess`). `siteUsername(site)` reads `CH
   across every game on `/blunders` (#304). An endgame lesson's "your games" line and Today's endgame
   suggestion do replay games, so `findGamesReachingMaterial()` prunes by final material and
   `app/actions.ts` memoizes each game's `piecesReached()` for the server's lifetime.
+- `/blunders` opens on the last week, since all time recomputes every stat over every game and
+  made a bare visit slow. All time is `?range=all`. Today's weak spot covers the same week, so
+  its link agrees.
 - `useLiveAnalysisContext()` returns an empty default without a provider, so `/learn` can render
   `BoardView` without an engine. Explore mode is never persisted.
 
