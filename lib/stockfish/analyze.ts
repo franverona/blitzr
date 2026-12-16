@@ -49,7 +49,7 @@ async function analyzePositions(
   async function runOnEngine(engine: StockfishEngine): Promise<void> {
     while (nextIndex < positions.length) {
       const i = nextIndex++
-      evals[i] = terminalEval(positions[i]) ?? (await engine.evaluate(positions[i], movetimeMs))
+      evals[i] = terminalEval(positions[i]) ?? (await engine.evaluate(positions[i], movetimeMs, 2))
       doneCount++
       onProgress?.(doneCount, positions.length)
     }

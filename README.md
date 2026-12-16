@@ -24,8 +24,10 @@ any way that implies endorsement.
   class, accuracy, favorites, games with a note) and sorting by date, rating, accuracy or errors
 - **Game page**: replay with player strips and clocks, in-browser Stockfish analysis (blunders with
   plain-English tactical explanations, move quality, accuracy by phase, eval graph, a written
-  summary), live engine lines, free exploration, playing any position out against Stockfish
-  (~800–2500 Elo), and a note of your own that a re-sync keeps
+  summary), standard annotation symbols on both sides' moves (`!`, `□`, `?!`, `?`, `??`, `⨁` for
+  time trouble) and evals (`=`, `⩲`, `±`, `+−`…) with a legend, live engine lines, free
+  exploration, playing any position out against Stockfish (~800–2500 Elo), and a note of your own
+  that a re-sync keeps
 - **Openings** by ECO and a **repertoire** you build, with deviation detection and a quiz
 - **Drill**: spaced-repetition cards from your deviations, blunders, missed punishments and missed
   mates, showing the game's note once you've answered and, after a right answer, the line that
@@ -171,8 +173,11 @@ curl -s https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc |
 - **Drill** uses SM-2 scheduling. A non-engine move counts if a quick Stockfish check rates it good
   (or, on a missed-mate card, if it still mates). Re-analyzing a game at another strength can
   replace its blunder cards.
-- **Copy PGN** on a game page adds `[%eval]` and `[%clk]` comments, as Lichess exports them,
-  when the game has an analysis or clock times, so it opens in Lichess or any GUI already annotated.
+- **Copy PGN** on a game page adds `[%eval]` and `[%clk]` comments, as Lichess exports them, and
+  the annotation symbols as NAGs, when the game has an analysis or clock times, so it opens in
+  Lichess or any GUI already annotated.
+- **`!` and `□`** need the engine's second-best move, which analysis records since they were added:
+  re-analyze an older game to see them.
 - **Practice games** (played against the bot) never count in your stats.
 - **Polgár mates** (_5334 Problems_) are copyrighted, so they live in the gitignored
   `data/polgar-mates.json`: `node scripts/import-polgar-mates.mjs --from-git` restores it from git

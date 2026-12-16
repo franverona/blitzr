@@ -51,6 +51,20 @@ export function clockShareBeforePly(clocks: number[], ply: number, initial: numb
   return left / start
 }
 
+const TIME_TROUBLE_SHARE = 0.1
+const TIME_TROUBLE_SECONDS = 30
+
+/** Plies (1-based) whose mover had under 10% of their time, and under 30 s, before moving (⨁). */
+export function timeTroublePlies(clocks: number[], initial: number): number[] {
+  const plies: number[] = []
+  for (let ply = 1; ply <= clocks.length; ply++) {
+    const share = clockShareBeforePly(clocks, ply, initial)
+    const seconds = ply > 2 ? clocks[ply - 3] : initial
+    if (share < TIME_TROUBLE_SHARE && seconds < TIME_TROUBLE_SECONDS) plies.push(ply)
+  }
+  return plies
+}
+
 /** Seconds ply `ply` (1-based) took: the mover's clock before it, minus after, plus the increment. */
 export function thinkSecondsForPly(
   clocks: number[],

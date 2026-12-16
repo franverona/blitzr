@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { winDropFromEqual } from '@/lib/analysis'
-import { classifyMoveQuality, summarizeMoveQuality } from '@/lib/moveQuality'
+import { classifyMoveQuality, findGoodMoves, summarizeMoveQuality } from '@/lib/moveQuality'
 import { buildPositions } from '@/lib/positions'
 import type { PositionEval } from '@/lib/types'
 
@@ -84,5 +84,39 @@ describe('summarizeMoveQuality', () => {
     const one = summarizeMoveQuality([cp(0), cp(30)], ['e4'])
     expect(one.white.accuracy).not.toBeNull()
     expect(one.black.accuracy).toBeNull()
+  })
+})
+
+describe('findGoodMoves', () => {
+  const best = (san: string, value: number, second: number | null): PositionEval => ({
+    cp: value,
+    mate: null,
+    bestMove: { from: '', to: '', san, bestLine: [] },
+    secondBest: second === null ? null : { cp: second, mate: null },
+  })
+
+  it('marks a best move whose runner-up was a mistake: ! when ahead, □ when holding', () => {
+    // 1. e4 (only move keeping +1.2) e5 (only move keeping it to +1.2).
+    const evals = [best('e4', 120, -100), best('e5', 120, 300), cp(120)]
+    expect(findGoodMoves(evals, ['e4', 'e5'], START_FEN)).toEqual(
+      new Map([
+        [1, 'good'],
+        [2, 'only'],
+      ]),
+    )
+  })
+
+  it('skips moves that differ from the best, close runners-up and forced moves', () => {
+    expect(findGoodMoves([best('d4', 20, -300), cp(20)], ['e4'], START_FEN).size).toBe(0)
+    expect(findGoodMoves([best('e4', 20, 0), cp(20)], ['e4'], START_FEN).size).toBe(0)
+    expect(findGoodMoves([best('e4', 20, null), cp(20)], ['e4'], START_FEN).size).toBe(0)
+  })
+
+  it('skips decided positions, recaptures and analyses without a runner-up', () => {
+    expect(findGoodMoves([best('e4', 400, -100), cp(400)], ['e4'], START_FEN).size).toBe(0)
+    const recapture = [cp(0), best('exd5', 0, 300), cp(0)]
+    expect(findGoodMoves(recapture, ['Nxd5', 'exd5']).size).toBe(0)
+    const old = [{ ...cp(0), bestMove: { from: '', to: '', san: 'e4', bestLine: [] } }, cp(0)]
+    expect(findGoodMoves(old, ['e4'], START_FEN).size).toBe(0)
   })
 })

@@ -158,6 +158,9 @@ export interface PositionEval {
   cp: number | null
   mate: number | null
   bestMove: BestMove | null
+  /** The engine's second-best line's score, for spotting only moves. Absent on analyses saved
+   *  before it was recorded; null when the position had a single legal move. */
+  secondBest?: { cp: number | null; mate: number | null } | null
 }
 
 /** One line from a MultiPV search, White's perspective. */

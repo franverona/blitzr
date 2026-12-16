@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import { BoardCoordinates } from './BoardCoordinates'
-import { describeEval, formatEval } from '@/lib/analysis'
+import { describeEval, evalSymbol, formatEval } from '@/lib/analysis'
 import { buildPositionChecklist, findingMarks } from '@/lib/checklist'
 import { whiteToMove } from '@/lib/drill'
 import { gameEndBadges } from '@/lib/gameEnd'
@@ -41,6 +41,7 @@ export function BoardView({
   boardBottom,
   showMaterial = true,
   autoExplore = false,
+  timeTrouble,
 }: {
   boardMaxWidthClassName?: string
   /** Moving a piece on the recorded game enters explore mode. */
@@ -62,6 +63,8 @@ export function BoardView({
   boardBottom?: React.ReactNode
   /** The material (and eval) line under the board. */
   showMaterial?: boolean
+  /** `timeTroublePlies()`, for the move list. */
+  timeTrouble?: number[]
 } = {}) {
   const {
     ply,
@@ -290,6 +293,7 @@ export function BoardView({
         evals={evals}
         positions={positions}
         myColor={myColor}
+        timeTrouble={timeTrouble}
       />
     </div>
   )
@@ -387,7 +391,7 @@ export function BoardView({
                 {barEval && (
                   <>
                     {' '}
-                    · {describeEval(barEval)} ({formatEval(barEval)})
+                    · {evalSymbol(barEval)} {describeEval(barEval)} ({formatEval(barEval)})
                   </>
                 )}
               </p>

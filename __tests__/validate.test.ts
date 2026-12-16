@@ -25,6 +25,14 @@ describe('isValidAnalysis', () => {
     expect(isValidAnalysis('[]', 0, 300)).toBe(false)
   })
 
+  it('accepts a runner-up score, null or absent, and rejects a malformed one', () => {
+    const withSecond = (secondBest: unknown) => [evalOk, { ...evalOk, secondBest }]
+    expect(isValidAnalysis(withSecond({ cp: -40, mate: null }), 1, 300)).toBe(true)
+    expect(isValidAnalysis(withSecond(null), 1, 300)).toBe(true)
+    expect(isValidAnalysis(withSecond({ cp: 'x', mate: null }), 1, 300)).toBe(false)
+    expect(isValidAnalysis(withSecond(5), 1, 300)).toBe(false)
+  })
+
   it('rejects malformed evals', () => {
     expect(isValidAnalysis([evalOk, { cp: '20', mate: null, bestMove: null }], 1, 300)).toBe(false)
     expect(isValidAnalysis([evalOk, { cp: 1, mate: null, bestMove: { san: 1 } }], 1, 300)).toBe(
@@ -49,6 +57,21 @@ describe('replayBestMoves', () => {
       },
       evals[1],
     ])
+  })
+
+  it('keeps the runner-up score and nothing else', () => {
+    const evals = [
+      {
+        cp: 20,
+        mate: null,
+        bestMove: { from: 'e2', to: 'e4', san: 'e4', bestLine: [] },
+        secondBest: { cp: -5, mate: null, extra: 1 },
+      },
+      { cp: 20, mate: null, bestMove: null, secondBest: null },
+    ]
+    const [first, second] = replayBestMoves(start, ['e4'], evals)
+    expect(first.secondBest).toEqual({ cp: -5, mate: null })
+    expect(second.secondBest).toBeNull()
   })
 
   it('drops an illegal best move, and cuts a line at its first illegal move and its cap', () => {

@@ -1,14 +1,15 @@
 'use client'
 
 import { Fragment, useEffect, useMemo, useRef } from 'react'
-import { findBlunders, formatEval, formatSwing } from '@/lib/analysis'
+import { describeEval, evalSymbol, findBlunders, formatEval, formatSwing } from '@/lib/analysis'
 import { whiteToMove } from '@/lib/drill'
 import { getStrings } from '@/lib/i18n/strings'
-import { summarizeMoveQuality } from '@/lib/moveQuality'
+import { findGoodMoves, summarizeMoveQuality } from '@/lib/moveQuality'
 import { describeMove, moveNumberOfPly } from '@/lib/san'
 import { describeBetterMove, describeBlunderReason, detectBlunderReason } from '@/lib/tactics'
 import type { Blunder, MyColor, PositionEval } from '@/lib/types'
-import { MoveQualityBadge, type BadMoveTier } from './MoveQualityBadge'
+import { AnnotationLegend } from './AnnotationLegend'
+import { MoveQualityBadge, type BadMoveTier, type MoveGlyph } from './MoveQualityBadge'
 import { MoveSequence } from './MoveSequence'
 import { PieceMoveLabel } from './PieceMoveLabel'
 import { PlanBoardButton } from './PlanBoard'
@@ -35,6 +36,11 @@ function buildMovePairs(movesSan: string[], initialFen: string): MovePair[] {
     pairs[pairs.length - 1][whiteToMove(ply, initialFen) ? 'white' : 'black'] = { san, ply }
   })
   return pairs
+}
+
+// A blunder's ply always carries a bad tier; the fallback only narrows the type.
+function badTier(glyph: MoveGlyph | undefined): BadMoveTier {
+  return glyph === 'inaccuracy' || glyph === 'mistake' ? glyph : 'blunder'
 }
 
 /** Detail shown under a selected blunder ply. */
@@ -108,6 +114,7 @@ export function MoveList({
   evals,
   positions,
   myColor,
+  timeTrouble,
 }: {
   movesSan: string[]
   ply: number
@@ -118,6 +125,8 @@ export function MoveList({
   /** FEN before each ply. */
   positions: string[]
   myColor: MyColor
+  /** `timeTroublePlies()`, marked ⨁. */
+  timeTrouble?: number[]
 }) {
   const pairs = useMemo(() => buildMovePairs(movesSan, positions[0]), [movesSan, positions])
   const activeRef = useRef<HTMLButtonElement>(null)
@@ -132,16 +141,21 @@ export function MoveList({
     return new Map(own.map((b) => [b.ply, b]))
   }, [evals, movesSan, positions, myColor])
 
-  // Same tiers as the move-quality panel, so a move is named the same in both.
-  const tierByPly = useMemo(() => {
-    const map = new Map<number, BadMoveTier>()
+  // Same tiers as the move-quality panel, so a move is named the same in both. Both sides, so the
+  // list reads like an annotated game.
+  const glyphByPly = useMemo(() => {
+    const map = new Map<number, MoveGlyph>()
     if (!evals) return map
-    const { plies } = summarizeMoveQuality(evals, movesSan, positions[0])[myColor]
-    for (const tier of ['inaccuracy', 'mistake', 'blunder'] as const) {
-      for (const p of plies[tier]) map.set(p, tier)
+    const summary = summarizeMoveQuality(evals, movesSan, positions[0])
+    for (const side of [summary.white, summary.black]) {
+      for (const tier of ['inaccuracy', 'mistake', 'blunder'] as const) {
+        for (const p of side.plies[tier]) map.set(p, tier)
+      }
     }
+    for (const [p, glyph] of findGoodMoves(evals, movesSan, positions[0])) map.set(p, glyph)
     return map
-  }, [evals, movesSan, positions, myColor])
+  }, [evals, movesSan, positions])
+  const timeTroubleSet = useMemo(() => new Set(timeTrouble), [timeTrouble])
 
   useEffect(() => {
     activeRef.current?.scrollIntoView({ block: 'nearest' })
@@ -177,7 +191,7 @@ export function MoveList({
                     return <span key={side} className="flex-1 px-2 py-1.5" />
                   }
                   const isActive = move.ply === ply
-                  const tier = tierByPly.get(move.ply)
+                  const glyph = glyphByPly.get(move.ply)
                   const evaluation = evals?.[move.ply]
                   return (
                     <button
@@ -191,9 +205,21 @@ export function MoveList({
                       }`}
                     >
                       <PieceMoveLabel san={move.san} />
-                      {tier && <MoveQualityBadge tier={tier} compact />}
+                      {glyph && <MoveQualityBadge tier={glyph} compact />}
+                      {timeTroubleSet.has(move.ply) && (
+                        <span
+                          title={s.annotations.timeTrouble}
+                          className="text-xs font-normal text-zinc-500 dark:text-zinc-400"
+                        >
+                          <span aria-hidden="true">⨁</span>
+                          <span className="sr-only">{s.annotations.timeTrouble}</span>
+                        </span>
+                      )}
                       {evaluation && (
-                        <span className="ml-auto text-xs font-normal text-zinc-600 tabular-nums dark:text-zinc-400">
+                        <span className="ml-auto text-xs font-normal whitespace-nowrap text-zinc-600 tabular-nums dark:text-zinc-400">
+                          <abbr title={describeEval(evaluation)} className="no-underline">
+                            {evalSymbol(evaluation)}
+                          </abbr>{' '}
                           {formatEval(evaluation)}
                         </span>
                       )}
@@ -204,7 +230,7 @@ export function MoveList({
               {showDetailForPair && activeBlunder && (
                 <BlunderDetail
                   blunder={activeBlunder}
-                  tier={tierByPly.get(activeBlunder.ply) ?? 'blunder'}
+                  tier={badTier(glyphByPly.get(activeBlunder.ply))}
                   fenBefore={positions[activeBlunder.ply - 1]}
                   fenAfter={positions[activeBlunder.ply]}
                   myColor={myColor}
@@ -219,6 +245,7 @@ export function MoveList({
           </li>
         )}
       </ol>
+      {(evals || timeTroubleSet.size > 0) && <AnnotationLegend />}
     </div>
   )
 }

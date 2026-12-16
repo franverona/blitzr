@@ -8,6 +8,7 @@ import {
   initialClockSeconds,
   plyClocks,
   thinkSecondsForPly,
+  timeTroublePlies,
 } from '@/lib/clock'
 
 describe('initialClockSeconds', () => {
@@ -124,5 +125,16 @@ describe('formatClock', () => {
     expect(formatClock(5)).toBe('0:05')
     expect(formatClock(185.7)).toBe('3:05')
     expect(formatClock(3725)).toBe('1:02:05')
+  })
+})
+
+describe('timeTroublePlies', () => {
+  it('marks moves made with under 10% and under 30 s left', () => {
+    // 3+0: White drops to 15 s after ply 3, so ply 5 is in trouble; Black never is.
+    expect(timeTroublePlies([170, 175, 15, 160, 10, 150], 180)).toEqual([5])
+  })
+
+  it('needs both: 10% of a long game is still plenty of time', () => {
+    expect(timeTroublePlies([1700, 1700, 120, 1600, 100, 1500], 1800)).toEqual([])
   })
 })

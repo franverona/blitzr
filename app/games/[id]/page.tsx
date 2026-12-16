@@ -18,7 +18,7 @@ import {
 import { LiveAnalysisPanel } from '@/components/LiveAnalysisPanel'
 import { PlayerAvatar } from '@/components/PlayerAvatar'
 import { PlayerStrip } from '@/components/PlayerStrip'
-import { initialClockSeconds, plyClocks } from '@/lib/clock'
+import { initialClockSeconds, plyClocks, timeTroublePlies } from '@/lib/clock'
 import { PositionActions } from '@/components/PositionActions'
 import { ResultBadge } from '@/components/ResultBadge'
 import { fetchGameAvatar } from '@/lib/gameAvatars'
@@ -79,6 +79,10 @@ export default async function GamePage({
     initialClock: initialClockSeconds(game.timeControl),
     initialFen: game.initialFen,
   }
+  const timeTrouble =
+    stripProps.clocks && stripProps.initialClock
+      ? timeTroublePlies(stripProps.clocks, stripProps.initialClock)
+      : undefined
   const canAnalyze = !!game.movesSan && isStandardChess(game)
   // Only manual and practice games can be deleted.
   const deleteTarget = game.practiceOf
@@ -130,6 +134,7 @@ export default async function GamePage({
             </div>
           }
           autoExplore
+          timeTrouble={timeTrouble}
           sidebarTop={<LiveAnalysisPanel />}
           // Told as "you", so not for someone else's game; only standard chess can be analyzed.
           sidebarAltTab={
@@ -153,6 +158,7 @@ export default async function GamePage({
               <PositionActions
                 pgn={game.pgn}
                 clocks={stripProps.clocks}
+                timeTrouble={timeTrouble}
                 playHref={canPractice ? `/games/${game.id}/play` : undefined}
               />
             </div>

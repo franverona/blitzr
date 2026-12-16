@@ -20,8 +20,13 @@ const isString = (v: unknown) => typeof v === 'string'
 
 function isPositionEval(v: unknown): v is PositionEval {
   if (typeof v !== 'object' || v === null) return false
-  const { cp, mate, bestMove } = v as Record<string, unknown>
+  const { cp, mate, bestMove, secondBest } = v as Record<string, unknown>
   if (!isNumberOrNull(cp) || !isNumberOrNull(mate)) return false
+  if (secondBest !== undefined && secondBest !== null) {
+    if (typeof secondBest !== 'object') return false
+    const second = secondBest as Record<string, unknown>
+    if (!isNumberOrNull(second.cp) || !isNumberOrNull(second.mate)) return false
+  }
   if (bestMove === null) return true
   if (typeof bestMove !== 'object') return false
   const { from, to, san, bestLine } = bestMove as Record<string, unknown>
@@ -56,14 +61,19 @@ export function replayBestMoves(
   evals: PositionEval[],
 ): PositionEval[] {
   const positions = buildPositions(initialFen, movesSan)
-  return evals.map(({ cp, mate, bestMove }, i) => {
-    if (!bestMove) return { cp, mate, bestMove: null }
+  return evals.map(({ cp, mate, bestMove, secondBest }, i) => {
+    // Rebuilt rather than spread, so a payload's extra keys aren't stored.
+    const second =
+      secondBest === undefined
+        ? {}
+        : { secondBest: secondBest && { cp: secondBest.cp, mate: secondBest.mate } }
+    if (!bestMove) return { cp, mate, bestMove: null, ...second }
     const chess = new Chess(positions[i])
     let move
     try {
       move = chess.move(bestMove.san)
     } catch {
-      return { cp, mate, bestMove: null }
+      return { cp, mate, bestMove: null, ...second }
     }
     const bestLine: string[] = []
     for (const san of bestMove.bestLine.slice(0, BEST_LINE_PLIES)) {
@@ -73,7 +83,12 @@ export function replayBestMoves(
         break
       }
     }
-    return { cp, mate, bestMove: { from: move.from, to: move.to, san: move.san, bestLine } }
+    return {
+      cp,
+      mate,
+      bestMove: { from: move.from, to: move.to, san: move.san, bestLine },
+      ...second,
+    }
   })
 }
 

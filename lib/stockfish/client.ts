@@ -147,16 +147,21 @@ export class StockfishEngine {
     return Promise.race([ready, this.failure])
   }
 
-  async evaluate(fen: string, movetimeMs = 300): Promise<PositionEval> {
+  /** With `multiPv` 2, also records the runner-up's score as `secondBest`. */
+  async evaluate(fen: string, movetimeMs = 300, multiPv: 1 | 2 = 1): Promise<PositionEval> {
     await this.readyPromise
     const whiteToMove = isWhiteToMove(fen)
 
     const result = new Promise<PositionEval>((resolve) => {
       let latest: Omit<PositionEval, 'bestMove'> = { cp: 0, mate: null }
       let latestPv: string[] = []
+      const transcript: string[] = []
 
       const onMessage = (event: MessageEvent<string>) => {
         const line = event.data
+        if (multiPv > 1) transcript.push(line)
+        const slot = line.match(/\bmultipv (\d+)\b/)
+        if (slot && slot[1] !== '1') return
         const mateMatch = line.match(/score mate (-?\d+)/)
         const cpMatch = line.match(/score cp (-?\d+)/)
 
@@ -176,6 +181,7 @@ export class StockfishEngine {
         if (bestMoveMatch) {
           this.worker.removeEventListener('message', onMessage)
           const bestMove = parseBestMove(fen, bestMoveMatch[1])
+          const runnerUp = multiPv > 1 ? parseMultiPvOutput(fen, transcript)[1] : undefined
           resolve({
             ...latest,
             bestMove: bestMove
@@ -184,11 +190,15 @@ export class StockfishEngine {
                   bestLine: parseBestLine(fen, latestPv).slice(1, 1 + BEST_LINE_PLIES),
                 }
               : null,
+            ...(multiPv > 1 && {
+              secondBest: runnerUp ? { cp: runnerUp.cp, mate: runnerUp.mate } : null,
+            }),
           })
         }
       }
 
       this.worker.addEventListener('message', onMessage)
+      this.worker.postMessage(`setoption name MultiPV value ${multiPv}`)
       this.worker.postMessage(`position fen ${fen}`)
       this.worker.postMessage(`go movetime ${movetimeMs}`)
     })
