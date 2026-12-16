@@ -168,8 +168,10 @@ export function BoardView({
   }
 
   const checklistSquareStyles = useMemo(() => {
-    const findings = buildPositionChecklist(positions[ply])
     const styles: Record<string, React.CSSProperties> = {}
+    // Built from the recorded ply, so they'd mark the wrong squares on an explored position.
+    if (exploring) return { styles, arrows: [] }
+    const findings = buildPositionChecklist(positions[ply])
     // react-chessboard keys arrows by start/end square, so dedupe.
     const arrowsByKey = new Map<string, { startSquare: string; endSquare: string; color: string }>()
     for (const f of findings) {
@@ -186,7 +188,7 @@ export function BoardView({
       }
     }
     return { styles, arrows: [...arrowsByKey.values()] }
-  }, [positions, ply])
+  }, [positions, ply, exploring])
   // Same dedupe as above. The live arrow wins over the saved one on collision.
   const boardArrows = useMemo(() => {
     const arrows = new Map<string, { startSquare: string; endSquare: string; color: string }>()
