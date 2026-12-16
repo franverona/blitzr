@@ -89,7 +89,15 @@ import {
   isValidPracticePayload,
   normalizeRepertoireNode,
   isValidVisionRun,
+  isValidSymbolRun,
 } from '@/lib/validate'
+import {
+  SYMBOL_MAX_BATCH,
+  SYMBOL_MODES,
+  chooseSymbolQuestions,
+  type SymbolQuestion,
+} from '@/lib/symbols'
+import { buildSymbolStats, type SymbolCategoryStats } from '@/lib/symbolStats'
 import { VISION_MODES, chooseVisionLine, type VisionGameLine } from '@/lib/vision'
 import {
   buildMissedSquares,
@@ -120,6 +128,7 @@ import type {
   RepertoireGap,
   RepertoireNode,
   UnanalyzedGame,
+  SymbolMode,
   VisionMode,
 } from '@/lib/types'
 
@@ -1108,6 +1117,59 @@ export async function resetVisionStats(): Promise<ActionResult> {
   revalidatePath('/settings')
   revalidatePath('/')
   return { ok: true }
+}
+
+/** /symbols questions from every analyzed standard game, skipping `excludeKeys` already asked. */
+export async function getSymbolQuestions(
+  mode: SymbolMode,
+  count: number,
+  excludeKeys: string[],
+): Promise<SymbolQuestion[]> {
+  const safeMode = SYMBOL_MODES.includes(mode) ? mode : 'rate'
+  const safeCount = Number.isInteger(count) ? Math.min(Math.max(count, 1), SYMBOL_MAX_BATCH) : 1
+  const exclude = Array.isArray(excludeKeys) ? excludeKeys.filter((k) => typeof k === 'string') : []
+  const [games, analyses] = await Promise.all([cachedStandardGames(), cachedListAllGameAnalyses()])
+  const evalsById = new Map(analyses.map((a) => [a.gameId, a.evals]))
+  const sources = games.flatMap((g) => {
+    const evals = evalsById.get(g.id)
+    return g.movesSan && evals
+      ? [{ gameId: g.id, initialFen: g.initialFen, movesSan: g.movesSan, evals }]
+      : []
+  })
+  return chooseSymbolQuestions(sources, safeMode, safeCount, exclude)
+}
+
+export async function saveSymbolRun(run: unknown): Promise<ActionResult> {
+  const error = getStrings().symbols.saveFailed
+  if (!isValidSymbolRun(run)) return { ok: false, error }
+  try {
+    await getRepository().addSymbolRun(run)
+  } catch (err) {
+    console.error(err)
+    return { ok: false, error }
+  }
+  revalidatePath('/symbols', 'layout')
+  return { ok: true }
+}
+
+export async function resetSymbolStats(): Promise<ActionResult> {
+  try {
+    await getRepository().resetSymbolRuns()
+  } catch (err) {
+    console.error(err)
+    return { ok: false, error: getStrings().settings.resetSymbolsFailed }
+  }
+  revalidatePath('/symbols', 'layout')
+  revalidatePath('/settings')
+  return { ok: true }
+}
+
+export async function getSymbolStats(): Promise<SymbolCategoryStats[]> {
+  return buildSymbolStats(await getRepository().listSymbolRuns())
+}
+
+export async function getSymbolRunCount(): Promise<number> {
+  return (await getRepository().listSymbolRuns()).length
 }
 
 export async function getVisionRunCount(): Promise<number> {

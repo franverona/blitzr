@@ -3,7 +3,8 @@ import { isBotElo } from './botStrength'
 import type { ManualGameSide } from './manualGame'
 import { buildPositions } from './positions'
 import { BEST_LINE_PLIES } from './stockfish/client'
-import type { PositionEval, RepertoireNode, VisionRunInput } from './types'
+import { SYMBOL_FORMATS, SYMBOL_MODES, SYMBOL_POINTS, SYMBOL_SET_SIZES } from './symbols'
+import type { PositionEval, RepertoireNode, SymbolRunInput, VisionRunInput } from './types'
 import {
   VISION_MAX_MISSED_SQUARES,
   VISION_MODES,
@@ -237,4 +238,26 @@ export function isValidVisionRun(v: unknown): v is VisionRunInput {
         ? 0
         : Math.min(mistakes as number, VISION_MAX_MISSED_SQUARES))
   )
+}
+
+/** A finished /symbols run: a set's full length or a streak, and a score its answers allow. */
+export function isValidSymbolRun(v: unknown): v is SymbolRunInput {
+  if (typeof v !== 'object' || v === null) return false
+  const { mode, format, setSize, score, answered, correct } = v as Record<string, unknown>
+  if (
+    !SYMBOL_MODES.includes(mode as SymbolRunInput['mode']) ||
+    !SYMBOL_FORMATS.includes(format as SymbolRunInput['format']) ||
+    !isCountUpTo(answered, VISION_MAX_COUNT) ||
+    !isCountUpTo(correct, answered as number) ||
+    !isCountUpTo(score, (answered as number) * SYMBOL_POINTS.exact)
+  ) {
+    return false
+  }
+  if (format === 'set' ? !SYMBOL_SET_SIZES.includes(setSize as number) : setSize !== null) {
+    return false
+  }
+  if (format === 'set' && answered !== setSize) return false
+  // Only an eval answer one band off scores without counting as correct.
+  const exactPoints = (correct as number) * SYMBOL_POINTS.exact
+  return mode === 'rate' ? score === exactPoints : (score as number) >= exactPoints
 }

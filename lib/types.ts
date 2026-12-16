@@ -433,3 +433,24 @@ export interface VisionRun extends Omit<VisionRunInput, 'missedSquares'> {
 export interface VisionMiss extends VisionMissedSquare {
   mode: VisionMode
 }
+
+/** /symbols: rate a played move (`!` … `??`) or evaluate a position (`=` … `+−`). */
+export type SymbolMode = 'rate' | 'eval'
+/** `set`: a fixed number of questions; `streak`: until the first miss. Both untimed. */
+export type SymbolFormat = 'set' | 'streak'
+
+export interface SymbolRunInput {
+  mode: SymbolMode
+  format: SymbolFormat
+  /** A set's length; null for a streak. */
+  setSize: number | null
+  score: number
+  answered: number
+  /** Exact answers; an eval question answered one band off scores but isn't counted here. */
+  correct: number
+}
+
+export interface SymbolRun extends SymbolRunInput {
+  id: number
+  createdAt: string
+}

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { getStrings } from '@/lib/i18n/strings'
 import {
+  AnnotationIcon,
   ChessPawnIcon,
   DumbbellIcon,
   EyeIcon,
@@ -24,6 +25,7 @@ const LINK_ROUTES = [
   { href: '/drill', key: 'drill', Icon: DumbbellIcon },
   { href: '/puzzles', key: 'puzzles', Icon: PuzzleIcon },
   { href: '/vision', key: 'vision', Icon: EyeIcon },
+  { href: '/symbols', key: 'symbols', Icon: AnnotationIcon },
   { href: '/blunders', key: 'blunders', Icon: ShieldAlertIcon },
 ] as const
 

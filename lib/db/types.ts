@@ -121,6 +121,18 @@ export interface VisionMissesTable {
   color: string
 }
 
+/** One finished /symbols run. */
+export interface SymbolRunsTable {
+  id: Generated<number>
+  mode: string
+  format: string
+  set_size: number | null
+  score: number
+  answered: number
+  correct: number
+  created_at: string
+}
+
 export interface DbSchema {
   games: GamesTable
   sync_state: SyncStateTable
@@ -134,4 +146,5 @@ export interface DbSchema {
   lesson_progress: LessonProgressTable
   vision_runs: VisionRunsTable
   vision_misses: VisionMissesTable
+  symbol_runs: SymbolRunsTable
 }

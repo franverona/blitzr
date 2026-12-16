@@ -23,6 +23,10 @@ import type {
   PositionEval,
   RepertoireColor,
   RepertoireNode,
+  SymbolFormat,
+  SymbolMode,
+  SymbolRun,
+  SymbolRunInput,
   VisionMode,
   VisionMiss,
   VisionRun,
@@ -718,6 +722,43 @@ export class SqliteGameRepository {
       durationMs: r.duration_ms,
       createdAt: r.created_at,
     }))
+  }
+
+  async addSymbolRun(run: SymbolRunInput): Promise<void> {
+    const db = await this.ready()
+    await db
+      .insertInto('symbol_runs')
+      .values({
+        mode: run.mode,
+        format: run.format,
+        set_size: run.setSize,
+        score: run.score,
+        answered: run.answered,
+        correct: run.correct,
+        created_at: new Date().toISOString(),
+      })
+      .execute()
+  }
+
+  /** Oldest first. */
+  async listSymbolRuns(): Promise<SymbolRun[]> {
+    const db = await this.ready()
+    const rows = await db.selectFrom('symbol_runs').selectAll().orderBy('id').execute()
+    return rows.map((r) => ({
+      id: r.id,
+      mode: r.mode as SymbolMode,
+      format: r.format as SymbolFormat,
+      setSize: r.set_size,
+      score: r.score,
+      answered: r.answered,
+      correct: r.correct,
+      createdAt: r.created_at,
+    }))
+  }
+
+  async resetSymbolRuns(): Promise<void> {
+    const db = await this.ready()
+    await db.deleteFrom('symbol_runs').execute()
   }
 
   async listLessonProgress(): Promise<Record<string, LessonProgress>> {

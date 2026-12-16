@@ -66,7 +66,7 @@ jobs:
           # (and every seeded game is a Lichess one, so no page under test calls api.chess.com).
           LICHESS_USERNAME=smoke pnpm start -p 9878 > "$log" 2>&1 &
           curl -fsS -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:9878/
-          routes='/ /games /openings /learn /settings /repertoire /repertoire?mode=quiz /drill /blunders /puzzles /puzzles/1 /vision /vision/stats'
+          routes='/ /games /openings /learn /settings /repertoire /repertoire?mode=quiz /drill /blunders /puzzles /puzzles/1 /vision /vision/stats /symbols /symbols/stats'
           # Run against the empty database here, and again once the seeded data is in.
           get_routes() {
             for route in $routes; do
@@ -236,7 +236,7 @@ jobs:
           grep -qi '^x-frame-options: DENY' <<< "$headers" || { echo "::error::no X-Frame-Options"; exit 1; }
           # A page that became static would be prerendered without nonces, and 'strict-dynamic' would
           # block all its scripts while curl still sees a 200: each must carry its response's nonce.
-          for route in / /games /openings /learn /settings /repertoire /drill /blunders /puzzles /puzzles/1 /vision /vision/stats /games/smoke; do
+          for route in / /games /openings /learn /settings /repertoire /drill /blunders /puzzles /puzzles/1 /vision /vision/stats /symbols /symbols/stats /games/smoke; do
             page=$(curl -fsS --max-time 30 -D "$RUNNER_TEMP/headers" "http://127.0.0.1:9878$route")
             nonce=$(grep -i '^content-security-policy:' "$RUNNER_TEMP/headers" | grep -o "'nonce-[^']*'" | sed "s/^'nonce-//; s/'\$//")
             [ -n "$nonce" ] || { echo "::error::$route has no CSP nonce"; exit 1; }

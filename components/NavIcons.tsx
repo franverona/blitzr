@@ -148,6 +148,19 @@ export function PuzzleIcon({ className }: IconProps) {
   )
 }
 
+// Not Lucide: the `!?` annotation mark, boxed so it carries the weight of the other nav icons.
+export function AnnotationIcon({ className }: IconProps) {
+  return (
+    <svg {...svgProps} className={className}>
+      <rect x="2" y="3" width="20" height="18" rx="2" />
+      <path d="M8 7v6" />
+      <path d="M8 17h.01" />
+      <path d="M12.5 9a2.5 2.5 0 1 1 3.75 2.17c-.72.41-1.25 1.02-1.25 1.86V13" />
+      <path d="M15 17h.01" />
+    </svg>
+  )
+}
+
 export function EyeIcon({ className }: IconProps) {
   return (
     <svg {...svgProps} className={className}>

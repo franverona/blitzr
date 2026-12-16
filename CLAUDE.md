@@ -201,6 +201,17 @@ the board was seen from as `vision_misses` rows (`run_id` cascades), for `/visio
 (`buildMissedSquares()`, one per mode and side, since `both` flips the board per prompt); a game
 mode's miss is a move, so it saves none.
 
+## Symbols trainer
+
+`/symbols` (`components/SymbolTrainer.tsx`, pure logic in `lib/symbols.ts`) copies `/vision`'s
+shape: `getSymbolQuestions()` builds questions from saved analyses, each finished run is a
+`symbol_runs` row, stats in `lib/symbolStats.ts`. `chooseSymbolQuestions()` picks an answer class
+first, then a ply, so rare answers (`??`, `+−`) come up as often as "fine" and `=`. Move ratings use
+the game page's own tiers and `findGoodMoves()`, so both always agree; `!`/`□` are offered only
+where the eval has `secondBest`. Eval answers one band off score 1 of 2 points ("close") and don't
+end a streak. Sets and streaks are untimed; a run stopped early isn't saved, so a saved set always
+has `setSize` answers (`isValidSymbolRun()`).
+
 ## i18n
 
 English and Spanish via `NEXT_PUBLIC_LOCALE` (rebuild to change). `es` is typed against

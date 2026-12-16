@@ -92,3 +92,6 @@ export type PlaySpeed = keyof typeof PLAY_SPEEDS
 export function getPlaySpeed(raw: string | undefined): PlaySpeed {
   return raw && Object.hasOwn(PLAY_SPEEDS, raw) ? (raw as PlaySpeed) : 'normal'
 }
+
+/** Blue, apart from the reveal amber: the move to judge on /symbols, shown with the engine's. */
+export const JUDGED_MOVE_ARROW_COLOR = 'rgba(59, 130, 246, 0.85)'

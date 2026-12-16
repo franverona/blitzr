@@ -529,6 +529,35 @@ describe('SqliteGameRepository vision runs', () => {
   })
 })
 
+describe('SqliteGameRepository symbol runs', () => {
+  it('stores runs oldest first and resets them', async () => {
+    await repo.addSymbolRun({
+      mode: 'rate',
+      format: 'set',
+      setSize: 10,
+      score: 12,
+      answered: 10,
+      correct: 6,
+    })
+    await repo.addSymbolRun({
+      mode: 'eval',
+      format: 'streak',
+      setSize: null,
+      score: 9,
+      answered: 6,
+      correct: 4,
+    })
+    const runs = await repo.listSymbolRuns()
+    expect(runs).toMatchObject([
+      { mode: 'rate', format: 'set', setSize: 10, score: 12, answered: 10, correct: 6 },
+      { mode: 'eval', format: 'streak', setSize: null, score: 9, answered: 6, correct: 4 },
+    ])
+    expect(Date.parse(runs[0].createdAt)).not.toBeNaN()
+    await repo.resetSymbolRuns()
+    expect(await repo.listSymbolRuns()).toEqual([])
+  })
+})
+
 describe('SqliteGameRepository.resetVisionRuns', () => {
   it('deletes every run and its misses', async () => {
     await repo.addVisionRun({

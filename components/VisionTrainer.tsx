@@ -41,9 +41,10 @@ import { ErrorText } from './ErrorText'
 import { LegalMoveSquare } from './LegalMoveSquare'
 import { PieceGlyph } from './PieceGlyph'
 import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
+import { Segmented } from './Segmented'
 import { Select } from './Select'
 import { playMoveSound, useMoveSound, useSettings } from './SettingsProvider'
-import { INPUT_CLASS, LINK_CLASS, SEGMENTED_CLASS, buttonClass, segmentClass } from './styles'
+import { INPUT_CLASS, LINK_CLASS, buttonClass } from './styles'
 
 type Color = 'white' | 'black'
 type Phase = 'idle' | 'countdown' | 'running' | 'over'
@@ -559,7 +560,8 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
         </BoardCoordinates>
       </div>
 
-      <div className="flex w-full flex-col gap-4 lg:max-w-xs lg:flex-1 xl:max-w-sm">
+      {/* lg+: scrolls on its own, so a long reveal doesn't scroll the board away; 3rem = main's padding. */}
+      <div className="flex w-full flex-col gap-4 lg:max-h-[calc(100dvh-3rem)] lg:max-w-xs lg:flex-1 lg:overflow-y-auto xl:max-w-sm">
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-base font-semibold">{t.title}</h1>
@@ -890,41 +892,6 @@ function RunCounters({
           />
         </div>
       )}
-    </div>
-  )
-}
-
-function Segmented<T extends string>({
-  label,
-  options,
-  selected,
-  onSelect,
-  help,
-}: {
-  label: string
-  options: { id: T; label: string }[]
-  selected: T
-  onSelect: (id: T) => void
-  help?: string
-}) {
-  return (
-    <div className="flex flex-col gap-1 text-sm">
-      <span className="font-medium">{label}</span>
-      <div role="radiogroup" aria-label={label} className={`${SEGMENTED_CLASS} w-fit flex-wrap`}>
-        {options.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            role="radio"
-            aria-checked={o.id === selected}
-            onClick={() => onSelect(o.id)}
-            className={segmentClass(o.id === selected)}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-      {help && <span className="text-zinc-600 dark:text-zinc-400">{help}</span>}
     </div>
   )
 }
