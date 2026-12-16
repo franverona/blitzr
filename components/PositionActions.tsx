@@ -22,10 +22,13 @@ const PRIMARY_BUTTON_CLASS = buttonClass({ variant: 'primary', size: 'xs' })
 export function PositionActions({
   pgn,
   clocks,
+  timeTrouble,
   playHref,
 }: {
   pgn: string
   clocks: number[] | null
+  /** `timeTroublePlies()`, exported as NAGs. */
+  timeTrouble?: number[]
   playHref?: string
 }) {
   const s = getStrings()
@@ -62,6 +65,7 @@ export function PositionActions({
               movesSan,
               evals: analysis?.evals,
               clocks,
+              timeTrouble,
             })
     navigator.clipboard.writeText(text).then(
       () => setCopied(kind),

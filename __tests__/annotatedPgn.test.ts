@@ -48,8 +48,8 @@ describe('annotatedPgn', () => {
     expect(out).toBe(
       '[Event "Live Chess"]\n[White "me"]\n[Black "you"]\n[Result "1-0"]\n\n' +
         '1. e4 { [%eval 0.35] [%clk 0:02:59.9] } 1... e5 { [%eval 0.30] [%clk 0:02:58] } ' +
-        '2. Qh5 { [%eval -0.10] [%clk 0:02:57] } 2... Nc6 { [%eval 0.05] [%clk 0:02:50] } ' +
-        '3. Bc4 { [%eval -0.03] [%clk 0:02:55] } 3... Nf6 { [%eval #1] [%clk 0:02:40] } ' +
+        '2. Qh5 $6 { [%eval -0.10] [%clk 0:02:57] } 2... Nc6 { [%eval 0.05] [%clk 0:02:50] } ' +
+        '3. Bc4 { [%eval -0.03] [%clk 0:02:55] } 3... Nf6 $4 $18 { [%eval #1] [%clk 0:02:40] } ' +
         '4. Qxf7# { [%clk 0:02:54] } 1-0\n',
     )
   })
@@ -110,5 +110,26 @@ describe('annotatedPgn', () => {
       clocks: [60, 60],
     })
     expect(out).toBe('1. e4 { [%clk 0:01:00] } 1... e5 { [%clk 0:01:00] } *\n')
+  })
+
+  it('marks only moves, eval band changes and the first move in time trouble per side', () => {
+    const best = (san: string, value: number, second: number): PositionEval => ({
+      cp: value,
+      mate: null,
+      bestMove: { from: '', to: '', san, bestLine: [] },
+      secondBest: { cp: second, mate: null },
+    })
+    const out = annotatedPgn({
+      pgn: '1. e4 e5 2. Nf3 *',
+      initialFen: START,
+      movesSan: ['e4', 'e5', 'Nf3'],
+      // e5 is Black's only move: anything else would leave White clearly better.
+      evals: [cp(20), best('e5', 30, 250), cp(30), cp(100)],
+      timeTrouble: [1, 2, 3],
+    })
+    expect(out).toBe(
+      '1. e4 $138 { [%eval 0.30] } 1... e5 $7 $139 { [%eval 0.30] } ' +
+        '2. Nf3 $14 { [%eval 1.00] } *\n',
+    )
   })
 })

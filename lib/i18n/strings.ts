@@ -390,6 +390,59 @@ const en = {
       },
     ],
   },
+  annotations: {
+    summary: 'What do the symbols mean?',
+    goodMove: 'Good move: the only one that kept the advantage',
+    onlyMove: 'Only move: the only one that held the position',
+    timeTrouble: 'Played in time trouble',
+    moves: [
+      {
+        symbol: '!',
+        body: "Good move: the engine's best, and every other move would have been at least a mistake. Shown only while the game is still open, and never for an obvious recapture.",
+      },
+      {
+        symbol: '□',
+        body: 'Only move: like !, but it only kept things level or limited the damage — the one move that saved the position.',
+      },
+      {
+        symbol: '?!',
+        body: 'Dubious move (inaccuracy): costs as much as 0.3–0.6 pawns would from an equal position.',
+      },
+      {
+        symbol: '?',
+        body: 'Mistake: costs as much as 0.6–2 pawns would from an equal position.',
+      },
+      {
+        symbol: '??',
+        body: 'Blunder: costs as much as 2+ pawns would from an equal position.',
+      },
+      {
+        symbol: '⨁',
+        body: 'Time trouble: played with under 10% of the starting time, and under 30 seconds, left on the clock.',
+      },
+    ],
+    positions: [
+      { symbol: '=', ascii: '=', body: 'Equal position (under half a pawn either way).' },
+      {
+        symbol: '⩲ / ⩱',
+        ascii: '+/= · =/+',
+        body: 'White / Black is slightly better (half a pawn to 1.5 pawns).',
+      },
+      {
+        symbol: '± / ∓',
+        ascii: '+/- · -/+',
+        body: 'White / Black is clearly better (1.5 to 3 pawns).',
+      },
+      {
+        symbol: '+− / −+',
+        ascii: '+- · -+',
+        body: 'White / Black is winning (3 pawns or more, or a forced mate).',
+      },
+    ],
+    asciiLabel: 'in text:',
+    reanalyzeNote:
+      "! and □ need the engine's second-best move, so games analyzed before they existed show them only after you analyze them again.",
+  },
   board: {
     navLabels: {
       start: 'Start',
@@ -1419,6 +1472,59 @@ const es: Strings = {
         body: 'Lo contrario de una clavada — una pieza valiosa (a menudo el rey) es atacada y obligada a moverse, dejando expuesta a captura una pieza menos valiosa que tenía detrás.',
       },
     ],
+  },
+  annotations: {
+    summary: '¿Qué significan los símbolos?',
+    goodMove: 'Buena jugada: la única que mantenía la ventaja',
+    onlyMove: 'Jugada única: la única que sostenía la posición',
+    timeTrouble: 'Jugada en apuros de tiempo',
+    moves: [
+      {
+        symbol: '!',
+        body: 'Buena jugada: la mejor según el motor, y cualquier otra habría sido al menos un error. Solo se muestra mientras la partida sigue abierta, y nunca en una recaptura obvia.',
+      },
+      {
+        symbol: '□',
+        body: 'Jugada única: como !, pero solo mantuvo el equilibrio o limitó los daños — la única jugada que salvaba la posición.',
+      },
+      {
+        symbol: '?!',
+        body: 'Jugada dudosa (imprecisión): cuesta lo que costarían 0.3–0.6 peones desde una posición igualada.',
+      },
+      {
+        symbol: '?',
+        body: 'Error: cuesta lo que costarían 0.6–2 peones desde una posición igualada.',
+      },
+      {
+        symbol: '??',
+        body: 'Error grave: cuesta lo que costarían 2 peones o más desde una posición igualada.',
+      },
+      {
+        symbol: '⨁',
+        body: 'Apuros de tiempo: jugada con menos del 10% del tiempo inicial, y menos de 30 segundos, en el reloj.',
+      },
+    ],
+    positions: [
+      { symbol: '=', ascii: '=', body: 'Posición igualada (menos de medio peón para cualquiera).' },
+      {
+        symbol: '⩲ / ⩱',
+        ascii: '+/= · =/+',
+        body: 'Ligera ventaja para las blancas / negras (de medio peón a 1.5 peones).',
+      },
+      {
+        symbol: '± / ∓',
+        ascii: '+/- · -/+',
+        body: 'Clara ventaja para las blancas / negras (de 1.5 a 3 peones).',
+      },
+      {
+        symbol: '+− / −+',
+        ascii: '+- · -+',
+        body: 'Las blancas / negras están ganando (3 peones o más, o un mate forzado).',
+      },
+    ],
+    asciiLabel: 'en texto:',
+    reanalyzeNote:
+      '! y □ necesitan la segunda mejor jugada del motor, así que las partidas analizadas antes de que existieran solo los muestran tras volver a analizarlas.',
   },
   board: {
     navLabels: {

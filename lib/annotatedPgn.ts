@@ -1,3 +1,5 @@
+import { evalSymbol, whiteToMove, type EvalSymbol } from './analysis'
+import { findGoodMoves, summarizeMoveQuality, type MoveQualityTier } from './moveQuality'
 import type { PositionEval } from './types'
 
 /** Lichess's `[%eval]` value: White's perspective, pawns ("0.17", "-1.50") or mate ("#3", "#-2"). */
@@ -19,9 +21,61 @@ export function pgnClock(seconds: number): string {
 
 const HEADER = /^\[\w+\s+"(?:[^"\\]|\\.)*"\]$/
 
+const TIER_NAG: Partial<Record<MoveQualityTier, string>> = {
+  inaccuracy: '$6',
+  mistake: '$2',
+  blunder: '$4',
+}
+
+const SYMBOL_NAG: Record<EvalSymbol, string> = {
+  '=': '$10',
+  '⩲': '$14',
+  '⩱': '$15',
+  '±': '$16',
+  '∓': '$17',
+  '+−': '$18',
+  '−+': '$19',
+}
+
+/** Each ply's NAGs: its move glyph, the position's symbol where its band changes, and time
+ *  trouble on each side's first move under it. */
+function plyNags(
+  movesSan: string[],
+  initialFen: string,
+  evals: PositionEval[] | null | undefined,
+  timeTrouble: number[] | undefined,
+): string[][] {
+  const nags: string[][] = movesSan.map(() => [])
+  if (evals?.length) {
+    const summary = summarizeMoveQuality(evals, movesSan, initialFen)
+    for (const side of [summary.white, summary.black]) {
+      for (const [tier, nag] of Object.entries(TIER_NAG)) {
+        for (const ply of side.plies[tier as MoveQualityTier]) nags[ply - 1].push(nag)
+      }
+    }
+    for (const [ply, glyph] of findGoodMoves(evals, movesSan, initialFen)) {
+      nags[ply - 1].push(glyph === 'only' ? '$7' : '$1')
+    }
+    movesSan.forEach((san, i) => {
+      const before = evals[i]
+      const after = evals[i + 1]
+      if (!before || !after || san.endsWith('#')) return
+      if (evalSymbol(after) !== evalSymbol(before)) nags[i].push(SYMBOL_NAG[evalSymbol(after)])
+    })
+  }
+  const flagged = new Set<boolean>()
+  for (const ply of timeTrouble ?? []) {
+    const white = whiteToMove(ply, initialFen)
+    if (flagged.has(white) || ply > movesSan.length) continue
+    flagged.add(white)
+    nags[ply - 1].push(white ? '$138' : '$139')
+  }
+  return nags
+}
+
 /**
- * The game's PGN rebuilt with a `{ [%eval …] [%clk …] }` comment after each move, as Lichess
- * exports it: the original headers, then the moves. Either part may be missing (`evals[i]` is the
+ * The game's PGN rebuilt with NAGs (`plyNags()`) and a `{ [%eval …] [%clk …] }` comment after
+ * each move, as Lichess exports it: the original headers, then the moves. Either part may be missing (`evals[i]` is the
  * position before ply i+1, `clocks` as `plyClocks()` returns them). With neither, the stored PGN is
  * returned as is, since rebuilding would only drop its other comments.
  */
@@ -31,12 +85,15 @@ export function annotatedPgn({
   movesSan,
   evals,
   clocks,
+  timeTrouble,
 }: {
   pgn: string
   initialFen: string
   movesSan: string[]
   evals?: PositionEval[] | null
   clocks?: number[] | null
+  /** `timeTroublePlies()`. */
+  timeTrouble?: number[]
 }): string {
   if (!movesSan.length || (!evals?.length && !clocks)) return pgn
 
@@ -53,10 +110,11 @@ export function annotatedPgn({
   let whiteMoves = side !== 'b'
   let afterComment = true
   const tokens: string[] = []
+  const nags = plyNags(movesSan, initialFen, evals, timeTrouble)
   movesSan.forEach((san, i) => {
     if (whiteMoves) tokens.push(`${moveNumber}.`)
     else if (afterComment) tokens.push(`${moveNumber}...`)
-    tokens.push(san)
+    tokens.push(san, ...nags[i])
 
     const tags: string[] = []
     const evaluation = evals?.[i + 1]

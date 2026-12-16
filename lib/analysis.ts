@@ -7,7 +7,7 @@ export type BlunderSeverity = 'serious' | 'severe'
 /** Mover's win % lost by dropping `cp` from an equal position. Thresholds are
  *  win-% based so the same cp loss in a won position counts for far less. */
 export function winDropFromEqual(cp: number): number {
-  return evalBarPercent({ cp, mate: null, bestMove: null }) - 50
+  return evalBarPercent({ cp, mate: null }) - 50
 }
 
 export const BLUNDER_THRESHOLD_WIN_DROP = winDropFromEqual(200)
@@ -121,7 +121,7 @@ export function formatEvalBar(evaluation: PositionEval): string {
 }
 
 /** White's share of the eval bar, 0-100, using Lichess's win-chance curve. */
-export function evalBarPercent(evaluation: PositionEval): number {
+export function evalBarPercent(evaluation: Pick<PositionEval, 'cp' | 'mate'>): number {
   if (evaluation.mate !== null) return evaluation.mate > 0 ? 99 : 1
   const winChances = 2 / (1 + Math.exp(-0.00368208 * (evaluation.cp ?? 0))) - 1
   return ((winChances + 1) / 2) * 100
@@ -129,6 +129,19 @@ export function evalBarPercent(evaluation: PositionEval): number {
 
 /** describeEval()'s |cp| cutoffs, shared so other wording agrees with it. */
 export const EVAL_BANDS_CP = { edge: 50, better: 150, winning: 300, crushing: 700 }
+
+export type EvalSymbol = '=' | '⩲' | '⩱' | '±' | '∓' | '+−' | '−+'
+
+/** The annotation symbol for an eval, White's perspective, on `describeEval()`'s bands. */
+export function evalSymbol(evaluation: Pick<PositionEval, 'cp' | 'mate'>): EvalSymbol {
+  if (evaluation.mate !== null) return evaluation.mate > 0 ? '+−' : '−+'
+  const cp = evaluation.cp ?? 0
+  const abs = Math.abs(cp)
+  if (abs < EVAL_BANDS_CP.edge) return '='
+  if (abs < EVAL_BANDS_CP.better) return cp > 0 ? '⩲' : '⩱'
+  if (abs < EVAL_BANDS_CP.winning) return cp > 0 ? '±' : '∓'
+  return cp > 0 ? '+−' : '−+'
+}
 
 /** Plain-language eval, e.g. "White is winning". */
 export function describeEval(evaluation: PositionEval, locale: Locale = getLocale()): string {

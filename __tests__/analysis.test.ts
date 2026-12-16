@@ -5,6 +5,7 @@ import {
   describeEval,
   evalBarPercent,
   evalForSide,
+  evalSymbol,
   findBlunders,
   formatEval,
   formatEvalBar,
@@ -224,5 +225,25 @@ describe('formatSwing', () => {
 
   it('formats an ordinary swing in Spanish', () => {
     expect(formatSwing(blunder(cp(370), cp(580), 210), 'es')).toBe('2.1 peones')
+  })
+})
+
+describe('evalSymbol', () => {
+  const at = (cp: number | null, mate: number | null = null) => evalSymbol({ cp, mate })
+
+  it("follows describeEval()'s bands from White's side", () => {
+    expect(at(0)).toBe('=')
+    expect(at(-49)).toBe('=')
+    expect(at(50)).toBe('⩲')
+    expect(at(-120)).toBe('⩱')
+    expect(at(150)).toBe('±')
+    expect(at(-299)).toBe('∓')
+    expect(at(300)).toBe('+−')
+    expect(at(-900)).toBe('−+')
+  })
+
+  it('reads any mate as decisive', () => {
+    expect(at(null, 5)).toBe('+−')
+    expect(at(null, -1)).toBe('−+')
   })
 })

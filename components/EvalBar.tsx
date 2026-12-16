@@ -1,4 +1,4 @@
-import { describeEval, evalBarPercent, formatEval, formatEvalBar } from '@/lib/analysis'
+import { describeEval, evalBarPercent, evalSymbol, formatEval, formatEvalBar } from '@/lib/analysis'
 import type { PositionEval } from '@/lib/types'
 
 export function EvalBar({
@@ -23,7 +23,7 @@ export function EvalBar({
       // Fixed black/white like chess.com's gauge, not theme-aware; only the outline follows the
       // theme, so White's half doesn't melt into the light canvas.
       className={`relative flex w-5 shrink-0 flex-col ${whiteAtBottom ? 'justify-end' : 'justify-start'} overflow-hidden rounded-sm bg-zinc-950 ring-1 ring-zinc-400 dark:ring-zinc-700 ${className}`}
-      title={`${describeEval(evaluation)} (${formatEval(evaluation)})`}
+      title={`${evalSymbol(evaluation)} ${describeEval(evaluation)} (${formatEval(evaluation)})`}
     >
       <div
         className="w-full bg-zinc-100 transition-[height]"

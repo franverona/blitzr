@@ -146,6 +146,12 @@ Every game has a `site` (`chesscom` | `lichess`). `siteUsername(site)` reads `CH
 - Stockfish runs **client-side only**; Server Actions only persist results. Evals are normalized
   to White's perspective. `findBlunders()` and `lib/moveQuality.ts` share the blunder cutoff;
   `blunderSeverity()` is a separate scale.
+- **Annotation symbols:** `evalSymbol()` (`=` … `+−`) uses `EVAL_BANDS_CP`, so it agrees with
+  `describeEval()`. Batch analysis runs MultiPV 2 to store the runner-up's score as `secondBest`
+  (absent on older analyses, null for a single legal move); `findGoodMoves()` gives `!`/`□` when
+  the played best move's runner-up was at least a mistake, skipping decided positions and
+  recaptures. `⨁` is `timeTroublePlies()`. The annotated PGN carries them as NAGs, a position's
+  only where its band changes.
 - Bulk "Analyze all" state lives in `BulkAnalysisProvider` (root layout) so a run survives
   navigation; cancel is checked between games.
 - Tactical explanations (`lib/tactics.ts`, `lib/hangingPiece.ts`) are deliberately narrow:
