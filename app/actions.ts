@@ -102,8 +102,10 @@ import {
 import {
   buildSymbolConfusion,
   buildSymbolStats,
+  symbolSummary,
   type SymbolCategoryStats,
   type SymbolConfusion,
+  type SymbolSummary,
 } from '@/lib/symbolStats'
 import { VISION_MODES, chooseVisionLine, type VisionGameLine } from '@/lib/vision'
 import {
@@ -890,6 +892,7 @@ export async function getTodaySummary(): Promise<{
   /** `retry`: the next puzzle is one whose solution was revealed, coming back first. */
   puzzles: { nextId: number | null; retry: boolean; solved: number; total: number; points: number }
   vision: VisionSummary | null
+  symbols: SymbolSummary | null
   lastSyncedAt: string | null
   /** Not yet stale by auto-sync's `isSyncStale()`. */
   syncIsFresh: boolean
@@ -907,6 +910,7 @@ export async function getTodaySummary(): Promise<{
     reviewDays,
     syncStatus,
     visionRuns,
+    symbolRuns,
   ] = await Promise.all([
     cachedListAllGames(),
     reconcileDrillCards(),
@@ -919,6 +923,7 @@ export async function getTodaySummary(): Promise<{
     repo.listDrillReviewDays(),
     repo.getArchiveSyncStatus(),
     repo.listVisionRuns(),
+    repo.listSymbolRuns(),
   ])
 
   const due = dueDrillCards(liveCards, now, undefined, () => undefined)
@@ -1007,6 +1012,7 @@ export async function getTodaySummary(): Promise<{
       points: puzzlePoints,
     },
     vision: visionSummary(visionRuns, now),
+    symbols: symbolSummary(symbolRuns, now),
     lastSyncedAt: syncedAts.at(-1) ?? null,
     worstBlunder: worst
       ? {
@@ -1185,6 +1191,7 @@ export async function saveSymbolRun(run: unknown): Promise<ActionResult> {
     return { ok: false, error }
   }
   revalidatePath('/symbols', 'layout')
+  revalidatePath('/')
   return { ok: true }
 }
 
@@ -1197,6 +1204,7 @@ export async function resetSymbolStats(): Promise<ActionResult> {
   }
   revalidatePath('/symbols', 'layout')
   revalidatePath('/settings')
+  revalidatePath('/')
   return { ok: true }
 }
 

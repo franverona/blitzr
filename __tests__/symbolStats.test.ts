@@ -3,6 +3,7 @@ import {
   buildSymbolConfusion,
   buildSymbolStats,
   symbolCategoryKey,
+  symbolSummary,
   topConfusion,
 } from '@/lib/symbolStats'
 import type { SymbolAnswerRow, SymbolRun } from '@/lib/types'
@@ -114,5 +115,52 @@ describe('topConfusion', () => {
       ...answers('rate', 'mistake', 'mistake', 4),
     ])
     expect(topConfusion(rate)).toBeNull()
+  })
+})
+
+describe('symbolSummary', () => {
+  const now = new Date(2026, 11, 20, 9, 0)
+  const at = (day: number, hour = 12) => new Date(2026, 11, day, hour).toISOString()
+
+  it('is null before the first run', () => {
+    expect(symbolSummary([], now)).toBeNull()
+  })
+
+  it('counts local calendar days since the latest run', () => {
+    expect(symbolSummary([run({ createdAt: at(20, 0) })], now)?.daysSinceLastRun).toBe(0)
+    expect(symbolSummary([run({ createdAt: at(19, 23) })], now)?.daysSinceLastRun).toBe(1)
+    expect(
+      symbolSummary([run({ createdAt: at(10) }), run({ mode: 'eval', createdAt: at(18) })], now)
+        ?.daysSinceLastRun,
+    ).toBe(2)
+  })
+
+  it('picks the category with the most runs, with its best score', () => {
+    const summary = symbolSummary(
+      [
+        run({ score: 9, createdAt: at(1) }),
+        run({ score: 14, createdAt: at(2) }),
+        run({ mode: 'eval', format: 'streak', setSize: null, score: 40, createdAt: at(3) }),
+      ],
+      now,
+    )
+    expect(summary?.mostPlayed).toMatchObject({
+      mode: 'rate',
+      format: 'set',
+      setSize: 10,
+      runs: 2,
+      best: 14,
+    })
+  })
+
+  it('keeps set lengths apart and breaks ties by the latest run', () => {
+    const summary = symbolSummary(
+      [
+        run({ score: 9, createdAt: at(1) }),
+        run({ setSize: 20, answered: 20, score: 30, createdAt: at(2) }),
+      ],
+      now,
+    )
+    expect(summary?.mostPlayed).toMatchObject({ setSize: 20, runs: 1, best: 30 })
   })
 })

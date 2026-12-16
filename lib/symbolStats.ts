@@ -114,3 +114,30 @@ export function topConfusion(
   }
   return top
 }
+
+export interface SymbolSummary {
+  /** Local calendar days since the latest run: 0 today, 1 yesterday. */
+  daysSinceLastRun: number
+  /** The category with the most runs (ties go to the one played last). */
+  mostPlayed: SymbolCategoryStats
+}
+
+/** What Today shows of /symbols, or null before the first run. */
+export function symbolSummary(runs: readonly SymbolRun[], now: Date): SymbolSummary | null {
+  const stats = buildSymbolStats(runs).filter((c) => c.runs > 0)
+  if (stats.length === 0) return null
+  const lastPlayed = (c: SymbolCategoryStats) => c.series.at(-1)!.createdAt
+  const mostPlayed = stats.reduce((best, c) =>
+    c.runs > best.runs || (c.runs === best.runs && lastPlayed(c) > lastPlayed(best)) ? c : best,
+  )
+  const latest = stats.reduce(
+    (a, c) => (lastPlayed(c) > a ? lastPlayed(c) : a),
+    lastPlayed(stats[0]),
+  )
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  // Rounded: a day across a DST change isn't 24 hours.
+  const daysSinceLastRun = Math.round(
+    (midnight(now) - midnight(new Date(latest))) / (24 * 60 * 60 * 1000),
+  )
+  return { daysSinceLastRun, mostPlayed }
+}
