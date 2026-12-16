@@ -3,3 +3,7 @@ allowBuilds:
   # run node-gyp, which needs Python and a C++ toolchain, to build nothing.
   better-sqlite3: false
   unrs-resolver: true
+
+overrides:
+  # next > styled-jsx > @babel/core pins semver 6.3.1 (GHSA-rfgr-cjwv-66j6); drop once it moves on.
+  'semver@>=6.0.0 <6.3.2': ^6.3.2
