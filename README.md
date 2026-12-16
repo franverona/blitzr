@@ -31,7 +31,7 @@ any way that implies endorsement.
   mates, showing the game's note once you've answered and, after a right answer, the line that
   follows (each reply marked when it was forced), so a lucky guess still shows why it works
 - **Blunders**: cross-game stats (by opening, piece, tactic, phase, clock), won positions you didn't
-  win, and an accuracy trend
+  win, and an accuracy trend; opens on the last week (all time is one click away)
 - **Learn**: opening, endgame and classic-position lessons with study, quiz and play-it-out modes
 - **Puzzles**: mate-in-N and defence puzzles (you play your moves, the opponent's replies play
   themselves), with a points total (+10 per mate move on a

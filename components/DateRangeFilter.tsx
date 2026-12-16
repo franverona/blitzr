@@ -2,33 +2,20 @@
 
 import { useRouter } from 'next/navigation'
 import { useOptimistic, useTransition } from 'react'
+import { daysAgo, LAST_WEEK_SINCE_DAYS } from '@/lib/dates'
 import { getStrings } from '@/lib/i18n/strings'
 import { chipClass, INPUT_CLASS } from '@/components/styles'
 import { startRouteProgress } from './RouteProgressBar'
 import { useDateRangePending } from './DateRangePending'
 
-function toDateInputValue(d: Date): string {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
-
-/** "N days ago" as a local `<input type="date">` value; 0 is today. */
-function daysAgo(n: number): string {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
-  return toDateInputValue(d)
-}
-
 const PRESETS = [
   { key: 'today', sinceDays: 0 },
   { key: 'last3Days', sinceDays: 2 },
-  { key: 'lastWeek', sinceDays: 6 },
+  { key: 'lastWeek', sinceDays: LAST_WEEK_SINCE_DAYS },
   { key: 'last2Weeks', sinceDays: 13 },
 ] as const
 
-/** URL-driven (`?from=&to=`) date range that scopes all of /blunders. */
+/** URL-driven (`?from=&to=`, or `?range=all`) date range that scopes all of /blunders. */
 export function DateRangeFilter(props: { from?: string; to?: string }) {
   const router = useRouter()
   const s = getStrings()
@@ -44,11 +31,12 @@ export function DateRangeFilter(props: { from?: string; to?: string }) {
     for (const [key, val] of Object.entries(merged)) {
       if (val) params.set(key, val)
     }
-    const query = params.toString()
+    // No dates at all means the page's default range, so all time is spelled out.
+    if (!params.size) params.set('range', 'all')
     startRouteProgress()
     startTransition(() => {
       setRange(merged)
-      router.push(query ? `/blunders?${query}` : '/blunders')
+      router.push(`/blunders?${params}`)
     })
   }
 

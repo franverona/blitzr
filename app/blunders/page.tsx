@@ -4,6 +4,7 @@ import { BlunderStats } from '@/components/BlunderStats'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
 import { DateRangePendingProvider } from '@/components/DateRangePending'
 import { EvalHelp } from '@/components/EvalHelp'
+import { daysAgo, LAST_WEEK_SINCE_DAYS } from '@/lib/dates'
 import { getStrings } from '@/lib/i18n/strings'
 import { PageHeader } from '@/components/PageHeader'
 import { LINK_CLASS } from '@/components/styles'
@@ -12,9 +13,13 @@ import { ThrownWins } from '@/components/ThrownWins'
 export default async function BlundersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string }>
+  searchParams: Promise<{ from?: string; to?: string; range?: string }>
 }) {
-  const { from, to } = await searchParams
+  const params = await searchParams
+  // All time recomputes every stat over every game, too slow to be what a bare visit loads.
+  const useDefault = !params.from && !params.to && params.range !== 'all'
+  const from = useDefault ? daysAgo(LAST_WEEK_SINCE_DAYS) : params.from
+  const to = useDefault ? daysAgo(0) : params.to
   const stats = await getBlunderStats({ from, to })
   const s = getStrings()
 

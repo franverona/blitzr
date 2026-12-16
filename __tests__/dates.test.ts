@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { endOfDaySeconds, formatDate, formatDateTime, startOfDaySeconds } from '@/lib/dates'
+import {
+  daysAgo,
+  endOfDaySeconds,
+  formatDate,
+  formatDateTime,
+  startOfDaySeconds,
+} from '@/lib/dates'
 
 describe('formatDate', () => {
   it('formats as DD/MM/YYYY with zero-padding', () => {
@@ -26,5 +32,13 @@ describe('startOfDaySeconds / endOfDaySeconds', () => {
     expect(new Date(2026, 2, 15, 23, 0).getTime() / 1000).toBeLessThanOrEqual(to)
     // ...and the next day's midnight falls just outside it.
     expect(new Date(2026, 2, 16, 0, 0, 0).getTime() / 1000).toBeGreaterThan(to)
+  })
+})
+
+describe('daysAgo', () => {
+  it('counts back local calendar days across a month boundary', () => {
+    const now = new Date(2026, 2, 3, 0, 30)
+    expect(daysAgo(0, now)).toBe('2026-03-03')
+    expect(daysAgo(6, now)).toBe('2026-02-25')
   })
 })

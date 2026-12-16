@@ -22,3 +22,15 @@ export function startOfDaySeconds(dateStr: string): number {
 export function endOfDaySeconds(dateStr: string): number {
   return Math.floor(new Date(`${dateStr}T23:59:59.999`).getTime() / 1000)
 }
+
+/** Local `<input type="date">` value for `n` days before `now`; 0 is today. */
+export function daysAgo(n: number, now = new Date()): string {
+  const d = new Date(now)
+  d.setDate(d.getDate() - n)
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${month}-${day}`
+}
+
+/** Today and the six days before it: /blunders' "Last week" preset and default range. */
+export const LAST_WEEK_SINCE_DAYS = 6
