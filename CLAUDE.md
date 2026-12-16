@@ -172,7 +172,7 @@ Every game has a `site` (`chesscom` | `lichess`). `siteUsername(site)` reads `CH
 - **Threat highlights:** `BoardView` marks squares and draws arrows for `buildPositionChecklist()`
   (`lib/checklist.ts`): hanging pieces, forks, skewers and pins against each side in the shown
   game position, at most 3 per side. It's static detection, no engine, so "Hide engine hints"
-  doesn't hide it; its arrows go while exploring.
+  doesn't hide it; it's all hidden while exploring (#562).
 - **Re-analyzing a game can reset its drill progress:** another strength can shift which plies
   count as blunders, and the deck sync deletes cards whose ply no longer qualifies. Accepted.
 - The game page's summary (`buildGameStory()`) words positions in `describeEval()`'s bands
