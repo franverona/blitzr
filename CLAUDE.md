@@ -24,7 +24,8 @@ binary, and building it would need node-gyp for nothing. `public/stockfish/` com
 `postinstall` (`scripts/setup-stockfish.mjs`). A new dependency that builds on install needs adding.
 
 Node is 22.18+ (`.nvmrc`, `engines`, the `preinstall` guard). `@types/node` stays on the same
-major, so tsc rejects APIs Node 22 lacks; Dependabot ignores its majors. Bump all of them together.
+major, so tsc rejects APIs Node 22 lacks; Dependabot ignores its majors. CI's `node-floor` job runs
+on exactly 22.18.0, since `.nvmrc` tracks the newest 22.x. Bump all of them together.
 
 ## Where things live
 
@@ -62,8 +63,17 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   table. New columns go through `alter()` after a `PRAGMA table_info` check; it backs up the
   database first (once per server process). `getRepository()` keeps its instance on `globalThis`
   but replaces one from an older class, so hot reloads of the repository take effect.
+- **Backups are pruned** per kind by `pruneBackups()` (`lib/backups.ts`): after writing one, the
+  migration and `pnpm backup` keep the newest `BLITZR_BACKUPS_KEEP` (default 10, `0` keeps all) of
+  `pre-migration-*` and `blitzr-*` respectively. Only exact `<kind>-<ISO stamp>.db` names are ever
+  deleted, never the one just written; a pruning error only logs, so it can't block a migration.
 - **Aggregations, repertoire diffing and blunder detection are pure functions**, not repository
   methods — backend-agnostic and unit-testable.
+- **Repertoire export:** `repertoirePgn()` (`lib/repertoirePgn.ts`, via `exportRepertoirePgn()`)
+  writes one color's tree as a PGN: the earliest-added sibling is the main line, the rest RAV
+  variations. Nodes are replayed from the start, so one that no longer replays is dropped with its
+  subtree, and a transposition appears under each branch. `[Orientation]` sets a Lichess study's
+  board side.
 - **Layout:** page content sits in a `max-w-7xl` wrapper. Every board is capped by viewport height
   at `lg+` (`max-w-[min(<width>,calc(100dvh-<N>rem))]`, `N` = that page's chrome) so it fits a 13"
   laptop — adding content above/below a board means re-measuring `N`. The game page has no header
@@ -85,7 +95,8 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   `app/layout.tsx` — cookies, not localStorage, because react-chessboard's square colors are
   inline-style props and must be right on first render. **Cookie names are duplicated as literals**
   in `layout.tsx` and the client modules — a constant exported from a `'use client'` module reads as
-  `undefined` in a Server Component.
+  `undefined` in a Server Component. One lives outside it: the drill's auto-advance checkbox
+  writes `blitzr-drill-auto-advance` itself (`DrillSession.tsx`), read in `app/drill/page.tsx`.
 - **`BoardProvider`'s `myColor`** is the user's side. Never read `boardOrientation` as "my color" —
   it's only the view, so a flip button can't change whose moves count.
 - **A component seeding state from props (`useState(initialX)`) needs `key={id}`** wherever it can
@@ -139,7 +150,9 @@ Every game has a `site` (`chesscom` | `lichess`). `siteUsername(site)` reads `CH
   by `isValidGameNote()`, `GAME_NOTE_MAX_LENGTH`), kept by a sync, none on practice games. Drill
   cards show it only once answered, since a note on what went wrong can give the move away. The
   games list's `?q=` search matches note text as well as the opponent, and `?note=1` keeps games
-  with one.
+  with one. It folds case with `ulower()`, a JS function `registerSqlFunctions()` puts on the
+  connection, since SQLite's `lower()` is ASCII-only (it doesn't strip accents); a raw
+  `better-sqlite3` connection used with the repository (tests) must call it too.
 
 ## Engine analysis
 
@@ -156,6 +169,10 @@ Every game has a `site` (`chesscom` | `lichess`). `siteUsername(site)` reads `CH
   navigation; cancel is checked between games.
 - Tactical explanations (`lib/tactics.ts`, `lib/hangingPiece.ts`) are deliberately narrow:
   one-ply lookback, no exchange evaluation, absolute pins only.
+- **Threat highlights:** `BoardView` marks squares and draws arrows for `buildPositionChecklist()`
+  (`lib/checklist.ts`): hanging pieces, forks, skewers and pins against each side in the shown
+  game position, at most 3 per side. It's static detection, no engine, so "Hide engine hints"
+  doesn't hide it; its arrows go while exploring.
 - **Re-analyzing a game can reset its drill progress:** another strength can shift which plies
   count as blunders, and the deck sync deletes cards whose ply no longer qualifies. Accepted.
 - The game page's summary (`buildGameStory()`) words positions in `describeEval()`'s bands
@@ -208,9 +225,20 @@ shape: `getSymbolQuestions()` builds questions from saved analyses, each finishe
 `symbol_runs` row, stats in `lib/symbolStats.ts`. `chooseSymbolQuestions()` picks an answer class
 first, then a ply, so rare answers (`??`, `+−`) come up as often as "fine" and `=`. Move ratings use
 the game page's own tiers and `findGoodMoves()`, so both always agree; `!`/`□` are offered only
-where the eval has `secondBest`. Eval answers one band off score 1 of 2 points ("close") and don't
-end a streak. Sets and streaks are untimed; a run stopped early isn't saved, so a saved set always
-has `setSize` answers (`isValidSymbolRun()`).
+where the eval has `secondBest`, and a forced move (`secondBest: null`, one legal move) gets no rate
+question. Eval answers one band off score 1 of 2 points ("close") and don't end a streak. Sets and
+streaks are untimed; a run stopped early isn't saved, so a saved set always has `setSize` answers
+(`isValidSymbolRun()`). Today shows `symbolSummary()`, like `visionSummary()`; runs don't count
+toward Today's streak.
+Each saved run also stores its answers as `symbol_answers` rows (`asked`, `given`, the run's
+`mode`; `run_id` cascades), at most `SYMBOL_MAX_ANSWERS`; below the cap `isValidSymbolRun()` checks
+they add up to the run's `correct` and `score`. `/symbols/stats` shows per mode what each answer
+was mistaken for (`buildSymbolConfusion()`, `topConfusion()`); runs from before the table have none.
+`/symbols?game=<id>` quizzes one game (the game page's `SymbolsQuizLink`, once it has an analysis):
+`getSymbolQuizGame()` accepts only a standard, non-practice game whose analysis covers every ply
+(`toSymbolSource()`). The set is capped to the positions it has, there are no streaks, and its runs
+aren't saved (so no `symbol_answers` either): a short set would break the `setSize` invariant, and
+replaying one game would inflate bests.
 
 ## i18n
 
@@ -240,7 +268,9 @@ pnpm build
 CI (`.github/workflows/ci.yml`) also smoke-tests `pnpm start`. A page that throws still answers 200
 (`loading.tsx` streams), so it greps the server log for `⨯`. It loads every `lib/` file a script
 imports under plain Node, whose type stripping rejects enums, parameter properties and imports
-without `.ts` (all of which tsc allows).
+without `.ts` (all of which tsc allows). The `node-floor` job reruns install, tests and those
+imports on Node 22.18.0. The smoke test seeds rows for the pages it checks (a vision miss, a symbol
+run, an analyzed game): a page whose data path needs rows needs a seed and a `check`.
 
 ## Running
 
