@@ -133,6 +133,16 @@ export interface SymbolRunsTable {
   created_at: string
 }
 
+/** One answer of a /symbols run. */
+export interface SymbolAnswersTable {
+  id: Generated<number>
+  run_id: number
+  /** The run's mode, so each row reads on its own. */
+  mode: string
+  asked: string
+  given: string
+}
+
 export interface DbSchema {
   games: GamesTable
   sync_state: SyncStateTable
@@ -147,4 +157,5 @@ export interface DbSchema {
   vision_runs: VisionRunsTable
   vision_misses: VisionMissesTable
   symbol_runs: SymbolRunsTable
+  symbol_answers: SymbolAnswersTable
 }

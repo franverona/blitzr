@@ -1,4 +1,5 @@
 import type { Locale } from './i18n/locale'
+import type { SymbolAnswer } from './symbols'
 
 export type MyColor = 'white' | 'black'
 export type MyResult = 'win' | 'draw' | 'loss'
@@ -448,9 +449,22 @@ export interface SymbolRunInput {
   answered: number
   /** Exact answers; an eval question answered one band off scores but isn't counted here. */
   correct: number
+  /** Each answer in order, up to `SYMBOL_MAX_ANSWERS`. */
+  answers: SymbolAnswerRecord[]
 }
 
-export interface SymbolRun extends SymbolRunInput {
+/** One answered question: the right answer and the one picked. */
+export interface SymbolAnswerRecord {
+  asked: SymbolAnswer
+  given: SymbolAnswer
+}
+
+/** One saved answer, with the mode of its run. */
+export interface SymbolAnswerRow extends SymbolAnswerRecord {
+  mode: SymbolMode
+}
+
+export interface SymbolRun extends Omit<SymbolRunInput, 'answers'> {
   id: number
   createdAt: string
 }

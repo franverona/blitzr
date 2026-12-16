@@ -270,6 +270,19 @@ async function runMigrations(db: Kysely<DbSchema>): Promise<void> {
     )
   `.execute(db)
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS symbol_answers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      run_id INTEGER NOT NULL REFERENCES symbol_runs(id) ON DELETE CASCADE,
+      mode TEXT NOT NULL,
+      asked TEXT NOT NULL,
+      given TEXT NOT NULL
+    )
+  `.execute(db)
+  await sql`CREATE INDEX IF NOT EXISTS symbol_answers_run_id_idx ON symbol_answers (run_id)`.execute(
+    db,
+  )
+
   // Variants stopped being supported; ones synced before go, their analysis and cards cascading.
   const variants = await sql`SELECT 1 FROM games WHERE rules <> 'chess' LIMIT 1`.execute(db)
   if (variants.rows.length > 0) await alter(sql`DELETE FROM games WHERE rules <> 'chess'`)

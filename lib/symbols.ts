@@ -12,6 +12,8 @@ export const SYMBOL_SET_SIZES: readonly number[] = [10, 20]
 export const SYMBOL_STREAK_BATCH = 10
 /** Questions per request at most, so a crafted call can't ask for the whole database. */
 export const SYMBOL_MAX_BATCH = 20
+/** A run saves at most this many answers; a longer streak keeps its first ones. */
+export const SYMBOL_MAX_ANSWERS = 500
 
 // Opening moves are mostly book, so they'd make dull questions.
 const SKIP_PLIES = 8
@@ -30,6 +32,25 @@ export const MOVE_RATINGS: readonly MoveRating[] = [
 ]
 // White's best to Black's best, so a band's neighbours are one step away.
 export const EVAL_SYMBOLS: readonly EvalSymbol[] = ['+−', '±', '⩲', '=', '⩱', '∓', '−+']
+
+const MOVE_RATING_SYMBOLS: Record<MoveRating, string> = {
+  good: '!',
+  only: '□',
+  fine: '–',
+  inaccuracy: '?!',
+  mistake: '?',
+  blunder: '??',
+}
+
+/** The glyph shown for an answer: a move rating's symbol, or the eval symbol itself. */
+export function symbolOf(answer: SymbolAnswer): string {
+  return MOVE_RATING_SYMBOLS[answer as MoveRating] ?? answer
+}
+
+/** A mode's answers in display order. */
+export function symbolAnswersFor(mode: SymbolMode): readonly SymbolAnswer[] {
+  return mode === 'rate' ? MOVE_RATINGS : EVAL_SYMBOLS
+}
 
 const RATING_FROM_TIER: Record<MoveQualityTier, MoveRating> = {
   best: 'fine',

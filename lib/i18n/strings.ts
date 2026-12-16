@@ -1162,6 +1162,17 @@ const en = {
       last: 'Last',
       empty: 'No runs yet — finish one on Symbols to see it here.',
       chartLabel: (mode: string, type: string) => `${mode} — ${type}: score per run`,
+      confusionTitle: 'What you mistake symbols for',
+      confusionIntro:
+        'For each right answer: how often it came up, how often you got it, and what you picked instead. Runs finished before this table existed aren’t counted.',
+      confusionEmpty: 'No answers saved yet.',
+      answer: 'Answer',
+      asked: 'Asked',
+      right: 'Right',
+      pickedInstead: 'Picked instead',
+      pickedCount: (count: number, total: number) => `${count} of ${total}`,
+      topConfusion: (asked: string, given: string, share: number) =>
+        `You mark ${asked} as ${given} ${share}% of the time.`,
     },
   },
   metadata: {
@@ -2347,6 +2358,17 @@ const es: Strings = {
       last: 'Última',
       empty: 'Aún no hay rondas: termina una en Símbolos para verla aquí.',
       chartLabel: (mode: string, type: string) => `${mode} — ${type}: puntuación por ronda`,
+      confusionTitle: 'Con qué confundes los símbolos',
+      confusionIntro:
+        'Para cada respuesta correcta: cuántas veces salió, cuántas acertaste y qué elegiste en su lugar. Las rondas terminadas antes de que existiera esta tabla no cuentan.',
+      confusionEmpty: 'Aún no hay respuestas guardadas.',
+      answer: 'Respuesta',
+      asked: 'Veces',
+      right: 'Aciertos',
+      pickedInstead: 'Elegiste en su lugar',
+      pickedCount: (count: number, total: number) => `${count} de ${total}`,
+      topConfusion: (asked: string, given: string, share: number) =>
+        `Marcas ${asked} como ${given} el ${share}% de las veces.`,
     },
   },
   metadata: {
