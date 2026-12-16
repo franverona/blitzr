@@ -8,11 +8,13 @@ import { describeEval, evalSymbol, formatEval } from '@/lib/analysis'
 import { getStrings } from '@/lib/i18n/strings'
 import {
   SYMBOL_FORMATS,
+  SYMBOL_MAX_ANSWERS,
   SYMBOL_MODES,
   SYMBOL_POINTS,
   SYMBOL_SET_SIZES,
   SYMBOL_STREAK_BATCH,
   gradeSymbolAnswer,
+  symbolOf,
   type SymbolAnswer,
   type SymbolGrade,
   type SymbolQuestion,
@@ -23,7 +25,13 @@ import {
   JUDGED_MOVE_ARROW_COLOR,
   REVEAL_ARROW_COLOR,
 } from '@/lib/theme'
-import type { PositionEval, SymbolFormat, SymbolMode, SymbolRunInput } from '@/lib/types'
+import type {
+  PositionEval,
+  SymbolAnswerRecord,
+  SymbolFormat,
+  SymbolMode,
+  SymbolRunInput,
+} from '@/lib/types'
 import { BoardCoordinates } from './BoardCoordinates'
 import { Card } from './Card'
 import { ErrorText } from './ErrorText'
@@ -41,19 +49,6 @@ type EndReason = 'finished' | 'streak' | 'exhausted' | 'stopped'
 const STREAK_REFILL_AT = 3
 // Keys of recent questions, so back-to-back runs don't repeat positions.
 const RECENT_KEYS = 200
-const MOVE_SYMBOLS: Record<string, string> = {
-  good: '!',
-  only: '□',
-  fine: '–',
-  inaccuracy: '?!',
-  mistake: '?',
-  blunder: '??',
-}
-
-function symbolOf(answer: SymbolAnswer): string {
-  return MOVE_SYMBOLS[answer] ?? answer
-}
-
 const GRADE_CLASS: Record<SymbolGrade, string> = {
   exact: 'text-emerald-700 dark:text-emerald-400',
   close: 'text-amber-700 dark:text-amber-400',
@@ -97,6 +92,7 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
   const waitingRef = useRef(false)
   // A refill lands with the totals of when it was asked for, so it reads them here.
   const totalsRef = useRef({ score: 0, answered: 0, correct: 0 })
+  const answersRef = useRef<SymbolAnswerRecord[]>([])
 
   const question = queue[index] ?? null
   const grade = question && guess ? gradeSymbolAnswer(mode, question.answer, guess) : null
@@ -125,6 +121,7 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
     setWaiting(false)
     waitingRef.current = false
     totalsRef.current = { score: 0, answered: 0, correct: 0 }
+    answersRef.current = []
     try {
       const count = format === 'set' ? setSize : SYMBOL_STREAK_BATCH
       const needed = format === 'set' ? setSize : 1
@@ -182,6 +179,9 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
     if (!running || !question || guess) return
     const result = gradeSymbolAnswer(mode, question.answer, choice)
     setGuess(choice)
+    if (answersRef.current.length < SYMBOL_MAX_ANSWERS) {
+      answersRef.current = [...answersRef.current, { asked: question.answer, given: choice }]
+    }
     const nextScore = score + SYMBOL_POINTS[result]
     const nextAnswered = answered + 1
     const nextCorrect = correct + (result === 'exact' ? 1 : 0)
@@ -224,6 +224,7 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
       format,
       setSize: format === 'set' ? setSize : null,
       ...totals,
+      answers: answersRef.current,
     }
     lastRunRef.current = run
     if (run.score > 0 && (best === undefined || run.score > best)) {

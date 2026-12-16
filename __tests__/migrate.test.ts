@@ -143,6 +143,26 @@ describe('ensureSchema', { timeout: 60_000 }, () => {
     raw.close()
   })
 
+  it('adds symbol_answers to a database with symbol runs, keeping them', async () => {
+    const raw = new Database(':memory:')
+    raw.pragma('foreign_keys = ON')
+    raw.exec(`
+      CREATE TABLE symbol_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, mode TEXT NOT NULL,
+        format TEXT NOT NULL, set_size INTEGER, score INTEGER NOT NULL,
+        answered INTEGER NOT NULL, correct INTEGER NOT NULL, created_at TEXT NOT NULL);
+      INSERT INTO symbol_runs VALUES (1, 'rate', 'streak', NULL, 4, 3, 2, 'x');
+    `)
+    const ensureSchema = await freshEnsureSchema()
+    await ensureSchema(new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: raw }) }))
+    expect(raw.prepare('SELECT id FROM symbol_runs').all()).toEqual([{ id: 1 }])
+    raw.exec(
+      `INSERT INTO symbol_answers (run_id, mode, asked, given) VALUES (1, 'rate', 'blunder', 'mistake')`,
+    )
+    raw.exec('DELETE FROM symbol_runs')
+    expect(raw.prepare('SELECT * FROM symbol_answers').all()).toEqual([])
+    raw.close()
+  })
+
   it("adds vision_misses.color from the run's side, dropping misses of runs on both", async () => {
     const raw = new Database(':memory:')
     raw.exec(`

@@ -536,7 +536,7 @@ describe('SqliteGameRepository vision runs', () => {
 })
 
 describe('SqliteGameRepository symbol runs', () => {
-  it('stores runs oldest first and resets them', async () => {
+  it('stores runs oldest first with their answers, and resets both', async () => {
     await repo.addSymbolRun({
       mode: 'rate',
       format: 'set',
@@ -544,6 +544,10 @@ describe('SqliteGameRepository symbol runs', () => {
       score: 12,
       answered: 10,
       correct: 6,
+      answers: [
+        { asked: 'blunder', given: 'inaccuracy' },
+        { asked: 'fine', given: 'fine' },
+      ],
     })
     await repo.addSymbolRun({
       mode: 'eval',
@@ -552,6 +556,7 @@ describe('SqliteGameRepository symbol runs', () => {
       score: 9,
       answered: 6,
       correct: 4,
+      answers: [{ asked: '=', given: '⩲' }],
     })
     const runs = await repo.listSymbolRuns()
     expect(runs).toMatchObject([
@@ -559,8 +564,14 @@ describe('SqliteGameRepository symbol runs', () => {
       { mode: 'eval', format: 'streak', setSize: null, score: 9, answered: 6, correct: 4 },
     ])
     expect(Date.parse(runs[0].createdAt)).not.toBeNaN()
+    expect(await repo.listSymbolAnswers()).toEqual([
+      { mode: 'rate', asked: 'blunder', given: 'inaccuracy' },
+      { mode: 'rate', asked: 'fine', given: 'fine' },
+      { mode: 'eval', asked: '=', given: '⩲' },
+    ])
     await repo.resetSymbolRuns()
     expect(await repo.listSymbolRuns()).toEqual([])
+    expect(await repo.listSymbolAnswers()).toEqual([])
   })
 })
 

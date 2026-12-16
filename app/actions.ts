@@ -97,7 +97,12 @@ import {
   chooseSymbolQuestions,
   type SymbolQuestion,
 } from '@/lib/symbols'
-import { buildSymbolStats, type SymbolCategoryStats } from '@/lib/symbolStats'
+import {
+  buildSymbolConfusion,
+  buildSymbolStats,
+  type SymbolCategoryStats,
+  type SymbolConfusion,
+} from '@/lib/symbolStats'
 import { VISION_MODES, chooseVisionLine, type VisionGameLine } from '@/lib/vision'
 import {
   buildMissedSquares,
@@ -1166,6 +1171,10 @@ export async function resetSymbolStats(): Promise<ActionResult> {
 
 export async function getSymbolStats(): Promise<SymbolCategoryStats[]> {
   return buildSymbolStats(await getRepository().listSymbolRuns())
+}
+
+export async function getSymbolConfusion(): Promise<SymbolConfusion[]> {
+  return buildSymbolConfusion(await getRepository().listSymbolAnswers())
 }
 
 export async function getSymbolRunCount(): Promise<number> {

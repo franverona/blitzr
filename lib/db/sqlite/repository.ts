@@ -23,6 +23,7 @@ import type {
   PositionEval,
   RepertoireColor,
   RepertoireNode,
+  SymbolAnswerRow,
   SymbolFormat,
   SymbolMode,
   SymbolRun,
@@ -36,6 +37,7 @@ import type {
 } from '../../types'
 import { tidyEcoName } from '../../ecoName'
 import type { SortDir } from '../../gameSort'
+import type { SymbolAnswer } from '../../symbols'
 import {
   applyPoints,
   FAIL_POINTS,
@@ -726,18 +728,28 @@ export class SqliteGameRepository {
 
   async addSymbolRun(run: SymbolRunInput): Promise<void> {
     const db = await this.ready()
-    await db
-      .insertInto('symbol_runs')
-      .values({
-        mode: run.mode,
-        format: run.format,
-        set_size: run.setSize,
-        score: run.score,
-        answered: run.answered,
-        correct: run.correct,
-        created_at: new Date().toISOString(),
-      })
-      .execute()
+    await db.transaction().execute(async (trx) => {
+      const { id } = await trx
+        .insertInto('symbol_runs')
+        .values({
+          mode: run.mode,
+          format: run.format,
+          set_size: run.setSize,
+          score: run.score,
+          answered: run.answered,
+          correct: run.correct,
+          created_at: new Date().toISOString(),
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+      if (run.answers.length === 0) return
+      await trx
+        .insertInto('symbol_answers')
+        .values(
+          run.answers.map(({ asked, given }) => ({ run_id: id, mode: run.mode, asked, given })),
+        )
+        .execute()
+    })
   }
 
   /** Oldest first. */
@@ -758,7 +770,20 @@ export class SqliteGameRepository {
 
   async resetSymbolRuns(): Promise<void> {
     const db = await this.ready()
-    await db.deleteFrom('symbol_runs').execute()
+    await db.transaction().execute(async (trx) => {
+      await trx.deleteFrom('symbol_answers').execute()
+      await trx.deleteFrom('symbol_runs').execute()
+    })
+  }
+
+  async listSymbolAnswers(): Promise<SymbolAnswerRow[]> {
+    const db = await this.ready()
+    const rows = await db.selectFrom('symbol_answers').select(['mode', 'asked', 'given']).execute()
+    return rows.map((r) => ({
+      mode: r.mode as SymbolMode,
+      asked: r.asked as SymbolAnswer,
+      given: r.given as SymbolAnswer,
+    }))
   }
 
   async listLessonProgress(): Promise<Record<string, LessonProgress>> {

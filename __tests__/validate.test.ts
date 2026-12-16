@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RepertoireNode } from '@/lib/types'
+import { SYMBOL_MAX_ANSWERS } from '@/lib/symbols'
 import { VISION_MAX_MISSED_SQUARES } from '@/lib/vision'
 import {
   decodeGameIdParam,
@@ -307,7 +308,25 @@ describe('isValidVisionRun', () => {
 })
 
 describe('isValidSymbolRun', () => {
-  const set = { mode: 'rate', format: 'set', setSize: 10, score: 12, answered: 10, correct: 6 }
+  const rateAnswers = [
+    ...Array.from({ length: 6 }, () => ({ asked: 'blunder', given: 'blunder' })),
+    ...Array.from({ length: 4 }, () => ({ asked: 'blunder', given: 'inaccuracy' })),
+  ]
+  const set = {
+    mode: 'rate',
+    format: 'set',
+    setSize: 10,
+    score: 12,
+    answered: 10,
+    correct: 6,
+    answers: rateAnswers,
+  }
+  // 4 exact, 1 close and the miss that ended it.
+  const evalAnswers = [
+    ...Array.from({ length: 4 }, () => ({ asked: '=', given: '=' })),
+    { asked: '=', given: '⩲' },
+    { asked: '+−', given: '=' },
+  ]
   const streak = {
     mode: 'eval',
     format: 'streak',
@@ -315,6 +334,7 @@ describe('isValidSymbolRun', () => {
     score: 9,
     answered: 6,
     correct: 4,
+    answers: evalAnswers,
   }
 
   it('accepts a finished set and a streak', () => {
@@ -333,7 +353,42 @@ describe('isValidSymbolRun', () => {
     expect(isValidSymbolRun({ ...set, score: 13 })).toBe(false)
     expect(isValidSymbolRun({ ...set, correct: 11 })).toBe(false)
     expect(isValidSymbolRun({ ...streak, score: 7 })).toBe(false)
-    expect(isValidSymbolRun({ ...streak, score: 13 })).toBe(false)
-    expect(isValidSymbolRun({ ...streak, score: 12 })).toBe(true)
+    expect(isValidSymbolRun({ ...streak, score: 10 })).toBe(false)
+    expect(isValidSymbolRun({ ...streak, correct: 3 })).toBe(false)
+  })
+
+  it("needs one answer per question, each one of the mode's choices", () => {
+    expect(isValidSymbolRun({ ...set, answers: undefined })).toBe(false)
+    expect(isValidSymbolRun({ ...set, answers: rateAnswers.slice(1) })).toBe(false)
+    expect(isValidSymbolRun({ ...set, answers: [...rateAnswers, rateAnswers[0]] })).toBe(false)
+    const swap = (answers: unknown[], last: unknown) => [...answers.slice(0, -1), last]
+    expect(isValidSymbolRun({ ...set, answers: swap(rateAnswers, null) })).toBe(false)
+    expect(
+      isValidSymbolRun({ ...set, answers: swap(rateAnswers, { asked: 'blunder', given: '=' }) }),
+    ).toBe(false)
+    expect(
+      isValidSymbolRun({
+        ...set,
+        answers: swap(rateAnswers, { asked: 'brilliant', given: 'fine' }),
+      }),
+    ).toBe(false)
+    expect(
+      isValidSymbolRun({ ...streak, answers: swap(evalAnswers, { asked: 'fine', given: '=' }) }),
+    ).toBe(false)
+  })
+
+  it('takes the totals of a streak past the answer cap on trust, with its first answers', () => {
+    const answered = SYMBOL_MAX_ANSWERS + 5
+    const long = {
+      mode: 'rate',
+      format: 'streak',
+      setSize: null,
+      score: (answered - 1) * 2,
+      answered,
+      correct: answered - 1,
+      answers: Array.from({ length: SYMBOL_MAX_ANSWERS }, () => ({ asked: 'fine', given: 'fine' })),
+    }
+    expect(isValidSymbolRun(long)).toBe(true)
+    expect(isValidSymbolRun({ ...long, answers: [...long.answers, long.answers[0]] })).toBe(false)
   })
 })

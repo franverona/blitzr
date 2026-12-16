@@ -3,7 +3,16 @@ import { isBotElo } from './botStrength'
 import type { ManualGameSide } from './manualGame'
 import { buildPositions } from './positions'
 import { BEST_LINE_PLIES } from './stockfish/client'
-import { SYMBOL_FORMATS, SYMBOL_MODES, SYMBOL_POINTS, SYMBOL_SET_SIZES } from './symbols'
+import {
+  SYMBOL_FORMATS,
+  SYMBOL_MAX_ANSWERS,
+  SYMBOL_MODES,
+  SYMBOL_POINTS,
+  SYMBOL_SET_SIZES,
+  gradeSymbolAnswer,
+  symbolAnswersFor,
+  type SymbolAnswer,
+} from './symbols'
 import type { PositionEval, RepertoireNode, SymbolRunInput, VisionRunInput } from './types'
 import {
   VISION_MAX_MISSED_SQUARES,
@@ -243,7 +252,7 @@ export function isValidVisionRun(v: unknown): v is VisionRunInput {
 /** A finished /symbols run: a set's full length or a streak, and a score its answers allow. */
 export function isValidSymbolRun(v: unknown): v is SymbolRunInput {
   if (typeof v !== 'object' || v === null) return false
-  const { mode, format, setSize, score, answered, correct } = v as Record<string, unknown>
+  const { mode, format, setSize, score, answered, correct, answers } = v as Record<string, unknown>
   if (
     !SYMBOL_MODES.includes(mode as SymbolRunInput['mode']) ||
     !SYMBOL_FORMATS.includes(format as SymbolRunInput['format']) ||
@@ -259,5 +268,26 @@ export function isValidSymbolRun(v: unknown): v is SymbolRunInput {
   if (format === 'set' && answered !== setSize) return false
   // Only an eval answer one band off scores without counting as correct.
   const exactPoints = (correct as number) * SYMBOL_POINTS.exact
-  return mode === 'rate' ? score === exactPoints : (score as number) >= exactPoints
+  if (mode === 'rate' ? score !== exactPoints : (score as number) < exactPoints) return false
+
+  const choices = symbolAnswersFor(mode as SymbolRunInput['mode'])
+  const isChoice = (a: unknown) => choices.includes(a as SymbolAnswer)
+  if (
+    !Array.isArray(answers) ||
+    answers.length !== Math.min(answered as number, SYMBOL_MAX_ANSWERS) ||
+    !answers.every(
+      (a) => typeof a === 'object' && a !== null && isChoice(a.asked) && isChoice(a.given),
+    )
+  ) {
+    return false
+  }
+  // Past the cap the totals cover answers that weren't sent.
+  if (answers.length < (answered as number)) return true
+  const grades = (answers as SymbolRunInput['answers']).map((a) =>
+    gradeSymbolAnswer(mode as SymbolRunInput['mode'], a.asked, a.given),
+  )
+  return (
+    grades.filter((g) => g === 'exact').length === correct &&
+    grades.reduce((sum, g) => sum + SYMBOL_POINTS[g], 0) === score
+  )
 }

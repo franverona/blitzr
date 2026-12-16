@@ -1,5 +1,5 @@
-import { SYMBOL_MODES, SYMBOL_SET_SIZES } from './symbols'
-import type { SymbolFormat, SymbolMode, SymbolRun } from './types'
+import { SYMBOL_MODES, SYMBOL_SET_SIZES, symbolAnswersFor, type SymbolAnswer } from './symbols'
+import type { SymbolAnswerRow, SymbolFormat, SymbolMode, SymbolRun } from './types'
 
 const RECENT_RUNS = 10
 
@@ -53,4 +53,64 @@ export function buildSymbolStats(runs: readonly SymbolRun[]): SymbolCategoryStat
       }
     }),
   )
+}
+
+export interface SymbolConfusionRow {
+  /** The right answer. */
+  asked: SymbolAnswer
+  /** Times it was the answer. */
+  total: number
+  correct: number
+  /** Wrong answers given for it, most frequent first; `share` is a whole percent of `total`. */
+  wrong: { given: SymbolAnswer; count: number; share: number }[]
+}
+
+export interface SymbolConfusion {
+  mode: SymbolMode
+  total: number
+  /** In the mode's display order; answers never asked are absent. */
+  rows: SymbolConfusionRow[]
+}
+
+/** Per mode, what each right answer was mistaken for, from every saved answer. */
+export function buildSymbolConfusion(answers: readonly SymbolAnswerRow[]): SymbolConfusion[] {
+  return SYMBOL_MODES.map((mode) => {
+    const order = symbolAnswersFor(mode)
+    const own = answers.filter((a) => a.mode === mode)
+    const rows = order.flatMap((asked) => {
+      const forAsked = own.filter((a) => a.asked === asked)
+      if (forAsked.length === 0) return []
+      const counts = new Map<SymbolAnswer, number>()
+      for (const { given } of forAsked) {
+        if (given !== asked) counts.set(given, (counts.get(given) ?? 0) + 1)
+      }
+      const wrong = [...counts]
+        .sort(([a, x], [b, y]) => y - x || order.indexOf(a) - order.indexOf(b))
+        .map(([given, count]) => ({
+          given,
+          count,
+          share: Math.round((count / forAsked.length) * 100),
+        }))
+      const misses = wrong.reduce((sum, w) => sum + w.count, 0)
+      return [{ asked, total: forAsked.length, correct: forAsked.length - misses, wrong }]
+    })
+    return { mode, total: own.length, rows }
+  })
+}
+
+/** Below this many questions a share is noise. */
+const TOP_CONFUSION_MIN_ASKED = 3
+
+/** A mode's most frequent mix-up, as a share of the times its answer came up. */
+export function topConfusion(
+  confusion: SymbolConfusion,
+): { asked: SymbolAnswer; given: SymbolAnswer; share: number } | null {
+  let top: { asked: SymbolAnswer; given: SymbolAnswer; share: number } | null = null
+  for (const row of confusion.rows) {
+    const first = row.wrong[0]
+    if (row.total < TOP_CONFUSION_MIN_ASKED || !first) continue
+    if (!top || first.share > top.share)
+      top = { asked: row.asked, given: first.given, share: first.share }
+  }
+  return top
 }
