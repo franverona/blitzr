@@ -1149,7 +1149,7 @@ const en = {
     stoppedNotSaved: 'Runs stopped early aren’t saved.',
     newBest: 'New best!',
     best: (n: number) => `Best: ${n}`,
-    keyboardHint: 'Keys: 1–7 to answer, Enter for the next question.',
+    keyboardHint: (n: number) => `Keys: 1–${n} to answer, Enter for the next question.`,
     stats: {
       title: 'Symbols stats',
       intro: 'Every finished run, by mode and format.',
@@ -2334,7 +2334,7 @@ const es: Strings = {
     stoppedNotSaved: 'Las rondas paradas antes de tiempo no se guardan.',
     newBest: '¡Nuevo récord!',
     best: (n: number) => `Récord: ${n}`,
-    keyboardHint: 'Teclas: 1–7 para responder, Intro para la siguiente pregunta.',
+    keyboardHint: (n: number) => `Teclas: 1–${n} para responder, Intro para la siguiente pregunta.`,
     stats: {
       title: 'Estadísticas de símbolos',
       intro: 'Cada ronda terminada, por modo y formato.',

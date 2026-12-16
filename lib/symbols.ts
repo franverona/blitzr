@@ -50,7 +50,7 @@ export interface SymbolSource {
 type Score = Pick<PositionEval, 'cp' | 'mate'>
 
 export interface SymbolQuestion {
-  /** `gameId:ply`, to avoid asking it again. */
+  /** `mode:gameId:ply`, to avoid asking it again. */
   key: string
   gameId: string
   /** The game page's ply for the position shown. */
@@ -76,6 +76,9 @@ interface Candidate {
 
 const score = ({ cp, mate }: Score): Score => ({ cp, mate })
 
+// The mode is part of it: a rate question's ply is the move, an eval question's the position.
+const questionKey = (mode: SymbolMode, gameId: string, ply: number) => `${mode}:${gameId}:${ply}`
+
 function isDecided(evaluation: Score): boolean {
   const symbol = evalSymbol(evaluation)
   return symbol === '+−' || symbol === '−+'
@@ -89,7 +92,7 @@ function candidatesByAnswer(
 ): Map<SymbolAnswer, Candidate[]> {
   const groups = new Map<SymbolAnswer, Candidate[]>()
   const add = (answer: SymbolAnswer, candidate: Candidate) => {
-    if (exclude.has(`${sources[candidate.source].gameId}:${candidate.ply}`)) return
+    if (exclude.has(questionKey(mode, sources[candidate.source].gameId, candidate.ply))) return
     const group = groups.get(answer)
     if (group) group.push(candidate)
     else groups.set(answer, [candidate])
@@ -137,7 +140,7 @@ function buildQuestion(
 
   if (mode === 'eval') {
     return {
-      key: `${gameId}:${ply}`,
+      key: questionKey(mode, gameId, ply),
       gameId,
       ply,
       fen: positions[ply],
@@ -153,7 +156,7 @@ function buildQuestion(
   const fen = positions[ply - 1]
   const played = new Chess(fen).move(movesSan[ply - 1])
   return {
-    key: `${gameId}:${ply}`,
+    key: questionKey(mode, gameId, ply),
     gameId,
     ply: ply - 1,
     fen,

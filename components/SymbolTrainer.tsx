@@ -87,11 +87,16 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
   const [bests, setBests] = useState(initialBests)
   const [newBest, setNewBest] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  // Next was pressed at the end of a streak's queue while a refill was on its way.
+  const [waiting, setWaiting] = useState(false)
 
   const runIdRef = useRef(0)
   const recentKeysRef = useRef<string[]>([])
   const refillingRef = useRef(false)
   const lastRunRef = useRef<SymbolRunInput | null>(null)
+  const waitingRef = useRef(false)
+  // A refill lands with the totals of when it was asked for, so it reads them here.
+  const totalsRef = useRef({ score: 0, answered: 0, correct: 0 })
 
   const question = queue[index] ?? null
   const grade = question && guess ? gradeSymbolAnswer(mode, question.answer, guess) : null
@@ -117,10 +122,20 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
     setScore(0)
     setAnswered(0)
     setCorrect(0)
+    setWaiting(false)
+    waitingRef.current = false
+    totalsRef.current = { score: 0, answered: 0, correct: 0 }
     try {
       const count = format === 'set' ? setSize : SYMBOL_STREAK_BATCH
-      const questions = await getSymbolQuestions(mode, count, excludeKeys())
+      const needed = format === 'set' ? setSize : 1
+      let questions = await getSymbolQuestions(mode, count, excludeKeys())
       if (runId !== runIdRef.current) return
+      // A small pool runs dry on recent questions alone: repeat them rather than refuse.
+      if (questions.length < needed && recentKeysRef.current.length > 0) {
+        recentKeysRef.current = []
+        questions = await getSymbolQuestions(mode, count, [])
+        if (runId !== runIdRef.current) return
+      }
       if (questions.length === 0 || (format === 'set' && questions.length < setSize)) {
         setLoadError(questions.length === 0 ? t.noQuestions : t.notEnough(questions.length))
         setPhase('idle')
@@ -140,13 +155,26 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
     if (refillingRef.current) return
     refillingRef.current = true
     const runId = runIdRef.current
+    let added = 0
     try {
       const more = await getSymbolQuestions(mode, SYMBOL_STREAK_BATCH, excludeKeys(current))
-      if (runId === runIdRef.current && more.length > 0) setQueue((q) => [...q, ...more])
+      if (runId === runIdRef.current && more.length > 0) {
+        added = more.length
+        setQueue((q) => [...q, ...more])
+      }
     } catch (err) {
       console.error(err)
     } finally {
       refillingRef.current = false
+    }
+    if (runId !== runIdRef.current || !waitingRef.current) return
+    waitingRef.current = false
+    setWaiting(false)
+    if (added > 0) {
+      setIndex(current.length)
+      setGuess(null)
+    } else {
+      finish('exhausted', totalsRef.current)
     }
   }
 
@@ -162,6 +190,7 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
     setCorrect(nextCorrect)
     recentKeysRef.current = [...recentKeysRef.current, question.key].slice(-RECENT_KEYS)
     const totals = { score: nextScore, answered: nextAnswered, correct: nextCorrect }
+    totalsRef.current = totals
     if (format === 'streak' && result === 'miss') finish('streak', totals)
     else if (format === 'set' && nextAnswered === setSize) finish('finished', totals)
   }
@@ -172,6 +201,10 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
     if (nextIndex >= queue.length) {
       // A streak that has used every position available ends there, still saved.
       if (!refillingRef.current) finish('exhausted', { score, answered, correct })
+      else {
+        waitingRef.current = true
+        setWaiting(true)
+      }
       return
     }
     setIndex(nextIndex)
@@ -181,6 +214,8 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
 
   function finish(reason: EndReason, totals: { score: number; answered: number; correct: number }) {
     runIdRef.current += 1
+    waitingRef.current = false
+    setWaiting(false)
     setPhase('over')
     setEndReason(reason)
     if (reason === 'stopped' || totals.answered === 0) return
@@ -352,8 +387,8 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
           </Card>
         )}
 
-        {/* After a streak, the miss that ended it stays up. */}
-        {question && (running || (endReason === 'streak' && revealed)) && (
+        {/* Once a run is over, its last answered question stays up with its reveal. */}
+        {question && (running || revealed) && (
           <Card className="gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-600 dark:text-zinc-400">
               <span>{t.question(index + 1, total)}</span>
@@ -393,10 +428,17 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
               })}
             </div>
             {revealed && grade && (
-              <Reveal question={question} grade={grade} onNext={running ? next : undefined} />
+              <Reveal
+                question={question}
+                grade={grade}
+                onNext={running ? next : undefined}
+                waiting={waiting}
+              />
             )}
             {running && !revealed && (
-              <p className="hidden text-xs text-zinc-500 lg:block">{t.keyboardHint}</p>
+              <p className="hidden text-xs text-zinc-500 lg:block">
+                {t.keyboardHint(question.choices.length)}
+              </p>
             )}
           </Card>
         )}
@@ -467,10 +509,12 @@ function Reveal({
   question,
   grade,
   onNext,
+  waiting,
 }: {
   question: SymbolQuestion
   grade: SymbolGrade
   onNext?: () => void
+  waiting: boolean
 }) {
   const s = getStrings()
   const t = s.symbols
@@ -485,7 +529,12 @@ function Reveal({
       <div className="flex items-center justify-between gap-2">
         <p className={`font-semibold ${GRADE_CLASS[grade]}`}>{t.grades[grade]}</p>
         {onNext && (
-          <button onClick={onNext} className={buttonClass({ variant: 'primary', size: 'sm' })}>
+          <button
+            onClick={onNext}
+            disabled={waiting}
+            className={`flex items-center gap-1.5 ${buttonClass({ variant: 'primary', size: 'sm' })}`}
+          >
+            {waiting && <Spinner />}
             {t.next}
           </button>
         )}

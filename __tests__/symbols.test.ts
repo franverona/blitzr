@@ -22,8 +22,13 @@ const EVALS = [...Array.from({ length: 11 }, () => at(20)), at(-200), at(-200)]
 describe('chooseSymbolQuestions', () => {
   it('rates moves past the opening, with the position before and the move to judge', () => {
     const questions = chooseSymbolQuestions([source(EVALS)], 'rate', 10)
-    expect(questions.map((q) => q.key).sort()).toEqual(['g:10', 'g:11', 'g:12', 'g:9'])
-    const blunder = questions.find((q) => q.key === 'g:11')!
+    expect(questions.map((q) => q.key).sort()).toEqual([
+      'rate:g:10',
+      'rate:g:11',
+      'rate:g:12',
+      'rate:g:9',
+    ])
+    const blunder = questions.find((q) => q.key === 'rate:g:11')!
     expect(blunder).toMatchObject({
       answer: 'blunder',
       ply: 10,
@@ -34,7 +39,7 @@ describe('chooseSymbolQuestions', () => {
       evalBefore: { cp: 20, mate: null },
       evalAfter: { cp: -200, mate: null },
     })
-    expect(questions.find((q) => q.key === 'g:10')).toMatchObject({
+    expect(questions.find((q) => q.key === 'rate:g:10')).toMatchObject({
       answer: 'fine',
       orientation: 'black',
     })
@@ -48,8 +53,11 @@ describe('chooseSymbolQuestions', () => {
   })
 
   it('skips excluded keys', () => {
-    const questions = chooseSymbolQuestions([source(EVALS)], 'rate', 10, ['g:11'])
+    const questions = chooseSymbolQuestions([source(EVALS)], 'rate', 10, ['rate:g:11'])
     expect(questions.map((q) => q.answer)).not.toContain('blunder')
+    // The position after move 11, not the move itself.
+    const otherMode = chooseSymbolQuestions([source(EVALS)], 'rate', 10, ['eval:g:11'])
+    expect(otherMode.map((q) => q.answer)).toContain('blunder')
   })
 
   it('offers ! and □ where the analysis has a runner-up, and marks a found only move', () => {
@@ -61,7 +69,7 @@ describe('chooseSymbolQuestions', () => {
       secondBest: { cp: -300, mate: null },
     }
     const question = chooseSymbolQuestions([source(evals)], 'rate', 10).find(
-      (q) => q.key === 'g:9',
+      (q) => q.key === 'rate:g:9',
     )!
     expect(question.answer).toBe('only')
     expect(question.choices).toEqual(['good', 'only', 'fine', 'inaccuracy', 'mistake', 'blunder'])
@@ -71,8 +79,13 @@ describe('chooseSymbolQuestions', () => {
     const evals = [...EVALS]
     evals[12] = { ...evals[12], bestMove: null }
     const questions = chooseSymbolQuestions([source(evals)], 'eval', 10)
-    expect(questions.map((q) => q.key).sort()).toEqual(['g:10', 'g:11', 'g:8', 'g:9'])
-    expect(questions.find((q) => q.key === 'g:11')).toMatchObject({
+    expect(questions.map((q) => q.key).sort()).toEqual([
+      'eval:g:10',
+      'eval:g:11',
+      'eval:g:8',
+      'eval:g:9',
+    ])
+    expect(questions.find((q) => q.key === 'eval:g:11')).toMatchObject({
       answer: '∓',
       ply: 11,
       orientation: 'white',
