@@ -25,10 +25,14 @@ any way that implies endorsement.
 - **Game page**: replay with player strips and clocks, in-browser Stockfish analysis (blunders with
   plain-English tactical explanations, move quality, accuracy by phase, eval graph, a written
   summary), standard annotation symbols on both sides' moves (`!`, `□`, `?!`, `?`, `??`, `⨁` for
-  time trouble) and evals (`=`, `⩲`, `±`, `+−`…) with a legend, live engine lines, free
-  exploration, playing any position out against Stockfish (~800–2500 Elo), and a note of your own
-  that a re-sync keeps
-- **Openings** by ECO and a **repertoire** you build, with deviation detection and a quiz
+  time trouble) and evals (`=`, `⩲`, `±`, `+−`…) with a legend, threat highlights (hanging pieces,
+  forks, pins and skewers on the board, shown even with engine hints hidden), live engine lines,
+  free exploration, playing any position out against Stockfish (~800–2500 Elo), a note of your own
+  that a re-sync keeps, and a symbols quiz on the game once it's analyzed
+- **Openings** by ECO and a **repertoire** you build, with deviation detection and a quiz.
+  **Download PGN** / **Copy PGN** export each color's tree as one PGN with side lines as
+  variations, for a Lichess study or a chess program (and a readable backup of the repertoire,
+  which re-syncing can't rebuild)
 - **Drill**: spaced-repetition cards from your deviations, blunders, missed punishments and missed
   mates, showing the game's note once you've answered and, after a right answer, the line that
   follows (each reply marked when it was forced), so a lucky guess still shows why it works
@@ -48,14 +52,17 @@ any way that implies endorsement.
 - **Symbols**: practise reading annotation symbols on positions from your own analyzed games —
   rate a played move (`!`, `□`, fine, `?!`, `?`, `??`) or mark a position (`=`, `⩲`, `±`, `+−`…),
   with the engine's answer, the evals and its best move shown after each one. Untimed sets of 10 or
-  20, or a streak; finished runs are saved, with stats on `/symbols/stats` (resettable there or in
-  Settings → Data)
+  20, or a streak; finished runs are saved, with stats on `/symbols/stats`, including what you pick
+  instead of each right answer (e.g. how often you mark a blunder `??` as dubious `?!`, counted
+  from runs finished since it was added), resettable there or in Settings → Data. A game's
+  **Symbols quiz** link runs a set on that game's positions only (capped to what it has, no
+  streaks, not saved to stats)
 - **Today**: what's due, what's unanalyzed, how last week went, and when you last trained board
-  vision, with your best in the mode you play most
+  vision and symbols, with your best in the mode you play most of each
 - **Settings**: theme, board colors, piece set, coordinates, notation, sounds, auto-play speed,
   analysis strength, hiding engine hints (eval bar, best-move arrow), lesson and puzzle board
-  orientation, drill size, auto-advancing puzzles, backups, resetting puzzle progress and vision
-  stats. English and Spanish UI.
+  orientation, drill size, auto-advancing puzzles, backups, resetting puzzle progress, vision stats
+  and symbol stats. English and Spanish UI.
 
 ## Screenshots
 
@@ -79,15 +86,19 @@ pnpm dev
 Open [http://localhost:3000](http://localhost:3000), go to **Games** and click **Sync games**. Later
 syncs only fetch incomplete months, and run on their own when you open Blitzr an hour after the last
 one. `.env.example` documents the other settings (`NEXT_PUBLIC_LOCALE=es` for Spanish,
-`BLITZR_DATA_DIR`, `BLITZR_AUTO_SYNC_MINUTES`, `BLITZR_PGN_INBOX`).
+`BLITZR_DATA_DIR`, `BLITZR_AUTO_SYNC_MINUTES`, `BLITZR_PGN_INBOX`, `BLITZR_BACKUPS_KEEP`).
 
 ### Backups
 
 The database is `data/blitzr.db` (or under `BLITZR_DATA_DIR`). Your repertoire, drill schedules and
 progress can't be rebuilt by re-syncing, so back up before updating: `pnpm backup` (writes to
 `data/backups/`) or Settings → Data → **Download backup**. A schema change also saves
-`data/backups/pre-migration-<time>.db` first. To restore, stop Blitzr, delete `data/blitzr.db-wal`
-and `data/blitzr.db-shm` if present, and replace `data/blitzr.db`.
+`data/backups/pre-migration-<time>.db` first. Only the newest 10 of each kind (`pnpm backup`'s and
+the pre-migration copies, counted separately) are kept: writing a new one deletes the oldest of its
+kind. Set `BLITZR_BACKUPS_KEEP` to change the count (`0` keeps them all). Other files in the folder
+are never touched, so rename a backup (e.g. `keep-….db`) to keep it for good. To restore, stop
+Blitzr, delete `data/blitzr.db-wal` and `data/blitzr.db-shm` if present, and replace
+`data/blitzr.db`.
 
 Settings → Data → **Reset puzzle progress** marks every puzzle unsolved, sets your points to 0
 (clearing the points chart) and clears the queue of puzzles whose solution you viewed. Only a backup brings that progress back.
@@ -132,7 +143,9 @@ pnpm backup          # copy the database into data/backups/
 
 ### Before merging
 
-CI runs these on every PR, after `pnpm audit --prod`, then smoke-tests the built app:
+CI runs these on every PR, after `pnpm audit --prod`, then smoke-tests the built app against a
+seeded database. A second job runs install, the tests and the scripts' imports on Node 22.18.0, the
+oldest supported version.
 
 ```bash
 pnpm format:check
@@ -187,7 +200,14 @@ curl -s https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc |
 - **Polgár mates** (_5334 Problems_) are copyrighted, so they live in the gitignored
   `data/polgar-mates.json`: `node scripts/import-polgar-mates.mjs --from-git` restores it from git
   history; without the flag it imports your own `polgar.pgn`. Restart to load it.
-- **Keyboard**: ←/→ step, Home/End jump, Space plays, `F` flips; in the drill H hints and U undoes.
+- **Keyboard** (ignored while typing in a field):
+  - Game page and lesson study: ←/→ step, Home/`0`/↑ and End/↓ jump to the start and end, Space
+    plays, `F` flips, Esc leaves explore mode (or closes the move-quality panel).
+  - Game note: Esc cancels, ⌘/Ctrl+Enter saves.
+  - Drill: `H` hints, Space/Enter goes to the next card, `U` undoes an answer.
+  - Lesson quizzes: `H` shows the move, `R` restarts.
+  - Puzzles: ←/→ step through the moves played. Playing a position out: ←/→ and Home/End.
+  - Symbols: `1`–`N` pick an answer, Enter/→ goes to the next question.
 - **Security**: Blitzr answers only requests to `localhost`, `127.0.0.1` or `[::1]` (against DNS
   rebinding), runs only its own scripts (CSP), and can't be framed.
 

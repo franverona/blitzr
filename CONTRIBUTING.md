@@ -20,7 +20,8 @@ Open an issue first for anything bigger than a small fix, so we can agree on the
 
 - Branch from `main`, one change per PR.
 - Commit messages and PR titles follow [Conventional Commits](https://www.conventionalcommits.org/)
-  in lowercase (`fix: …`, `feat: …`, `docs: …`); commitlint and CI check both.
+  in lowercase (`fix: …`, `feat: …`, `docs: …`). commitlint checks commit messages locally (a
+  husky hook), CI the PR title, which a squash merge uses.
 - Before pushing, run the checks CI runs (see [Before merging](README.md#before-merging)).
 - Add or update tests in `__tests__/` for logic in `lib/`, and keep the English and Spanish strings
   (`lib/i18n/strings.ts`) in sync.
