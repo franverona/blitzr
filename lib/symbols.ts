@@ -119,6 +119,8 @@ function candidatesByAnswer(
     for (let ply = SKIP_PLIES + 1; ply <= movesSan.length; ply++) {
       const tier = tiers.get(ply)
       if (!tier || isDecided(evals[ply - 1]) || movesSan[ply - 1].endsWith('#')) continue
+      // A forced move (null runner-up: one legal move) is always fine, so there's nothing to judge.
+      if (evals[ply - 1].secondBest === null) continue
       add(goodMoves.get(ply) ?? RATING_FROM_TIER[tier], { source, ply })
     }
   })
@@ -162,7 +164,7 @@ function buildQuestion(
     fen,
     orientation: whiteToMove(ply, initialFen) ? 'white' : 'black',
     // `!` and `□` only where the analysis can tell them apart from a plain good move.
-    choices: before.secondBest === undefined ? MOVE_RATINGS.slice(2) : [...MOVE_RATINGS],
+    choices: before.secondBest ? [...MOVE_RATINGS] : MOVE_RATINGS.slice(2),
     answer,
     evalBefore: score(before),
     evalAfter: score(evals[ply]),

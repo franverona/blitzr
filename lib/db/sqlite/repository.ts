@@ -220,10 +220,10 @@ export interface ListGamesParams {
 
 function gameFilter(params: ListGamesParams) {
   const search = params.search?.trim()
-  // instr(), not LIKE, so `%`/`_` aren't wildcards.
+  // instr(), not LIKE, so `%`/`_` aren't wildcards. ulower(): see registerSqlFunctions().
   const needle = search?.toLowerCase()
   const contains = (column: 'white_username' | 'black_username' | 'note') =>
-    sql<boolean>`instr(lower(${sql.ref(column)}), ${needle}) > 0`
+    sql<boolean>`instr(ulower(${sql.ref(column)}), ${needle}) > 0`
 
   return (eb: ExpressionBuilder<DbSchema, 'games'>) => {
     // Practice games only show up when asked for; see listAllGames().
