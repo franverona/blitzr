@@ -60,7 +60,14 @@ const toEval = (score: Pick<PositionEval, 'cp' | 'mate'>): PositionEval => ({
   bestMove: null,
 })
 
-export function SymbolTrainer({ initialBests }: { initialBests: Record<string, number> }) {
+/** `game` limits the questions to that one game; such runs aren't saved. */
+export function SymbolTrainer({
+  initialBests,
+  game,
+}: {
+  initialBests: Record<string, number>
+  game?: { id: string; label: string }
+}) {
   const s = getStrings()
   const t = s.symbols
   const boardColors = useSettings()
@@ -97,9 +104,11 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
   const question = queue[index] ?? null
   const grade = question && guess ? gradeSymbolAnswer(mode, question.answer, guess) : null
   const running = phase === 'running'
-  const total = format === 'set' ? setSize : null
+  // One game may have fewer positions than the set: it's capped to what the game offers.
+  const runSize = game ? queue.length : setSize
+  const total = format === 'set' ? runSize : null
   const categoryKey = symbolCategoryKey(mode, format, format === 'set' ? setSize : null)
-  const best = bests[categoryKey]
+  const best = game ? undefined : bests[categoryKey]
 
   function excludeKeys(extra: SymbolQuestion[] = []): string[] {
     return [...recentKeysRef.current, ...extra.map((q) => q.key)]
@@ -125,16 +134,23 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
     try {
       const count = format === 'set' ? setSize : SYMBOL_STREAK_BATCH
       const needed = format === 'set' ? setSize : 1
-      let questions = await getSymbolQuestions(mode, count, excludeKeys())
+      // Quizzing one game asks for its positions whether or not they came up lately.
+      let questions = await getSymbolQuestions(mode, count, game ? [] : excludeKeys(), game?.id)
       if (runId !== runIdRef.current) return
       // A small pool runs dry on recent questions alone: repeat them rather than refuse.
-      if (questions.length < needed && recentKeysRef.current.length > 0) {
+      if (!game && questions.length < needed && recentKeysRef.current.length > 0) {
         recentKeysRef.current = []
         questions = await getSymbolQuestions(mode, count, [])
         if (runId !== runIdRef.current) return
       }
-      if (questions.length === 0 || (format === 'set' && questions.length < setSize)) {
-        setLoadError(questions.length === 0 ? t.noQuestions : t.notEnough(questions.length))
+      if (questions.length === 0 || (!game && format === 'set' && questions.length < setSize)) {
+        setLoadError(
+          questions.length === 0
+            ? game
+              ? t.gameNoQuestions
+              : t.noQuestions
+            : t.notEnough(questions.length),
+        )
         setPhase('idle')
         return
       }
@@ -192,7 +208,7 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
     const totals = { score: nextScore, answered: nextAnswered, correct: nextCorrect }
     totalsRef.current = totals
     if (format === 'streak' && result === 'miss') finish('streak', totals)
-    else if (format === 'set' && nextAnswered === setSize) finish('finished', totals)
+    else if (format === 'set' && nextAnswered === runSize) finish('finished', totals)
   }
 
   function next() {
@@ -218,7 +234,8 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
     setWaiting(false)
     setPhase('over')
     setEndReason(reason)
-    if (reason === 'stopped' || totals.answered === 0) return
+    // A capped set would break a saved set's size, and replaying one game would inflate bests.
+    if (reason === 'stopped' || totals.answered === 0 || game) return
     const run: SymbolRunInput = {
       mode,
       format,
@@ -331,14 +348,30 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
       <div className="flex w-full flex-col gap-4 lg:max-h-[calc(100dvh-3rem)] lg:max-w-xs lg:flex-1 lg:overflow-y-auto xl:max-w-sm">
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h1 className="text-base font-semibold">{t.title}</h1>
-            {!inRun && (
+            <h1 className="text-base font-semibold">{game ? t.gameTitle : t.title}</h1>
+            {!inRun && !game && (
               <Link href="/symbols/stats" className={`text-sm ${LINK_CLASS}`}>
                 {t.statsLink}
               </Link>
             )}
           </div>
-          {!inRun && <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.intro}</p>}
+          {game ? (
+            <>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.gameIntro(game.label)}</p>
+              {!inRun && (
+                <p className="flex flex-wrap gap-x-3 text-sm">
+                  <Link href={`/games/${encodeURIComponent(game.id)}`} className={LINK_CLASS}>
+                    {t.backToGame}
+                  </Link>
+                  <Link href="/symbols" className={LINK_CLASS}>
+                    {t.allGames}
+                  </Link>
+                </p>
+              )}
+            </>
+          ) : (
+            !inRun && <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.intro}</p>
+          )}
         </div>
 
         {phase === 'loading' && (
@@ -359,9 +392,10 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
                 }[endReason]
               }
             </p>
-            {endReason === 'stopped' && (
+            {endReason === 'stopped' && !game && (
               <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stoppedNotSaved}</p>
             )}
+            {game && <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.gameNotSaved}</p>}
             <p className="text-3xl font-semibold tabular-nums">{score}</p>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
               {t.correct(correct, answered)}
@@ -458,13 +492,16 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
               onSelect={(id) => changeSettings(() => setMode(id))}
               help={`${t.modeHelp[mode]} ${t.scoringHelp[mode]}`}
             />
-            <Segmented
-              label={t.formatLabel}
-              options={SYMBOL_FORMATS.map((id) => ({ id, label: t.formats[id] }))}
-              selected={format}
-              onSelect={(id) => changeSettings(() => setFormat(id))}
-              help={t.formatHelp[format]}
-            />
+            {/* One game is too few positions for a streak. */}
+            {!game && (
+              <Segmented
+                label={t.formatLabel}
+                options={SYMBOL_FORMATS.map((id) => ({ id, label: t.formats[id] }))}
+                selected={format}
+                onSelect={(id) => changeSettings(() => setFormat(id))}
+                help={t.formatHelp[format]}
+              />
+            )}
             {format === 'set' && (
               <Segmented
                 label={t.setSizeLabel}

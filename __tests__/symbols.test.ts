@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { buildPositions, START_FEN } from '@/lib/positions'
-import { chooseSymbolQuestions, gradeSymbolAnswer, type SymbolSource } from '@/lib/symbols'
+import {
+  chooseSymbolQuestions,
+  gradeSymbolAnswer,
+  toSymbolSource,
+  type SymbolSource,
+} from '@/lib/symbols'
 import type { PositionEval } from '@/lib/types'
 
 const MOVES = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd4', 'exd4', 'cxd4', 'Bb4+']
@@ -119,5 +124,24 @@ describe('gradeSymbolAnswer', () => {
   it('rates moves exactly', () => {
     expect(gradeSymbolAnswer('rate', 'mistake', 'mistake')).toBe('exact')
     expect(gradeSymbolAnswer('rate', 'mistake', 'blunder')).toBe('miss')
+  })
+})
+
+describe('toSymbolSource', () => {
+  const game = { id: 'g', initialFen: START_FEN, movesSan: MOVES }
+
+  it('pairs a game with an analysis covering every ply', () => {
+    expect(toSymbolSource(game, EVALS)).toEqual(source(EVALS))
+  })
+
+  it('is null without moves, without an analysis or with one that falls short', () => {
+    expect(toSymbolSource({ ...game, movesSan: null }, EVALS)).toBeNull()
+    expect(toSymbolSource(game, undefined)).toBeNull()
+    expect(toSymbolSource(game, EVALS.slice(1))).toBeNull()
+  })
+
+  it('gives one game fewer questions than asked when that is all it has', () => {
+    const one = toSymbolSource(game, EVALS)!
+    expect(chooseSymbolQuestions([one], 'rate', 20)).toHaveLength(4)
   })
 })
