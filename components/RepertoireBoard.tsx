@@ -16,6 +16,7 @@ import type { RepertoireColor, RepertoireGap, RepertoireNode } from '@/lib/types
 import { MoveSequence } from './MoveSequence'
 import { useSettings, useMoveSound } from './SettingsProvider'
 import { LegalMoveSquare } from './LegalMoveSquare'
+import { RepertoireExport } from './RepertoireExport'
 import { RepertoireTree } from './RepertoireTree'
 import { Dialog } from './Dialog'
 import { ErrorText } from './ErrorText'
@@ -294,6 +295,7 @@ export function RepertoireBoard({
         )}
 
         <RepertoireTree nodes={nodes} currentPath={path} onSelectPath={setPath} />
+        {nodes.length > 0 && <RepertoireExport color={color} />}
         {gaps.length > 0 && (
           <section className="flex flex-col gap-2">
             <h2 className="text-xs font-semibold tracking-wide text-zinc-600 uppercase dark:text-zinc-400">

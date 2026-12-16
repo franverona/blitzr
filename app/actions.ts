@@ -60,6 +60,7 @@ import {
   lineToRepertoireNodes,
   repertoireLines,
 } from '@/lib/repertoire'
+import { repertoirePgn } from '@/lib/repertoirePgn'
 import { isArchiveKey, isSyncStale, listPendingArchives, syncArchive } from '@/lib/sync'
 import { describeBlunderReason } from '@/lib/tactics'
 import { findThrownWins } from '@/lib/thrownWins'
@@ -531,6 +532,24 @@ export async function getRepertoireQuizLines(
   ])
   const lines = repertoireLines(nodes, color)
   return { lines, gameCounts: lineGameCounts(lines, games, color) }
+}
+
+/** A color's repertoire tree as a PGN with variations (`repertoirePgn()`). */
+export async function exportRepertoirePgn(
+  color: RepertoireColor,
+): Promise<{ ok: true; pgn: string } | { ok: false; error: string }> {
+  const s = getStrings()
+  if (color !== 'white' && color !== 'black') return { ok: false, error: s.repertoire.exportFailed }
+  try {
+    const pgn = repertoirePgn(await getRepository().listRepertoireNodes(color), color, {
+      event: s.repertoire.exportEvent(s.common.color[color]),
+      date: new Date(),
+    })
+    return pgn ? { ok: true, pgn } : { ok: false, error: s.repertoire.exportEmpty }
+  } catch (err) {
+    console.error(err)
+    return { ok: false, error: s.repertoire.exportFailed }
+  }
 }
 
 export async function addRepertoireMove(node: RepertoireNode): Promise<ActionResult> {

@@ -817,6 +817,14 @@ const en = {
     gapsTooltip:
       'The lines your games most often played past the end of this tree (or an opponent move it has no answer for). Click one to jump to where the next move would go.',
     gapGames: (n: number) => `${n} ${n === 1 ? 'game' : 'games'}`,
+    exportPgn: 'Download PGN',
+    copyPgn: 'Copy PGN',
+    pgnCopied: 'Copied',
+    exportPgnTitle:
+      'The whole tree as one PGN, side lines as variations: loads into a Lichess study or a chess program.',
+    exportEvent: (color: string) => `${color} repertoire`,
+    exportEmpty: 'This repertoire has no moves to export yet.',
+    exportFailed: "Couldn't export the repertoire.",
   },
   gamesPage: {
     title: 'Games',
@@ -2022,6 +2030,14 @@ const es: Strings = {
     gapsTooltip:
       'Las líneas en las que tus partidas más a menudo siguieron más allá del final de este árbol (o una jugada del rival a la que no tiene respuesta). Haz clic en una para ir a donde iría la siguiente jugada.',
     gapGames: (n: number) => `${n} ${n === 1 ? 'partida' : 'partidas'}`,
+    exportPgn: 'Descargar PGN',
+    copyPgn: 'Copiar PGN',
+    pgnCopied: 'Copiado',
+    exportPgnTitle:
+      'Todo el árbol en un PGN, con las líneas secundarias como variantes: se carga en un estudio de Lichess o en un programa de ajedrez.',
+    exportEvent: (color: string) => `Repertorio con ${color.toLowerCase()}`,
+    exportEmpty: 'Este repertorio aún no tiene jugadas que exportar.',
+    exportFailed: 'No se pudo exportar el repertorio.',
   },
   gamesPage: {
     title: 'Partidas',
