@@ -560,7 +560,8 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
         </BoardCoordinates>
       </div>
 
-      <div className="flex w-full flex-col gap-4 lg:max-w-xs lg:flex-1 xl:max-w-sm">
+      {/* lg+: scrolls on its own, so a long reveal doesn't scroll the board away; 3rem = main's padding. */}
+      <div className="flex w-full flex-col gap-4 lg:max-h-[calc(100dvh-3rem)] lg:max-w-xs lg:flex-1 lg:overflow-y-auto xl:max-w-sm">
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-base font-semibold">{t.title}</h1>
