@@ -19,7 +19,7 @@ import { Badge } from './Badge'
 import { FocusRow } from './FocusRow'
 import { FlagIcon, TargetIcon } from './NavIcons'
 import { RESULT_TONES } from './ResultBadge'
-import { PieceMoveLabel } from './PieceMoveLabel'
+import { PieceMoveLabel, useFormatSan } from './PieceMoveLabel'
 import { accuracyTone, chipClass, LINK_CLASS, TONE_TEXT_CLASS } from './styles'
 import { TableShell } from './TableShell'
 
@@ -308,6 +308,7 @@ export function GameStoryPanel({
 }) {
   const { analysis, movesSan, myColor, positions } = useAnalysisContext()
   const { ply: currentPly, exploring, setPly, exitExploring } = useBoardContext()
+  const formatSan = useFormatSan()
   const story = useMemo(
     () =>
       analysis &&
@@ -392,7 +393,7 @@ export function GameStoryPanel({
         markers={story.turningPoints.map((tp) => ({
           ply: tp.ply,
           tone: turningPointTone(tp),
-          label: `${plyLabel(tp.ply, initialFen)} ${tp.san}`,
+          label: `${plyLabel(tp.ply, initialFen)} ${formatSan(tp.san)}`,
         }))}
       />
       <p>
@@ -428,7 +429,7 @@ export function GameStoryPanel({
                   {tp.missedChance && `${t.missedChance} `}
                   {t.shift(t.standing[tp.before], t.standing[tp.after])}
                   {tp.reason && ` ${describeBlunderReason(tp.reason)}`}
-                  {tp.mine && tp.bestSan && ` ${t.better(tp.bestSan)}`}
+                  {tp.mine && tp.bestSan && ` ${t.better(formatSan(tp.bestSan))}`}
                 </p>
               </li>
             ))}

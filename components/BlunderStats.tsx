@@ -5,7 +5,7 @@ import { blunderSeverity, evalForSide, formatEval, formatSwing } from '@/lib/ana
 import { getStrings } from '@/lib/i18n/strings'
 import { plyLabel } from '@/lib/san'
 import type { SanPiece } from '@/lib/san'
-import { describeBlunderReason } from '@/lib/tactics'
+import { describeBetterMove, describeBlunderReason } from '@/lib/tactics'
 import type { BlunderGroupStat, BlunderStats as BlunderStatsData } from '@/lib/types'
 import { BlunderSeverityBadge } from './BlunderSeverityBadge'
 import { SectionLabel } from './Card'
@@ -13,6 +13,7 @@ import { LINK_CLASS } from './styles'
 import { TableShell } from './TableShell'
 import { useSettings } from './SettingsProvider'
 import { PieceGlyph } from './PieceGlyph'
+import { PieceMoveLabel, useFormatSan } from './PieceMoveLabel'
 
 // Castling is a king move.
 const GLYPH_BY_KEY: Record<string, SanPiece | 'P'> = {
@@ -28,6 +29,7 @@ const GLYPH_BY_KEY: Record<string, SanPiece | 'P'> = {
 export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
   const s = getStrings()
   const boardColors = useSettings()
+  const formatSan = useFormatSan()
   if (stats.analyzedGames === 0) {
     return (
       <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.blunderStats.emptyNoAnalyzed}</p>
@@ -182,37 +184,44 @@ export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
             </>
           }
         >
-          {stats.worst.map((b) => (
-            <tr key={`${b.gameId}-${b.ply}`} className="align-top">
-              <td className="px-3 py-2 whitespace-nowrap">
-                <Link href={`/games/${b.gameId}?ply=${b.ply - 1}`} className={LINK_CLASS}>
-                  {b.gameLabel}
-                </Link>
-              </td>
-              <td className="px-3 py-2 whitespace-nowrap">
-                <span className="flex items-center gap-1.5">
-                  {plyLabel(b.ply, b.initialFen)} {b.moveSan}
-                  {mixedSeverity && <BlunderSeverityBadge winDrop={b.winDrop} />}
-                </span>
-              </td>
-              <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">
-                <span className="whitespace-nowrap">
-                  {formatEval(evalForSide(b.evalBefore, b.myColor))} →{' '}
-                  {formatEval(evalForSide(b.evalAfter, b.myColor))}
-                </span>{' '}
-                ({formatSwing(b)})
-              </td>
-              <td className="px-3 py-2 text-xs text-zinc-600 dark:text-zinc-400">
-                <div>{b.moveDescription}</div>
-                {b.reason && <div>{describeBlunderReason(b.reason)}</div>}
-                {b.betterMove && (
-                  <div>
-                    {s.common.betterWas} {b.betterMove}
-                  </div>
-                )}
-              </td>
-            </tr>
-          ))}
+          {stats.worst.map((b) => {
+            const betterMove =
+              b.fenBefore &&
+              describeBetterMove(b.fenBefore, b.moveSan, b.evalBefore.bestMove, b.myColor, {
+                formatSan,
+              })
+            return (
+              <tr key={`${b.gameId}-${b.ply}`} className="align-top">
+                <td className="px-3 py-2 whitespace-nowrap">
+                  <Link href={`/games/${b.gameId}?ply=${b.ply - 1}`} className={LINK_CLASS}>
+                    {b.gameLabel}
+                  </Link>
+                </td>
+                <td className="px-3 py-2 whitespace-nowrap">
+                  <span className="flex items-center gap-1.5">
+                    {plyLabel(b.ply, b.initialFen)} <PieceMoveLabel san={b.moveSan} />
+                    {mixedSeverity && <BlunderSeverityBadge winDrop={b.winDrop} />}
+                  </span>
+                </td>
+                <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">
+                  <span className="whitespace-nowrap">
+                    {formatEval(evalForSide(b.evalBefore, b.myColor))} →{' '}
+                    {formatEval(evalForSide(b.evalAfter, b.myColor))}
+                  </span>{' '}
+                  ({formatSwing(b)})
+                </td>
+                <td className="px-3 py-2 text-xs text-zinc-600 dark:text-zinc-400">
+                  <div>{b.moveDescription}</div>
+                  {b.reason && <div>{describeBlunderReason(b.reason)}</div>}
+                  {betterMove && (
+                    <div>
+                      {s.common.betterWas} {betterMove}
+                    </div>
+                  )}
+                </td>
+              </tr>
+            )
+          })}
         </TableShell>
       </section>
     </div>

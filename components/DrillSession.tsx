@@ -22,7 +22,7 @@ import { Badge } from './Badge'
 import { SectionLabel } from './Card'
 import { ErrorText } from './ErrorText'
 import { LightbulbIcon } from './NavIcons'
-import { PieceMoveLabel } from './PieceMoveLabel'
+import { PieceMoveLabel, useFormatSan } from './PieceMoveLabel'
 import { PlanBoardButton } from './PlanBoard'
 import { PlayerAvatar } from './PlayerAvatar'
 import { SideToMove } from './SideToMove'
@@ -731,11 +731,14 @@ function DrillDeck({
 /** What the engine's move does, after a miss; deviation cards have no engine move to explain. */
 function BetterMove({ prompt }: { prompt: DrillPrompt }) {
   const s = getStrings()
+  const formatSan = useFormatSan()
   const bestMove = prompt.evalBefore?.bestMove
   if (!bestMove) return null
   // '' as the played move: a miss is never the engine's move, so this always describes it.
-  const full = describeBetterMove(prompt.fen, '', bestMove, prompt.color)
-  const head = describeBetterMove(prompt.fen, '', { ...bestMove, bestLine: [] }, prompt.color)
+  const full = describeBetterMove(prompt.fen, '', bestMove, prompt.color, { formatSan })
+  const head = describeBetterMove(prompt.fen, '', { ...bestMove, bestLine: [] }, prompt.color, {
+    formatSan,
+  })
   if (!full || !head) return null
   return (
     <div className="text-sm text-zinc-600 dark:text-zinc-400">
