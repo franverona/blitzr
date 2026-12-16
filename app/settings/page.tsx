@@ -1,4 +1,4 @@
-import { getSolvedPuzzleCount, getVisionRunCount } from '@/app/actions'
+import { getSolvedPuzzleCount, getSymbolRunCount, getVisionRunCount } from '@/app/actions'
 import { SettingsForm } from '@/components/SettingsForm'
 import { getStrings } from '@/lib/i18n/strings'
 import { PageHeader } from '@/components/PageHeader'
@@ -19,6 +19,7 @@ export default async function SettingsPage({
         initialSection={tab}
         solvedPuzzles={await getSolvedPuzzleCount()}
         visionRuns={await getVisionRunCount()}
+        symbolRuns={await getSymbolRunCount()}
       />
     </div>
   )

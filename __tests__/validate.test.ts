@@ -10,6 +10,7 @@ import {
   isValidGameNote,
   isValidManualGame,
   isValidPracticePayload,
+  isValidSymbolRun,
   isValidVisionRun,
   normalizeRepertoireNode,
   replayBestMoves,
@@ -302,5 +303,37 @@ describe('isValidVisionRun', () => {
     expect(isValidVisionRun({ ...run, timeMode: 'streak', mistakes: 1, durationMs: 45000 })).toBe(
       true,
     )
+  })
+})
+
+describe('isValidSymbolRun', () => {
+  const set = { mode: 'rate', format: 'set', setSize: 10, score: 12, answered: 10, correct: 6 }
+  const streak = {
+    mode: 'eval',
+    format: 'streak',
+    setSize: null,
+    score: 9,
+    answered: 6,
+    correct: 4,
+  }
+
+  it('accepts a finished set and a streak', () => {
+    expect(isValidSymbolRun(set)).toBe(true)
+    expect(isValidSymbolRun(streak)).toBe(true)
+  })
+
+  it('needs a set to be complete and of a known length, and a streak to have no length', () => {
+    expect(isValidSymbolRun({ ...set, answered: 9 })).toBe(false)
+    expect(isValidSymbolRun({ ...set, setSize: 15, answered: 15 })).toBe(false)
+    expect(isValidSymbolRun({ ...streak, setSize: 10 })).toBe(false)
+    expect(isValidSymbolRun({ ...set, mode: 'squares' })).toBe(false)
+  })
+
+  it('needs a score its answers allow: exact-only when rating, close answers when evaluating', () => {
+    expect(isValidSymbolRun({ ...set, score: 13 })).toBe(false)
+    expect(isValidSymbolRun({ ...set, correct: 11 })).toBe(false)
+    expect(isValidSymbolRun({ ...streak, score: 7 })).toBe(false)
+    expect(isValidSymbolRun({ ...streak, score: 13 })).toBe(false)
+    expect(isValidSymbolRun({ ...streak, score: 12 })).toBe(true)
   })
 })

@@ -9,6 +9,7 @@ import {
   EyeIcon,
   GraduationCapIcon,
   LibraryBigIcon,
+  MessageCircleQuestionIcon,
   PuzzleIcon,
   ShieldAlertIcon,
   SunIcon,
@@ -24,6 +25,7 @@ const LINK_ROUTES = [
   { href: '/drill', key: 'drill', Icon: DumbbellIcon },
   { href: '/puzzles', key: 'puzzles', Icon: PuzzleIcon },
   { href: '/vision', key: 'vision', Icon: EyeIcon },
+  { href: '/symbols', key: 'symbols', Icon: MessageCircleQuestionIcon },
   { href: '/blunders', key: 'blunders', Icon: ShieldAlertIcon },
 ] as const
 

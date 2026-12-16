@@ -1,0 +1,220 @@
+import { Chess } from 'chess.js'
+import { evalSymbol, whiteToMove, type EvalSymbol } from './analysis'
+import { findGoodMoves, summarizeMoveQuality, type MoveQualityTier } from './moveQuality'
+import { buildPositions } from './positions'
+import type { PositionEval, SymbolFormat, SymbolMode } from './types'
+
+export const SYMBOL_MODES: readonly SymbolMode[] = ['rate', 'eval']
+export const SYMBOL_FORMATS: readonly SymbolFormat[] = ['set', 'streak']
+export const SYMBOL_SET_SIZES: readonly number[] = [10, 20]
+
+/** A streak asks for this many at a time, topping up as it runs low. */
+export const SYMBOL_STREAK_BATCH = 10
+/** Questions per request at most, so a crafted call can't ask for the whole database. */
+export const SYMBOL_MAX_BATCH = 20
+
+// Opening moves are mostly book, so they'd make dull questions.
+const SKIP_PLIES = 8
+
+export type MoveRating = 'good' | 'only' | 'fine' | 'inaccuracy' | 'mistake' | 'blunder'
+export type SymbolAnswer = MoveRating | EvalSymbol
+
+/** Display order of each mode's choices. */
+export const MOVE_RATINGS: readonly MoveRating[] = [
+  'good',
+  'only',
+  'fine',
+  'inaccuracy',
+  'mistake',
+  'blunder',
+]
+// White's best to Black's best, so a band's neighbours are one step away.
+export const EVAL_SYMBOLS: readonly EvalSymbol[] = ['+−', '±', '⩲', '=', '⩱', '∓', '−+']
+
+const RATING_FROM_TIER: Record<MoveQualityTier, MoveRating> = {
+  best: 'fine',
+  excellent: 'fine',
+  good: 'fine',
+  inaccuracy: 'inaccuracy',
+  mistake: 'mistake',
+  blunder: 'blunder',
+}
+
+export interface SymbolSource {
+  gameId: string
+  initialFen: string
+  movesSan: string[]
+  evals: PositionEval[]
+}
+
+type Score = Pick<PositionEval, 'cp' | 'mate'>
+
+export interface SymbolQuestion {
+  /** `gameId:ply`, to avoid asking it again. */
+  key: string
+  gameId: string
+  /** The game page's ply for the position shown. */
+  ply: number
+  fen: string
+  orientation: 'white' | 'black'
+  choices: SymbolAnswer[]
+  answer: SymbolAnswer
+  /** Rate: the position before the move; eval: the position asked about. */
+  evalBefore: Score
+  /** Rate only: after the move. */
+  evalAfter?: Score
+  /** Rate only: the move to judge. */
+  move?: { san: string; from: string; to: string }
+  /** The engine's choice in the position shown. */
+  bestMove: { san: string; from: string; to: string } | null
+}
+
+interface Candidate {
+  source: number
+  ply: number
+}
+
+const score = ({ cp, mate }: Score): Score => ({ cp, mate })
+
+function isDecided(evaluation: Score): boolean {
+  const symbol = evalSymbol(evaluation)
+  return symbol === '+−' || symbol === '−+'
+}
+
+/** Every askable ply, grouped by its right answer. */
+function candidatesByAnswer(
+  sources: readonly SymbolSource[],
+  mode: SymbolMode,
+  exclude: ReadonlySet<string>,
+): Map<SymbolAnswer, Candidate[]> {
+  const groups = new Map<SymbolAnswer, Candidate[]>()
+  const add = (answer: SymbolAnswer, candidate: Candidate) => {
+    if (exclude.has(`${sources[candidate.source].gameId}:${candidate.ply}`)) return
+    const group = groups.get(answer)
+    if (group) group.push(candidate)
+    else groups.set(answer, [candidate])
+  }
+
+  sources.forEach(({ initialFen, movesSan, evals }, source) => {
+    if (evals.length !== movesSan.length + 1) return
+    if (mode === 'eval') {
+      for (let ply = SKIP_PLIES; ply <= movesSan.length; ply++) {
+        // No best move: the game is over there (mate or stalemate).
+        if (evals[ply].bestMove) add(evalSymbol(evals[ply]), { source, ply })
+      }
+      return
+    }
+
+    const tiers = new Map<number, MoveQualityTier>()
+    const summary = summarizeMoveQuality(evals, movesSan, initialFen)
+    for (const side of [summary.white, summary.black]) {
+      for (const [tier, plies] of Object.entries(side.plies)) {
+        for (const ply of plies) tiers.set(ply, tier as MoveQualityTier)
+      }
+    }
+    const goodMoves = findGoodMoves(evals, movesSan, initialFen)
+    for (let ply = SKIP_PLIES + 1; ply <= movesSan.length; ply++) {
+      const tier = tiers.get(ply)
+      if (!tier || isDecided(evals[ply - 1]) || movesSan[ply - 1].endsWith('#')) continue
+      add(goodMoves.get(ply) ?? RATING_FROM_TIER[tier], { source, ply })
+    }
+  })
+  return groups
+}
+
+function buildQuestion(
+  source: SymbolSource,
+  positions: string[],
+  mode: SymbolMode,
+  ply: number,
+  answer: SymbolAnswer,
+): SymbolQuestion {
+  const { gameId, initialFen, movesSan, evals } = source
+  const best = (evaluation: PositionEval) =>
+    evaluation.bestMove
+      ? { san: evaluation.bestMove.san, from: evaluation.bestMove.from, to: evaluation.bestMove.to }
+      : null
+
+  if (mode === 'eval') {
+    return {
+      key: `${gameId}:${ply}`,
+      gameId,
+      ply,
+      fen: positions[ply],
+      orientation: 'white',
+      choices: [...EVAL_SYMBOLS],
+      answer,
+      evalBefore: score(evals[ply]),
+      bestMove: best(evals[ply]),
+    }
+  }
+
+  const before = evals[ply - 1]
+  const fen = positions[ply - 1]
+  const played = new Chess(fen).move(movesSan[ply - 1])
+  return {
+    key: `${gameId}:${ply}`,
+    gameId,
+    ply: ply - 1,
+    fen,
+    orientation: whiteToMove(ply, initialFen) ? 'white' : 'black',
+    // `!` and `□` only where the analysis can tell them apart from a plain good move.
+    choices: before.secondBest === undefined ? MOVE_RATINGS.slice(2) : [...MOVE_RATINGS],
+    answer,
+    evalBefore: score(before),
+    evalAfter: score(evals[ply]),
+    move: { san: played.san, from: played.from, to: played.to },
+    bestMove: best(before),
+  }
+}
+
+/**
+ * Up to `count` questions from the user's analyzed games, each answer equally likely among those
+ * the games offer, so a run isn't nine "fine" moves and one blunder. `exclude` holds keys already
+ * asked.
+ */
+export function chooseSymbolQuestions(
+  sources: readonly SymbolSource[],
+  mode: SymbolMode,
+  count: number,
+  exclude: readonly string[] = [],
+  random: () => number = Math.random,
+): SymbolQuestion[] {
+  const groups = candidatesByAnswer(sources, mode, new Set(exclude))
+  const positionsCache = new Map<number, string[]>()
+  const questions: SymbolQuestion[] = []
+  while (questions.length < count && groups.size > 0) {
+    const answers = [...groups.keys()]
+    const answer = answers[Math.floor(random() * answers.length)]
+    const group = groups.get(answer)!
+    const [candidate] = group.splice(Math.floor(random() * group.length), 1)
+    if (group.length === 0) groups.delete(answer)
+
+    const source = sources[candidate.source]
+    let positions = positionsCache.get(candidate.source)
+    if (!positions) {
+      positions = buildPositions(source.initialFen, source.movesSan)
+      positionsCache.set(candidate.source, positions)
+    }
+    questions.push(buildQuestion(source, positions, mode, candidate.ply, answer))
+  }
+  return questions
+}
+
+export type SymbolGrade = 'exact' | 'close' | 'miss'
+
+/** Eval answers one band off (`±` for `⩲`, `=` for `⩱`) are close; a move's rating is exact or not. */
+export function gradeSymbolAnswer(
+  mode: SymbolMode,
+  answer: SymbolAnswer,
+  guess: SymbolAnswer,
+): SymbolGrade {
+  if (answer === guess) return 'exact'
+  if (mode === 'rate') return 'miss'
+  const distance = Math.abs(
+    EVAL_SYMBOLS.indexOf(answer as EvalSymbol) - EVAL_SYMBOLS.indexOf(guess as EvalSymbol),
+  )
+  return distance === 1 ? 'close' : 'miss'
+}
+
+export const SYMBOL_POINTS: Record<SymbolGrade, number> = { exact: 2, close: 1, miss: 0 }

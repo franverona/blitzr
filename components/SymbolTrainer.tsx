@@ -1,0 +1,519 @@
+'use client'
+
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
+import Link from 'next/link'
+import { Chessboard } from 'react-chessboard'
+import { getSymbolQuestions, saveSymbolRun } from '@/app/actions'
+import { describeEval, evalSymbol, formatEval } from '@/lib/analysis'
+import { getStrings } from '@/lib/i18n/strings'
+import {
+  SYMBOL_FORMATS,
+  SYMBOL_MODES,
+  SYMBOL_POINTS,
+  SYMBOL_SET_SIZES,
+  SYMBOL_STREAK_BATCH,
+  gradeSymbolAnswer,
+  type SymbolAnswer,
+  type SymbolGrade,
+  type SymbolQuestion,
+} from '@/lib/symbols'
+import { symbolCategoryKey } from '@/lib/symbolStats'
+import {
+  BOARD_ANIMATION_DURATION_MS,
+  JUDGED_MOVE_ARROW_COLOR,
+  REVEAL_ARROW_COLOR,
+} from '@/lib/theme'
+import type { PositionEval, SymbolFormat, SymbolMode, SymbolRunInput } from '@/lib/types'
+import { BoardCoordinates } from './BoardCoordinates'
+import { Card } from './Card'
+import { ErrorText } from './ErrorText'
+import { PieceMoveLabel } from './PieceMoveLabel'
+import { Segmented } from './Segmented'
+import { useSettings } from './SettingsProvider'
+import { SideToMove } from './SideToMove'
+import { Spinner } from './Spinner'
+import { LINK_CLASS, buttonClass } from './styles'
+
+type Phase = 'idle' | 'loading' | 'running' | 'over'
+type EndReason = 'finished' | 'streak' | 'exhausted' | 'stopped'
+
+// A streak tops up its queue when this few questions are left.
+const STREAK_REFILL_AT = 3
+// Keys of recent questions, so back-to-back runs don't repeat positions.
+const RECENT_KEYS = 200
+const MOVE_SYMBOLS: Record<string, string> = {
+  good: '!',
+  only: '□',
+  fine: '–',
+  inaccuracy: '?!',
+  mistake: '?',
+  blunder: '??',
+}
+
+function symbolOf(answer: SymbolAnswer): string {
+  return MOVE_SYMBOLS[answer] ?? answer
+}
+
+const GRADE_CLASS: Record<SymbolGrade, string> = {
+  exact: 'text-emerald-700 dark:text-emerald-400',
+  close: 'text-amber-700 dark:text-amber-400',
+  miss: 'text-rose-700 dark:text-rose-400',
+}
+
+const toEval = (score: Pick<PositionEval, 'cp' | 'mate'>): PositionEval => ({
+  ...score,
+  bestMove: null,
+})
+
+export function SymbolTrainer({ initialBests }: { initialBests: Record<string, number> }) {
+  const s = getStrings()
+  const t = s.symbols
+  const boardColors = useSettings()
+  const boardId = useId()
+
+  const [mode, setMode] = useState<SymbolMode>('rate')
+  const [format, setFormat] = useState<SymbolFormat>('set')
+  const [setSize, setSetSize] = useState(SYMBOL_SET_SIZES[0])
+
+  const [phase, setPhase] = useState<Phase>('idle')
+  const [endReason, setEndReason] = useState<EndReason | null>(null)
+  const [queue, setQueue] = useState<SymbolQuestion[]>([])
+  const [index, setIndex] = useState(0)
+  const [guess, setGuess] = useState<SymbolAnswer | null>(null)
+  const [score, setScore] = useState(0)
+  const [answered, setAnswered] = useState(0)
+  const [correct, setCorrect] = useState(0)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [bests, setBests] = useState(initialBests)
+  const [newBest, setNewBest] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  const runIdRef = useRef(0)
+  const recentKeysRef = useRef<string[]>([])
+  const refillingRef = useRef(false)
+  const lastRunRef = useRef<SymbolRunInput | null>(null)
+
+  const question = queue[index] ?? null
+  const grade = question && guess ? gradeSymbolAnswer(mode, question.answer, guess) : null
+  const running = phase === 'running'
+  const total = format === 'set' ? setSize : null
+  const categoryKey = symbolCategoryKey(mode, format, format === 'set' ? setSize : null)
+  const best = bests[categoryKey]
+
+  function excludeKeys(extra: SymbolQuestion[] = []): string[] {
+    return [...recentKeysRef.current, ...extra.map((q) => q.key)]
+  }
+
+  async function start() {
+    const runId = ++runIdRef.current
+    setPhase('loading')
+    setEndReason(null)
+    setLoadError(null)
+    setSaveError(null)
+    setNewBest(false)
+    setQueue([])
+    setIndex(0)
+    setGuess(null)
+    setScore(0)
+    setAnswered(0)
+    setCorrect(0)
+    try {
+      const count = format === 'set' ? setSize : SYMBOL_STREAK_BATCH
+      const questions = await getSymbolQuestions(mode, count, excludeKeys())
+      if (runId !== runIdRef.current) return
+      if (questions.length === 0 || (format === 'set' && questions.length < setSize)) {
+        setLoadError(questions.length === 0 ? t.noQuestions : t.notEnough(questions.length))
+        setPhase('idle')
+        return
+      }
+      setQueue(questions)
+      setPhase('running')
+    } catch (err) {
+      console.error(err)
+      if (runId !== runIdRef.current) return
+      setLoadError(t.loadFailed)
+      setPhase('idle')
+    }
+  }
+
+  async function refill(current: SymbolQuestion[]) {
+    if (refillingRef.current) return
+    refillingRef.current = true
+    const runId = runIdRef.current
+    try {
+      const more = await getSymbolQuestions(mode, SYMBOL_STREAK_BATCH, excludeKeys(current))
+      if (runId === runIdRef.current && more.length > 0) setQueue((q) => [...q, ...more])
+    } catch (err) {
+      console.error(err)
+    } finally {
+      refillingRef.current = false
+    }
+  }
+
+  function answer(choice: SymbolAnswer) {
+    if (!running || !question || guess) return
+    const result = gradeSymbolAnswer(mode, question.answer, choice)
+    setGuess(choice)
+    const nextScore = score + SYMBOL_POINTS[result]
+    const nextAnswered = answered + 1
+    const nextCorrect = correct + (result === 'exact' ? 1 : 0)
+    setScore(nextScore)
+    setAnswered(nextAnswered)
+    setCorrect(nextCorrect)
+    recentKeysRef.current = [...recentKeysRef.current, question.key].slice(-RECENT_KEYS)
+    const totals = { score: nextScore, answered: nextAnswered, correct: nextCorrect }
+    if (format === 'streak' && result === 'miss') finish('streak', totals)
+    else if (format === 'set' && nextAnswered === setSize) finish('finished', totals)
+  }
+
+  function next() {
+    if (!running || !guess) return
+    const nextIndex = index + 1
+    if (nextIndex >= queue.length) {
+      // A streak that has used every position available ends there, still saved.
+      if (!refillingRef.current) finish('exhausted', { score, answered, correct })
+      return
+    }
+    setIndex(nextIndex)
+    setGuess(null)
+    if (format === 'streak' && queue.length - nextIndex <= STREAK_REFILL_AT) void refill(queue)
+  }
+
+  function finish(reason: EndReason, totals: { score: number; answered: number; correct: number }) {
+    runIdRef.current += 1
+    setPhase('over')
+    setEndReason(reason)
+    if (reason === 'stopped' || totals.answered === 0) return
+    const run: SymbolRunInput = {
+      mode,
+      format,
+      setSize: format === 'set' ? setSize : null,
+      ...totals,
+    }
+    lastRunRef.current = run
+    if (run.score > 0 && (best === undefined || run.score > best)) {
+      setNewBest(true)
+      setBests({ ...bests, [categoryKey]: run.score })
+    }
+    save(run)
+  }
+
+  function save(run: SymbolRunInput) {
+    setSaveError(null)
+    saveSymbolRun(run).then(
+      (result) => {
+        if (!result.ok) setSaveError(result.error)
+      },
+      (err) => {
+        console.error(err)
+        setSaveError(t.saveFailed)
+      },
+    )
+  }
+
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    const target = event.target as HTMLElement | null
+    if (target?.closest('input, textarea, select, dialog')) return
+    if (!question || event.metaKey || event.ctrlKey || event.altKey) return
+    if ((event.key === 'Enter' || event.key === 'ArrowRight') && guess && running) {
+      event.preventDefault()
+      next()
+      return
+    }
+    const n = Number(event.key)
+    if (Number.isInteger(n) && n >= 1 && n <= question.choices.length) {
+      answer(question.choices[n - 1])
+    }
+  })
+
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => onKey(event)
+    window.addEventListener('keydown', listener)
+    return () => window.removeEventListener('keydown', listener)
+  }, [])
+
+  function changeSettings(apply: () => void) {
+    apply()
+    if (phase === 'over') setPhase('idle')
+    setQueue([])
+    setGuess(null)
+    setLoadError(null)
+  }
+
+  const revealed = !!guess && !!question
+  const arrows: { startSquare: string; endSquare: string; color: string }[] = []
+  if (question?.move) {
+    arrows.push({
+      startSquare: question.move.from,
+      endSquare: question.move.to,
+      color: JUDGED_MOVE_ARROW_COLOR,
+    })
+  }
+  const bestMove = question?.bestMove
+  // Arrows are keyed by their squares, so the engine's move can't repeat the played one.
+  if (
+    revealed &&
+    bestMove &&
+    !(bestMove.from === question.move?.from && bestMove.to === question.move?.to)
+  ) {
+    arrows.push({ startSquare: bestMove.from, endSquare: bestMove.to, color: REVEAL_ARROW_COLOR })
+  }
+  const fen = question?.fen ?? '8/8/8/8/8/8/8/8 w - - 0 1'
+  const sideToMove = fen.split(' ')[1] === 'b' ? 'black' : 'white'
+  const orientation = question?.orientation ?? 'white'
+  const inRun = phase === 'loading' || running
+
+  return (
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-center">
+      {/* lg+: 3.5rem ≈ chrome around the board (padding, coordinates). */}
+      <div className="flex w-full max-w-160 shrink-0 flex-col gap-3 lg:max-w-[min(52rem,calc(100dvh-3.5rem))] xl:max-w-[min(56rem,calc(100dvh-3.5rem))] 2xl:max-w-[min(60rem,calc(100dvh-3.5rem))]">
+        <BoardCoordinates
+          show={boardColors.showCoordinates}
+          orientation={orientation}
+          className="w-full"
+        >
+          <div className="relative w-full overflow-hidden rounded shadow-lg">
+            <Chessboard
+              options={{
+                id: boardId,
+                position: fen,
+                boardOrientation: orientation,
+                allowDragging: false,
+                arrows,
+                animationDurationInMs: BOARD_ANIMATION_DURATION_MS,
+                darkSquareStyle: { backgroundColor: boardColors.dark },
+                lightSquareStyle: { backgroundColor: boardColors.light },
+                pieces: boardColors.pieces,
+                showNotation: false,
+              }}
+            />
+          </div>
+        </BoardCoordinates>
+      </div>
+
+      <div className="flex w-full flex-col gap-4 lg:max-w-xs lg:flex-1 xl:max-w-sm">
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="text-base font-semibold">{t.title}</h1>
+            {!inRun && (
+              <Link href="/symbols/stats" className={`text-sm ${LINK_CLASS}`}>
+                {t.statsLink}
+              </Link>
+            )}
+          </div>
+          {!inRun && <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.intro}</p>}
+        </div>
+
+        {phase === 'loading' && (
+          <p className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+            <Spinner /> {t.loading}
+          </p>
+        )}
+
+        {phase === 'over' && endReason && (
+          <Card>
+            <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+              {
+                {
+                  finished: t.finished,
+                  streak: t.streakOver,
+                  exhausted: t.exhausted,
+                  stopped: t.stopped,
+                }[endReason]
+              }
+            </p>
+            {endReason === 'stopped' && (
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stoppedNotSaved}</p>
+            )}
+            <p className="text-3xl font-semibold tabular-nums">{score}</p>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              {t.correct(correct, answered)}
+            </p>
+            {newBest ? (
+              <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                {t.newBest}
+              </p>
+            ) : (
+              best !== undefined && (
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.best(best)}</p>
+              )
+            )}
+            {saveError && (
+              <ErrorText>
+                {saveError}{' '}
+                <button
+                  onClick={() => lastRunRef.current && save(lastRunRef.current)}
+                  className="font-medium underline"
+                >
+                  {t.retrySave}
+                </button>
+              </ErrorText>
+            )}
+          </Card>
+        )}
+
+        {/* After a streak, the miss that ended it stays up. */}
+        {question && (running || (endReason === 'streak' && revealed)) && (
+          <Card className="gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+              <span>{t.question(index + 1, total)}</span>
+              <span className="tabular-nums">
+                {t.score}: {score}
+              </span>
+            </div>
+            <SideToMove color={sideToMove} />
+            <p className="text-sm font-medium">{question.move ? t.promptRate : t.promptEval}</p>
+            {question.move && (
+              <p className="text-lg font-semibold">
+                <PieceMoveLabel san={question.move.san} />
+              </p>
+            )}
+            <div className="flex flex-col gap-1">
+              {question.choices.map((choice) => {
+                const isAnswer = revealed && choice === question.answer
+                const isWrongGuess = revealed && choice === guess && choice !== question.answer
+                return (
+                  <button
+                    key={choice}
+                    type="button"
+                    onClick={() => answer(choice)}
+                    disabled={revealed}
+                    className={`flex items-center gap-2 rounded-md border px-2 py-1 text-left text-sm leading-tight ${
+                      isAnswer
+                        ? 'border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-900/30'
+                        : isWrongGuess
+                          ? 'border-rose-600 bg-rose-50 dark:border-rose-500 dark:bg-rose-900/30'
+                          : 'border-zinc-300 bg-white hover:bg-zinc-100 disabled:hover:bg-white dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:disabled:hover:bg-zinc-900'
+                    }`}
+                  >
+                    <span className="w-7 shrink-0 text-center font-bold">{symbolOf(choice)}</span>
+                    <span className="min-w-0 flex-1">{t.choices[choice]}</span>
+                  </button>
+                )
+              })}
+            </div>
+            {revealed && grade && (
+              <Reveal question={question} grade={grade} onNext={running ? next : undefined} />
+            )}
+            {running && !revealed && (
+              <p className="hidden text-xs text-zinc-500 lg:block">{t.keyboardHint}</p>
+            )}
+          </Card>
+        )}
+
+        {!inRun && (
+          <fieldset className="flex flex-col gap-3">
+            <Segmented
+              label={t.modeLabel}
+              options={SYMBOL_MODES.map((id) => ({ id, label: t.modes[id] }))}
+              selected={mode}
+              onSelect={(id) => changeSettings(() => setMode(id))}
+              help={`${t.modeHelp[mode]} ${t.scoringHelp[mode]}`}
+            />
+            <Segmented
+              label={t.formatLabel}
+              options={SYMBOL_FORMATS.map((id) => ({ id, label: t.formats[id] }))}
+              selected={format}
+              onSelect={(id) => changeSettings(() => setFormat(id))}
+              help={t.formatHelp[format]}
+            />
+            {format === 'set' && (
+              <Segmented
+                label={t.setSizeLabel}
+                options={SYMBOL_SET_SIZES.map((n) => ({ id: String(n), label: t.setSize(n) }))}
+                selected={String(setSize)}
+                onSelect={(id) => changeSettings(() => setSetSize(Number(id)))}
+              />
+            )}
+          </fieldset>
+        )}
+
+        {phase === 'idle' && best !== undefined && (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.best(best)}</p>
+        )}
+        {loadError && (
+          <ErrorText>
+            {loadError}{' '}
+            {loadError === t.noQuestions && (
+              <Link href="/games" className="font-medium underline">
+                {t.analyzeGames}
+              </Link>
+            )}
+          </ErrorText>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          {inRun ? (
+            <button
+              onClick={() => finish('stopped', { score, answered, correct })}
+              className={buttonClass()}
+            >
+              {t.stop}
+            </button>
+          ) : (
+            <button onClick={start} className={buttonClass({ variant: 'primary' })}>
+              {phase === 'over' ? t.playAgain : t.start}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** After an answer: the grade, the right symbol and what it means, the evals and the engine's move. */
+/** `onNext` is left out once the run is over. */
+function Reveal({
+  question,
+  grade,
+  onNext,
+}: {
+  question: SymbolQuestion
+  grade: SymbolGrade
+  onNext?: () => void
+}) {
+  const s = getStrings()
+  const t = s.symbols
+  const symbol = symbolOf(question.answer)
+  const meaning = [...s.annotations.moves, ...s.annotations.positions].find((entry) =>
+    entry.symbol.split(' / ').includes(symbol),
+  )
+  const before = toEval(question.evalBefore)
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
+      {/* Next sits beside the grade, so it's in view however long the card gets. */}
+      <div className="flex items-center justify-between gap-2">
+        <p className={`font-semibold ${GRADE_CLASS[grade]}`}>{t.grades[grade]}</p>
+        {onNext && (
+          <button onClick={onNext} className={buttonClass({ variant: 'primary', size: 'sm' })}>
+            {t.next}
+          </button>
+        )}
+      </div>
+      <p>
+        {t.answerWas} <span className="font-bold">{symbol}</span> {t.choices[question.answer]}
+      </p>
+      {meaning && <p className="text-xs text-zinc-600 dark:text-zinc-400">{meaning.body}</p>}
+      <p className="text-xs text-zinc-600 dark:text-zinc-400">
+        {question.evalAfter
+          ? t.evalChange(
+              `${evalSymbol(before)} ${formatEval(before)}`,
+              `${evalSymbol(question.evalAfter)} ${formatEval(toEval(question.evalAfter))}`,
+            )
+          : `${t.evalIs(formatEval(before))} · ${describeEval(before)}`}
+      </p>
+      {question.bestMove && (
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          {t.engineBest} <PieceMoveLabel san={question.bestMove.san} />
+        </p>
+      )}
+      <Link
+        href={`/games/${question.gameId}?ply=${question.ply}`}
+        target="_blank"
+        className={`text-xs ${LINK_CLASS}`}
+      >
+        {t.openGame}
+      </Link>
+    </div>
+  )
+}
