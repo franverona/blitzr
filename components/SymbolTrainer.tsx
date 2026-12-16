@@ -385,6 +385,10 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
                 </button>
               </ErrorText>
             )}
+            {/* Up here, since the last question and the settings below can push the sidebar past the fold. */}
+            <button onClick={start} className={`self-start ${buttonClass({ variant: 'primary' })}`}>
+              {t.playAgain}
+            </button>
           </Card>
         )}
 
@@ -485,20 +489,24 @@ export function SymbolTrainer({ initialBests }: { initialBests: Record<string, n
           </ErrorText>
         )}
 
-        <div className="flex flex-wrap gap-2">
-          {inRun ? (
+        {inRun ? (
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={() => finish('stopped', { score, answered, correct })}
               className={buttonClass()}
             >
               {t.stop}
             </button>
-          ) : (
-            <button onClick={start} className={buttonClass({ variant: 'primary' })}>
-              {phase === 'over' ? t.playAgain : t.start}
-            </button>
-          )}
-        </div>
+          </div>
+        ) : (
+          phase === 'idle' && (
+            <div className="flex flex-wrap gap-2">
+              <button onClick={start} className={buttonClass({ variant: 'primary' })}>
+                {t.start}
+              </button>
+            </div>
+          )
+        )}
       </div>
     </div>
   )
