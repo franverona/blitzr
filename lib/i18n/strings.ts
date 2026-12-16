@@ -127,6 +127,7 @@ const en = {
     visionNone: 'No runs yet: a few minutes a day to read the board faster.',
     visionTry: 'Try it',
     visionTrain: 'Train',
+    symbolsNone: 'No runs yet: learn to read ?!, ?? and ± from your own games.',
     noWeakSpot: 'No blunders in analyzed games this week.',
     repertoireLabel: 'Repertoire',
     repertoireDeviations: (deviated: number, considered: number) =>
@@ -1307,6 +1308,7 @@ const es: Strings = {
     visionNone: 'Aún no hay rondas: unos minutos al día para leer el tablero más rápido.',
     visionTry: 'Pruébalo',
     visionTrain: 'Entrenar',
+    symbolsNone: 'Aún no hay rondas: aprende a leer ?!, ?? y ± con tus propias partidas.',
     noWeakSpot: 'Ningún error en las partidas analizadas esta semana.',
     repertoireLabel: 'Repertorio',
     repertoireDeviations: (deviated: number, considered: number) =>

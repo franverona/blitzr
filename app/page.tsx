@@ -7,6 +7,7 @@ import { MiniBoard } from '@/components/MiniBoard'
 import { SideToMove } from '@/components/SideToMove'
 import { ResultBadge } from '@/components/ResultBadge'
 import {
+  AnnotationIcon,
   EyeIcon,
   FlagIcon,
   FlameIcon,
@@ -36,7 +37,8 @@ const mutedClassName = 'text-sm text-zinc-600 dark:text-zinc-400'
 export default async function TodayPage() {
   const s = getStrings()
   const today = await getTodaySummary()
-  const { drill, accuracy, results, weakSpot, lastGame, repertoire, puzzles, vision } = today
+  const { drill, accuracy, results, weakSpot, lastGame, repertoire, puzzles, vision, symbols } =
+    today
   const lossCount = today.losses.reduce((sum, l) => sum + l.count, 0)
   const puzzle = puzzles.nextId === null ? undefined : getMateProblem(puzzles.nextId)
   const orientation = getTrainingOrientation(
@@ -470,6 +472,38 @@ export default async function TodayPage() {
                 </>
               ) : (
                 <p className={mutedClassName}>{s.today.visionNone}</p>
+              )}
+            </FocusRow>
+
+            <FocusRow
+              icon={<AnnotationIcon className="size-4" />}
+              tone="accent"
+              label={s.symbols.title}
+              action={{
+                href: '/symbols',
+                label: symbols ? s.today.visionTrain : s.today.visionTry,
+              }}
+            >
+              {symbols ? (
+                <>
+                  <p className="text-sm font-medium">{s.symbols.modes[symbols.mostPlayed.mode]}</p>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                    {s.symbols.formats[symbols.mostPlayed.format]}
+                    {symbols.mostPlayed.setSize !== null &&
+                      ` · ${symbols.mostPlayed.setSize}`} ·{' '}
+                    {s.today.visionBest(symbols.mostPlayed.best ?? 0, symbols.mostPlayed.runs)}
+                  </p>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                    {s.today.visionLastRun(
+                      new Intl.RelativeTimeFormat(getLocale(), { numeric: 'auto' }).format(
+                        -symbols.daysSinceLastRun,
+                        'day',
+                      ),
+                    )}
+                  </p>
+                </>
+              ) : (
+                <p className={mutedClassName}>{s.today.symbolsNone}</p>
               )}
             </FocusRow>
           </ul>
