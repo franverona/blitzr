@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import { evalSymbol, whiteToMove, type EvalSymbol } from './analysis'
 import { findGoodMoves, summarizeMoveQuality, type MoveQualityTier } from './moveQuality'
 import { buildPositions } from './positions'
-import type { PositionEval, SymbolFormat, SymbolMode } from './types'
+import type { Game, PositionEval, SymbolFormat, SymbolMode } from './types'
 
 export const SYMBOL_MODES: readonly SymbolMode[] = ['rate', 'eval']
 export const SYMBOL_FORMATS: readonly SymbolFormat[] = ['set', 'streak']
@@ -66,6 +66,15 @@ export interface SymbolSource {
   initialFen: string
   movesSan: string[]
   evals: PositionEval[]
+}
+
+/** A game as questions' source, or null with no moves or no analysis covering every ply. */
+export function toSymbolSource(
+  game: Pick<Game, 'id' | 'initialFen' | 'movesSan'>,
+  evals: PositionEval[] | undefined,
+): SymbolSource | null {
+  if (!game.movesSan || !evals || evals.length !== game.movesSan.length + 1) return null
+  return { gameId: game.id, initialFen: game.initialFen, movesSan: game.movesSan, evals }
 }
 
 type Score = Pick<PositionEval, 'cp' | 'mate'>

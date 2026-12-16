@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 import { saveGameAnalysis } from '@/app/actions'
 import { getStrings } from '@/lib/i18n/strings'
 import { buildGameStory, type TurningPoint } from '@/lib/gameStory'
@@ -130,6 +131,25 @@ export function MoveQualityLink() {
         </span>
       </button>
       <MoveQualityPanel id={panelId} open={open} onClose={() => setOpen(false)} />
+    </>
+  )
+}
+
+/** Once the game is analyzed, a `/symbols` quiz on its positions. */
+export function SymbolsQuizLink({ gameId }: { gameId: string }) {
+  const { analysis } = useAnalysisContext()
+  const t = getStrings().symbols
+  if (!analysis) return null
+  return (
+    <>
+      {' · '}
+      <Link
+        href={`/symbols?game=${encodeURIComponent(gameId)}`}
+        title={t.gameLinkTitle}
+        className={LINK_CLASS}
+      >
+        {t.gameLink}
+      </Link>
     </>
   )
 }

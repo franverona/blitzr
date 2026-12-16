@@ -14,6 +14,7 @@ import {
   GameAnalysisProvider,
   GameStoryPanel,
   MoveQualityLink,
+  SymbolsQuizLink,
 } from '@/components/GameAnalysisPanel'
 import { LiveAnalysisPanel } from '@/components/LiveAnalysisPanel'
 import { PlayerAvatar } from '@/components/PlayerAvatar'
@@ -310,6 +311,9 @@ function GameHeader({
         )}
         <OpeningLine game={game} />
         {game.movesSan && <MoveQualityLink />}
+        {game.movesSan && !game.practiceOf && isStandardChess(game) && (
+          <SymbolsQuizLink gameId={game.id} />
+        )}
         {!isCoachGame && game.url && (
           <>
             {' · '}

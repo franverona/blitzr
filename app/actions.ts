@@ -95,7 +95,9 @@ import {
   SYMBOL_MAX_BATCH,
   SYMBOL_MODES,
   chooseSymbolQuestions,
+  toSymbolSource,
   type SymbolQuestion,
+  type SymbolSource,
 } from '@/lib/symbols'
 import {
   buildSymbolConfusion,
@@ -1124,23 +1126,52 @@ export async function resetVisionStats(): Promise<ActionResult> {
   return { ok: true }
 }
 
-/** /symbols questions from every analyzed standard game, skipping `excludeKeys` already asked. */
+/** One game's symbols source: a standard, non-practice game analyzed in full. */
+async function symbolGameSource(
+  gameId: unknown,
+): Promise<{ game: Game; source: SymbolSource | null } | null> {
+  if (typeof gameId !== 'string' || gameId === '') return null
+  const game = await getRepository().getGame(gameId)
+  if (!game || game.practiceOf || !isStandardChess(game)) return null
+  return { game, source: toSymbolSource(game, (await getGameAnalysis(gameId))?.evals) }
+}
+
+/** The game a `/symbols?game=` quiz is on, or why it can't be quizzed. */
+export async function getSymbolQuizGame(
+  gameId: unknown,
+): Promise<
+  | { ok: true; game: Pick<Game, 'id' | 'whiteUsername' | 'blackUsername' | 'endTime'> }
+  | { ok: false; error: string; gameId?: string }
+> {
+  const t = getStrings().symbols
+  const found = await symbolGameSource(gameId)
+  if (!found) return { ok: false, error: t.gameNotFound }
+  const { game, source } = found
+  if (!source) return { ok: false, error: t.gameNotAnalyzed, gameId: game.id }
+  const { id, whiteUsername, blackUsername, endTime } = game
+  return { ok: true, game: { id, whiteUsername, blackUsername, endTime } }
+}
+
+/**
+ * /symbols questions from every analyzed standard game, or only `gameId`'s, skipping
+ * `excludeKeys` already asked.
+ */
 export async function getSymbolQuestions(
   mode: SymbolMode,
   count: number,
   excludeKeys: string[],
+  gameId?: string,
 ): Promise<SymbolQuestion[]> {
   const safeMode = SYMBOL_MODES.includes(mode) ? mode : 'rate'
   const safeCount = Number.isInteger(count) ? Math.min(Math.max(count, 1), SYMBOL_MAX_BATCH) : 1
   const exclude = Array.isArray(excludeKeys) ? excludeKeys.filter((k) => typeof k === 'string') : []
+  if (gameId !== undefined) {
+    const source = (await symbolGameSource(gameId))?.source
+    return source ? chooseSymbolQuestions([source], safeMode, safeCount, exclude) : []
+  }
   const [games, analyses] = await Promise.all([cachedStandardGames(), cachedListAllGameAnalyses()])
   const evalsById = new Map(analyses.map((a) => [a.gameId, a.evals]))
-  const sources = games.flatMap((g) => {
-    const evals = evalsById.get(g.id)
-    return g.movesSan && evals
-      ? [{ gameId: g.id, initialFen: g.initialFen, movesSan: g.movesSan, evals }]
-      : []
-  })
+  const sources = games.flatMap((g) => toSymbolSource(g, evalsById.get(g.id)) ?? [])
   return chooseSymbolQuestions(sources, safeMode, safeCount, exclude)
 }
 
