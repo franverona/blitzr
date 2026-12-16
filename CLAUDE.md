@@ -244,8 +244,10 @@ replaying one game would inflate bests.
 
 English and Spanish via `NEXT_PUBLIC_LOCALE` (rebuild to change). `es` is typed against
 `typeof en`, so missing keys fail `tsc`. SAN, square names and `ecoName` are never translated in
-data; only `PieceMoveLabel` shows localized piece letters (`localizeSan()`), when the "Letters"
-notation setting is on, and `/vision`'s move prompts always do.
+data; only display localizes piece letters (`localizeSan()`), when the "Letters" notation setting
+is on: `PieceMoveLabel` for a lone move, `useFormatSan()` for SAN inside text (the "better was"
+line, its plan, the game summary), which `describeBetterMove()` takes as `formatSan`. So
+`/blunders` gets `fenBefore` and builds that line client-side. `/vision`'s move prompts always do.
 User-facing errors come from the dictionary, and Server Actions **return** them
 (`{ ok: false, error }`) rather than throw, since Next redacts thrown messages in production.
 

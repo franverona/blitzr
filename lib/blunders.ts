@@ -16,7 +16,7 @@ import { gamePhase, type GamePhase } from './material'
 import { openingFamilyLabel, openingFamilyLabels } from './openings'
 import { buildPositions } from './positions'
 import { describeMove, pieceName, splitSanPiece } from './san'
-import { describeBetterMove, detectBlunderReason } from './tactics'
+import { detectBlunderReason } from './tactics'
 import type {
   BlunderGroupStat,
   BlunderRateStat,
@@ -30,7 +30,7 @@ import type {
 const WORST_LIST_SIZE = 10
 
 /** Descriptions are only computed for the entries that make the worst list. */
-type BlunderCandidate = Omit<WorstBlunder, 'moveDescription' | 'reason' | 'betterMove'>
+type BlunderCandidate = Omit<WorstBlunder, 'moveDescription' | 'reason' | 'fenBefore'>
 
 interface GroupAcc {
   label: string
@@ -250,16 +250,7 @@ export function buildBlunderStats(
         positions && game
           ? detectBlunderReason(positions[entry.ply - 1], positions[entry.ply], game.myColor)
           : null,
-      betterMove:
-        positions && game
-          ? describeBetterMove(
-              positions[entry.ply - 1],
-              entry.moveSan,
-              entry.evalBefore.bestMove,
-              game.myColor,
-              locale,
-            )
-          : null,
+      fenBefore: positions ? positions[entry.ply - 1] : null,
     }
   })
 

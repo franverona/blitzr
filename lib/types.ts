@@ -317,8 +317,8 @@ export interface WorstBlunder {
   moveDescription: string
   /** null when no simple tactical pattern explains it. */
   reason: BlunderReason | null
-  /** null if there's no suggestion or it matches the move played. */
-  betterMove: string | null
+  /** The position the blunder was played from; null if the game's moves don't replay. */
+  fenBefore: string | null
 }
 
 export interface GameAccuracy {

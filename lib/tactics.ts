@@ -440,27 +440,34 @@ export function explainBestMove(
   return null
 }
 
-function formatPlan(bestLine: string[] | undefined): string | null {
+function formatPlan(
+  bestLine: string[] | undefined,
+  formatSan: (san: string) => string,
+): string | null {
   if (!bestLine || bestLine.length === 0) return null
-  return `Plan: ${bestLine.join(' ')}.`
+  return `Plan: ${bestLine.map(formatSan).join(' ')}.`
 }
 
 /** The full "better was ..." text; null if there's no suggestion or it
- *  matches the move played. */
+ *  matches the move played. `formatSan` writes its moves (e.g. `localizeSan`). */
 export function describeBetterMove(
   fenBefore: string,
   moveSan: string,
   bestMove: BestMove | null,
   moverColor: MyColor,
-  locale: Locale = getLocale(),
+  {
+    locale = getLocale(),
+    formatSan = (san) => san,
+  }: { locale?: Locale; formatSan?: (san: string) => string } = {},
 ): string | null {
   if (!bestMove || bestMove.san === moveSan) return null
   const description = describeMove(fenBefore, bestMove.san, locale)
   const clauses = [
     explainBestMove(fenBefore, bestMove.san, moverColor, locale),
-    formatPlan(bestMove.bestLine),
+    formatPlan(bestMove.bestLine, formatSan),
   ].filter((clause): clause is string => Boolean(clause))
+  const san = formatSan(bestMove.san)
   return clauses.length
-    ? `${bestMove.san} (${description}) — ${clauses.join(' ')}`
-    : `${bestMove.san} (${description})`
+    ? `${san} (${description}) — ${clauses.join(' ')}`
+    : `${san} (${description})`
 }

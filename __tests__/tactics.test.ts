@@ -12,6 +12,7 @@ import {
   explainBestMove,
 } from '@/lib/tactics'
 import type { BestMove } from '@/lib/types'
+import { localizeSan } from '@/lib/san'
 
 describe('detectFork', () => {
   it('flags a piece newly attacking 2+ enemy pieces at once', () => {
@@ -473,9 +474,22 @@ describe('describeBetterMove', () => {
         'Kg2',
         { from: 'a1', to: 'a5', san: 'Ra5', bestLine: [] },
         'white',
-        'es',
+        { locale: 'es' },
       ),
     ).toBe('Ra5 (Torre a a5)')
+  })
+
+  it('writes the suggestion and its plan with formatSan', () => {
+    const before = '7k/8/8/8/8/8/8/R6K w - - 0 1'
+    expect(
+      describeBetterMove(
+        before,
+        'Kg2',
+        { from: 'a1', to: 'a5', san: 'Ra5', bestLine: ['Kg8', 'Ra7'] },
+        'white',
+        { locale: 'es', formatSan: (san) => localizeSan(san, 'es') },
+      ),
+    ).toBe('Ta5 (Torre a a5) — Plan: Rg8 Ta7.')
   })
 
   it('omits the plan clause for a game_analysis row saved before bestLine existed', () => {

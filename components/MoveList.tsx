@@ -11,7 +11,7 @@ import type { Blunder, MyColor, PositionEval } from '@/lib/types'
 import { AnnotationLegend } from './AnnotationLegend'
 import { MoveQualityBadge, type BadMoveTier, type MoveGlyph } from './MoveQualityBadge'
 import { MoveSequence } from './MoveSequence'
-import { PieceMoveLabel } from './PieceMoveLabel'
+import { PieceMoveLabel, useFormatSan } from './PieceMoveLabel'
 import { PlanBoardButton } from './PlanBoard'
 
 interface MoveEntry {
@@ -62,9 +62,14 @@ function BlunderDetail({
   const bestMove = blunder.evalBefore.bestMove
   // The dialog title keeps the plan sentence; the inline text drops it since
   // MoveSequence below already shows the line.
-  const betterMove = describeBetterMove(fenBefore, blunder.moveSan, bestMove, myColor)
+  const formatSan = useFormatSan()
+  const betterMove = describeBetterMove(fenBefore, blunder.moveSan, bestMove, myColor, {
+    formatSan,
+  })
   const betterMoveHead = bestMove
-    ? describeBetterMove(fenBefore, blunder.moveSan, { ...bestMove, bestLine: [] }, myColor)
+    ? describeBetterMove(fenBefore, blunder.moveSan, { ...bestMove, bestLine: [] }, myColor, {
+        formatSan,
+      })
     : null
 
   return (
