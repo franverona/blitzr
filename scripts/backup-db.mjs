@@ -1,9 +1,11 @@
 // `pnpm backup`: copies blitzr.db into backups/ in the data dir (BLITZR_DATA_DIR, else data/)
-// with SQLite's online backup API, so it's consistent even while Blitzr is running.
+// with SQLite's online backup API, so it's consistent even while Blitzr is running, then keeps
+// only the newest BLITZR_BACKUPS_KEEP (default 10) of them.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Database from 'better-sqlite3'
+import { backupStamp, pruneBackups } from '../lib/backups.ts'
 import { dataDir as getDataDir } from '../lib/dataDir.ts'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -21,10 +23,17 @@ if (!fs.existsSync(src)) {
 
 const destDir = path.join(dataDir, 'backups')
 fs.mkdirSync(destDir, { recursive: true })
-const dest = path.join(destDir, `blitzr-${new Date().toISOString().replace(/[:.]/g, '-')}.db`)
+const name = `blitzr-${backupStamp(new Date())}.db`
+const dest = path.join(destDir, name)
 
 const db = new Database(src, { readonly: true, fileMustExist: true })
 await db.backup(dest)
 db.close()
 const relative = path.relative(process.cwd(), dest)
 console.log(`Backed up to ${relative.startsWith('..') ? dest : relative}`)
+const pruned = pruneBackups(destDir, 'manual', name)
+if (pruned.length > 0) {
+  console.log(
+    `Deleted ${pruned.length} older backup${pruned.length === 1 ? '' : 's'}: ${pruned.join(', ')}`,
+  )
+}

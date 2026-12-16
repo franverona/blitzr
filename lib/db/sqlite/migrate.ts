@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { Kysely, sql } from 'kysely'
+import { backupStamp, pruneBackups } from '../../backups'
 import type { DbSchema } from '../types'
 
 // Caches the in-flight promise so concurrent first calls share one run;
@@ -274,14 +275,22 @@ async function runMigrations(db: Kysely<DbSchema>): Promise<void> {
   if (variants.rows.length > 0) await alter(sql`DELETE FROM games WHERE rules <> 'chess'`)
 }
 
-/** Copies the database to `backups/pre-migration-<time>.db` next to it; no-op in memory. */
+/**
+ * Copies the database to `backups/pre-migration-<time>.db` next to it, dropping the oldest such
+ * copies past `BLITZR_BACKUPS_KEEP`; no-op in memory.
+ */
 async function backupBeforeMigration(db: Kysely<DbSchema>): Promise<void> {
   const { rows } = await sql<{ name: string; file: string }>`PRAGMA database_list`.execute(db)
   const file = rows.find((r) => r.name === 'main')?.file
   if (!file) return
   const dir = path.join(path.dirname(file), 'backups')
   fs.mkdirSync(dir, { recursive: true })
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  const name = `pre-migration-${backupStamp(new Date())}.db`
   // VACUUM INTO writes a consistent copy that includes the WAL.
-  await sql`VACUUM INTO ${path.join(dir, `pre-migration-${stamp}.db`)}`.execute(db)
+  await sql`VACUUM INTO ${path.join(dir, name)}`.execute(db)
+  try {
+    pruneBackups(dir, 'pre-migration', name)
+  } catch (err) {
+    console.error(err)
+  }
 }
