@@ -407,15 +407,19 @@ export type VisionMode = 'squares' | 'piece' | 'game' | 'middlegame'
 export type VisionTimeMode = 'time' | 'streak'
 /** `both` (squares and piece modes only): each prompt picks a side at random. */
 export type VisionSide = 'white' | 'black' | 'both'
+/** `click`: the prompt names a square, found on the board; `type`: the board shows it, its name is
+ *  typed. */
+export type VisionAnswer = 'click' | 'type'
 
 export interface VisionRunInput {
   mode: VisionMode
+  answer: VisionAnswer
   side: VisionSide
   timeMode: VisionTimeMode
   score: number
   mistakes: number
   durationMs: number
-  /** Squares and piece modes: the square asked for, once per miss. Empty in game modes. */
+  /** The square asked for, once per miss. Empty in game modes, unless typing. */
   missedSquares: VisionMissedSquare[]
 }
 
@@ -433,6 +437,7 @@ export interface VisionRun extends Omit<VisionRunInput, 'missedSquares'> {
 /** One missed square, with the mode of the run it was missed in. */
 export interface VisionMiss extends VisionMissedSquare {
   mode: VisionMode
+  answer: VisionAnswer
 }
 
 /** /symbols: rate a played move (`!` … `??`) or evaluate a position (`=` … `+−`). */

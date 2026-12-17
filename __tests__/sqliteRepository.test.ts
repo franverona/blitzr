@@ -496,6 +496,7 @@ describe('SqliteGameRepository vision runs', () => {
   it('stores runs and lists them oldest first', async () => {
     await repo.addVisionRun({
       mode: 'squares',
+      answer: 'click',
       side: 'both',
       timeMode: 'time',
       score: 12,
@@ -508,29 +509,40 @@ describe('SqliteGameRepository vision runs', () => {
     })
     await repo.addVisionRun({
       mode: 'game',
+      answer: 'type',
       side: 'black',
       timeMode: 'streak',
       score: 7,
       mistakes: 1,
       durationMs: 41000,
-      missedSquares: [],
+      missedSquares: [{ square: 'f3', color: 'black' }],
     })
     const runs = await repo.listVisionRuns()
     expect(runs).toMatchObject([
       {
         mode: 'squares',
+        answer: 'click',
         side: 'both',
         timeMode: 'time',
         score: 12,
         mistakes: 2,
         durationMs: 30000,
       },
-      { mode: 'game', side: 'black', timeMode: 'streak', score: 7, mistakes: 1, durationMs: 41000 },
+      {
+        mode: 'game',
+        answer: 'type',
+        side: 'black',
+        timeMode: 'streak',
+        score: 7,
+        mistakes: 1,
+        durationMs: 41000,
+      },
     ])
     expect(Date.parse(runs[0].createdAt)).not.toBeNaN()
     expect(await repo.listVisionMisses()).toEqual([
-      { mode: 'squares', square: 'e4', color: 'white' },
-      { mode: 'squares', square: 'a1', color: 'black' },
+      { mode: 'squares', answer: 'click', square: 'e4', color: 'white' },
+      { mode: 'squares', answer: 'click', square: 'a1', color: 'black' },
+      { mode: 'game', answer: 'type', square: 'f3', color: 'black' },
     ])
   })
 })
@@ -579,6 +591,7 @@ describe('SqliteGameRepository.resetVisionRuns', () => {
   it('deletes every run and its misses', async () => {
     await repo.addVisionRun({
       mode: 'piece',
+      answer: 'click',
       side: 'white',
       timeMode: 'streak',
       score: 3,

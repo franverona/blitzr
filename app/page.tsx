@@ -32,6 +32,7 @@ import { FocusRow } from '@/components/FocusRow'
 import { KnightIcon } from '@/components/KnightIcon'
 import { PageHeader } from '@/components/PageHeader'
 import { buttonClass, LINK_CLASS, type Tone } from '@/components/styles'
+import { visionModeName } from '@/lib/visionStats'
 
 const mutedClassName = 'text-sm text-zinc-600 dark:text-zinc-400'
 export default async function TodayPage() {
@@ -454,7 +455,9 @@ export default async function TodayPage() {
             >
               {vision ? (
                 <>
-                  <p className="text-sm font-medium">{s.vision.modes[vision.mostPlayed.mode]}</p>
+                  <p className="text-sm font-medium">
+                    {visionModeName(vision.mostPlayed.mode, vision.mostPlayed.answer)}
+                  </p>
                   <p className="text-xs text-zinc-600 dark:text-zinc-400">
                     {s.vision.timeModes[vision.mostPlayed.timeMode]}
                     {vision.mostPlayed.timeLimitMs !== null &&

@@ -1,12 +1,13 @@
 import { Chess } from 'chess.js'
 import type { PieceSymbol } from 'chess.js'
 import { START_FEN, startsFromStandardPosition } from './positions'
-import type { Game, VisionMode, VisionSide, VisionTimeMode } from './types'
+import type { Game, VisionAnswer, VisionMode, VisionSide, VisionTimeMode } from './types'
 
 type Random = () => number
 type Color = 'white' | 'black'
 
 export const VISION_MODES: readonly VisionMode[] = ['squares', 'piece', 'game', 'middlegame']
+export const VISION_ANSWERS: readonly VisionAnswer[] = ['click', 'type']
 export const VISION_TIME_MODES: readonly VisionTimeMode[] = ['time', 'streak']
 /** A time trial's length; a saved time trial's `durationMs` is exactly one of these. */
 export const VISION_TIME_LIMITS_MS: readonly number[] = [30_000, 60_000, 180_000]
@@ -23,6 +24,17 @@ const FILES = 'abcdefgh'
 
 export function isGameMode(mode: VisionMode): boolean {
   return mode === 'game' || mode === 'middlegame'
+}
+
+/** Whether a miss is a square, saved for the heatmap; a game mode's click miss is a move. */
+export function missesAreSquares(mode: VisionMode, answer: VisionAnswer): boolean {
+  return answer === 'type' || !isGameMode(mode)
+}
+
+/** Whether `input` names a square, case ignored; it's then lowercased. */
+export function parseSquareInput(input: string): string | null {
+  const square = input.trim().toLowerCase()
+  return /^[a-h][1-8]$/.test(square) ? square : null
 }
 
 /** A game is played from one side, so `both` is only for squares and piece modes. */

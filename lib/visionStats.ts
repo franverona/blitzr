@@ -1,10 +1,18 @@
-import type { VisionMiss, VisionMode, VisionRun, VisionTimeMode } from './types'
-import { VISION_MODES, VISION_TIME_LIMITS_MS } from './vision'
+import { getStrings } from './i18n/strings'
+import type { VisionAnswer, VisionMiss, VisionMode, VisionRun, VisionTimeMode } from './types'
+import { VISION_ANSWERS, VISION_MODES, VISION_TIME_LIMITS_MS, missesAreSquares } from './vision'
 
 const RECENT_RUNS = 10
 
+/** A mode's name: typing the square has its own, since the board shows what clicking asks for. */
+export function visionModeName(mode: VisionMode, answer: VisionAnswer): string {
+  const t = getStrings().vision
+  return (answer === 'type' ? t.typeModes : t.modes)[mode]
+}
+
 export interface VisionCategoryStats {
   mode: VisionMode
+  answer: VisionAnswer
   timeMode: VisionTimeMode
   /** A time trial's length; null for a streak. */
   timeLimitMs: number | null
@@ -19,10 +27,11 @@ export interface VisionCategoryStats {
 
 export function visionCategoryKey(
   mode: VisionMode,
+  answer: VisionAnswer,
   timeMode: VisionTimeMode,
   timeLimitMs: number | null,
 ): string {
-  return timeMode === 'time' ? `${mode}:time:${timeLimitMs}` : `${mode}:streak`
+  return timeMode === 'time' ? `${mode}:${answer}:time:${timeLimitMs}` : `${mode}:${answer}:streak`
 }
 
 const CATEGORIES: { timeMode: VisionTimeMode; timeLimitMs: number | null }[] = [
@@ -30,35 +39,50 @@ const CATEGORIES: { timeMode: VisionTimeMode; timeLimitMs: number | null }[] = [
   { timeMode: 'streak', timeLimitMs: null },
 ]
 
-/** One entry per mode × time trial length or streak, in display order, empty ones included.
- *  Time trials of different lengths aren't comparable, so each length is its own category. */
+/** One entry per mode × answer × time trial length or streak, in display order, empty ones
+ *  included. Time trials of different lengths aren't comparable, so each length is its own
+ *  category. */
 export function buildVisionStats(runs: readonly VisionRun[]): VisionCategoryStats[] {
   return VISION_MODES.flatMap((mode) =>
-    CATEGORIES.map(({ timeMode, timeLimitMs }) => {
-      const own = runs
-        .filter(
-          (r) =>
-            r.mode === mode &&
-            r.timeMode === timeMode &&
-            (timeMode === 'streak' || r.durationMs === timeLimitMs),
-        )
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-      const recent = own.slice(-RECENT_RUNS)
-      return {
-        mode,
-        timeMode,
-        timeLimitMs,
-        runs: own.length,
-        best: own.length > 0 ? Math.max(...own.map((r) => r.score)) : null,
-        last: own.at(-1)?.score ?? null,
-        recentAverage:
-          recent.length > 0
-            ? Math.round((recent.reduce((sum, r) => sum + r.score, 0) / recent.length) * 10) / 10
-            : null,
-        series: own.map((r) => ({ score: r.score, createdAt: r.createdAt })),
-      }
-    }),
+    VISION_ANSWERS.flatMap((answer) =>
+      CATEGORIES.map(({ timeMode, timeLimitMs }) =>
+        categoryStats(runs, mode, answer, timeMode, timeLimitMs),
+      ),
+    ),
   )
+}
+
+function categoryStats(
+  runs: readonly VisionRun[],
+  mode: VisionMode,
+  answer: VisionAnswer,
+  timeMode: VisionTimeMode,
+  timeLimitMs: number | null,
+): VisionCategoryStats {
+  const own = runs
+    .filter(
+      (r) =>
+        r.mode === mode &&
+        r.answer === answer &&
+        r.timeMode === timeMode &&
+        (timeMode === 'streak' || r.durationMs === timeLimitMs),
+    )
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const recent = own.slice(-RECENT_RUNS)
+  return {
+    mode,
+    answer,
+    timeMode,
+    timeLimitMs,
+    runs: own.length,
+    best: own.length > 0 ? Math.max(...own.map((r) => r.score)) : null,
+    last: own.at(-1)?.score ?? null,
+    recentAverage:
+      recent.length > 0
+        ? Math.round((recent.reduce((sum, r) => sum + r.score, 0) / recent.length) * 10) / 10
+        : null,
+    series: own.map((r) => ({ score: r.score, createdAt: r.createdAt })),
+  }
 }
 
 export interface VisionSummary {
@@ -85,13 +109,11 @@ export function visionSummary(runs: readonly VisionRun[], now: Date): VisionSumm
   return { daysSinceLastRun, mostPlayed }
 }
 
-/** Modes whose misses are squares; a game mode's miss is a move. */
-export const SQUARE_MISS_MODES = ['squares', 'piece'] as const satisfies readonly VisionMode[]
-export type SquareMissMode = (typeof SQUARE_MISS_MODES)[number]
 const MOST_MISSED_LIMIT = 5
 
 export interface MissedSquareStats {
-  mode: SquareMissMode
+  mode: VisionMode
+  answer: VisionAnswer
   /** The side the board was seen from; the squares sit elsewhere on a flipped board. */
   color: VisionMiss['color']
   total: number
@@ -102,26 +124,38 @@ export interface MissedSquareStats {
   mostMissed: { square: string; count: number }[]
 }
 
-/** One entry per square-miss mode and side, in display order, empty ones included. */
+/** Every mode × answer whose misses are squares, in display order. */
+export const SQUARE_MISS_CATEGORIES: readonly { mode: VisionMode; answer: VisionAnswer }[] =
+  VISION_MODES.flatMap((mode) =>
+    VISION_ANSWERS.filter((answer) => missesAreSquares(mode, answer)).map((answer) => ({
+      mode,
+      answer,
+    })),
+  )
+
+/** One entry per square-miss category and side, in display order, empty ones included. */
 export function buildMissedSquares(misses: readonly VisionMiss[]): MissedSquareStats[] {
-  return SQUARE_MISS_MODES.flatMap((mode) =>
-    (['white', 'black'] as const).map((color) => missedSquaresOf(misses, mode, color)),
+  return SQUARE_MISS_CATEGORIES.flatMap(({ mode, answer }) =>
+    (['white', 'black'] as const).map((color) => missedSquaresOf(misses, mode, answer, color)),
   )
 }
 
 function missedSquaresOf(
   misses: readonly VisionMiss[],
-  mode: SquareMissMode,
+  mode: VisionMode,
+  answer: VisionAnswer,
   color: VisionMiss['color'],
 ): MissedSquareStats {
   const counts: Record<string, number> = {}
   for (const m of misses)
-    if (m.mode === mode && m.color === color) counts[m.square] = (counts[m.square] ?? 0) + 1
+    if (m.mode === mode && m.answer === answer && m.color === color)
+      counts[m.square] = (counts[m.square] ?? 0) + 1
   const ranked = Object.entries(counts)
     .map(([square, count]) => ({ square, count }))
     .sort((a, b) => b.count - a.count || a.square.localeCompare(b.square))
   return {
     mode,
+    answer,
     color,
     total: ranked.reduce((sum, r) => sum + r.count, 0),
     counts,

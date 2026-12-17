@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Chessboard } from 'react-chessboard'
+import type { PieceSymbol } from 'chess.js'
 import { getVisionGame, saveVisionRun } from '@/app/actions'
 import { getStrings } from '@/lib/i18n/strings'
 import { legalDestinations, moveBetween } from '@/lib/legalMoves'
@@ -10,6 +11,7 @@ import { buildPositions, START_FEN } from '@/lib/positions'
 import { localizeSan, pieceName, type SanPiece } from '@/lib/san'
 import { BOARD_ANIMATION_DURATION_MS } from '@/lib/theme'
 import type {
+  VisionAnswer,
   VisionMissedSquare,
   VisionMode,
   VisionRunInput,
@@ -17,6 +19,7 @@ import type {
   VisionTimeMode,
 } from '@/lib/types'
 import {
+  VISION_ANSWERS,
   VISION_MAX_MISSED_SQUARES,
   VISION_MODES,
   VISION_TIME_LIMITS_MS,
@@ -24,6 +27,7 @@ import {
   isGameMode,
   matchesPrompt,
   movePrompt,
+  parseSquareInput,
   piecePromptFen,
   randomPiecePrompt,
   randomSquare,
@@ -33,7 +37,7 @@ import {
   type PiecePrompt,
   type VisionGameLine,
 } from '@/lib/vision'
-import { visionCategoryKey } from '@/lib/visionStats'
+import { visionCategoryKey, visionModeName } from '@/lib/visionStats'
 import { BoardCoordinates } from './BoardCoordinates'
 import { ViewFrom } from './ViewFrom'
 import { Card } from './Card'
@@ -76,6 +80,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   const boardId = useId()
 
   const [mode, setMode] = useState<VisionMode>('squares')
+  const [answerBy, setAnswerBy] = useState<VisionAnswer>('click')
   const [side, setSide] = useState<VisionSide>('white')
   const [timeMode, setTimeMode] = useState<VisionTimeMode>('time')
   const [timeLimitMs, setTimeLimitMs] = useState(VISION_TIME_LIMITS_MS[0])
@@ -118,6 +123,8 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   const running = phase === 'running'
   const inRun = running || phase === 'countdown'
   const gameMode = isGameMode(mode)
+  // The board shows the answer and it's typed, so the board itself takes no input.
+  const typing = answerBy === 'type'
   const userColor: Color = side === 'black' ? 'black' : 'white'
 
   function schedule(fn: () => void, ms: number) {
@@ -144,20 +151,24 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   const fen = game ? game.positions[game.ply] : null
   const turnColor: Color | null = fen ? (fen.split(' ')[1] === 'b' ? 'black' : 'white') : null
   const gameOver = game !== null && game.ply >= game.line.movesSan.length
-  const opponentToMove = gameMode && game !== null && !gameOver && turnColor !== userColor
+  // Typing names every move, both sides', so no move is the opponent's.
+  const opponentToMove =
+    gameMode && !typing && game !== null && !gameOver && turnColor !== userColor
+  // Typing shows the move already played, to name where it went.
+  const shownPly = game ? (typing && !gameOver ? game.ply + 1 : game.ply) : 0
 
   const movePromptNow: MovePrompt | null = useMemo(
     () =>
-      game && !gameOver && turnColor === userColor
+      game && !gameOver && (typing || turnColor === userColor)
         ? movePrompt(game.positions[game.ply], game.line.movesSan[game.ply])
         : null,
-    [game, gameOver, turnColor, userColor],
+    [game, gameOver, typing, turnColor, userColor],
   )
 
   const boardFen = gameMode
-    ? (fen ?? START_FEN)
+    ? (game?.positions[shownPly] ?? START_FEN)
     : prompt?.kind === 'piece'
-      ? piecePromptFen(prompt.piece)
+      ? piecePromptFen(typing ? { ...prompt.piece, from: prompt.piece.to } : prompt.piece)
       : EMPTY_FEN
   useMoveSound(mode === 'squares' ? EMPTY_FEN : boardFen)
 
@@ -165,20 +176,24 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     ? userColor
     : (prompt?.orientation ?? (side === 'black' ? 'black' : 'white'))
 
-  const lastMove = useMemo(
-    () =>
-      game && game.ply > 0
-        ? moveBetween(game.positions[game.ply - 1], game.positions[game.ply])
-        : null,
-    [game],
-  )
+  const lastMove = useMemo(() => {
+    if (!gameMode) {
+      return typing && prompt?.kind === 'piece'
+        ? { from: prompt.piece.from, to: prompt.piece.to }
+        : null
+    }
+    return game && shownPly > 0
+      ? moveBetween(game.positions[shownPly - 1], game.positions[shownPly])
+      : null
+  }, [gameMode, typing, prompt, game, shownPly])
 
   const locked = !running || feedback !== null || loadingGame || opponentToMove
+  const boardLocked = locked || typing
 
   const legalMoveMap = useMemo(() => {
-    if (!gameMode || !fen || !selectedSquare || locked) return new Map<string, boolean>()
+    if (!gameMode || !fen || !selectedSquare || boardLocked) return new Map<string, boolean>()
     return new Map(legalDestinations(fen, selectedSquare).map((m) => [m.to, m.isCapture]))
-  }, [gameMode, fen, selectedSquare, locked])
+  }, [gameMode, fen, selectedSquare, boardLocked])
 
   function nextPrompt() {
     const color = resolveSide(side)
@@ -300,6 +315,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     if (startedAtRef.current === 0) return
     const run: VisionRunInput = {
       mode,
+      answer: answerBy,
       side,
       timeMode,
       score: scoreRef.current,
@@ -309,7 +325,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       missedSquares: missedSquaresRef.current.slice(0, VISION_MAX_MISSED_SQUARES),
     }
     lastRunRef.current = run
-    const key = visionCategoryKey(mode, timeMode, timeLimitMs)
+    const key = visionCategoryKey(mode, answerBy, timeMode, timeLimitMs)
     const previousBest = bests[key]
     if (run.score > 0 && (previousBest === undefined || run.score > previousBest)) {
       setNewBest(true)
@@ -393,8 +409,23 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     )
   }
 
+  /** Typing: the square named for the square, piece or move shown. */
+  function submitSquare(typed: string) {
+    if (locked) return
+    const asked = gameMode
+      ? movePromptNow?.to
+      : prompt?.kind === 'square'
+        ? prompt.square
+        : prompt?.piece.to
+    if (!asked) return
+    const color = gameMode ? userColor : (prompt?.orientation ?? userColor)
+    const correct = typed === asked
+    setHitFlash(correct ? (f) => ({ square: asked, key: (f?.key ?? 0) + 1 }) : null)
+    answer(correct, { wrong: [typed], answer: [asked] }, { square: asked, color })
+  }
+
   function attemptGameMove(from: string, to: string, promotion?: PromotionPiece): boolean {
-    if (locked || !movePromptNow || !fen || from === to) return false
+    if (boardLocked || !movePromptNow || !fen || from === to) return false
     if (!promotion) {
       if (pendingPromotion) return false
       if (legalDestinations(fen, from).some((m) => m.to === to && m.isPromotion)) {
@@ -411,7 +442,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   }
 
   function attemptPieceMove(from: string, to: string): boolean {
-    if (locked || prompt?.kind !== 'piece' || from !== prompt.piece.from || from === to)
+    if (boardLocked || prompt?.kind !== 'piece' || from !== prompt.piece.from || from === to)
       return false
     setSelectedSquare(null)
     const correct = to === prompt.piece.to
@@ -438,7 +469,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   }
 
   function handleSquareClick({ square, piece }: { square: string; piece: unknown | null }) {
-    if (locked || pendingPromotion) return
+    if (boardLocked || pendingPromotion) return
     if (prompt?.kind === 'square') {
       if (boardColors.moveSounds) playMoveSound('move-self')
       const correct = square === prompt.square
@@ -477,31 +508,47 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   function changeMode(next: VisionMode) {
     setMode(next)
     if (!sidesFor(next).includes(side)) setSide('white')
+    resetToIdle()
+  }
+
+  function changeAnswer(next: VisionAnswer) {
+    setAnswerBy(next)
+    resetToIdle()
+  }
+
+  function resetToIdle() {
     setPhase('idle')
     setGame(null)
     setPrompt(null)
     setFeedback(null)
   }
 
-  const markedOrigin =
-    running && movePromptNow?.disambiguated && !feedback ? movePromptNow.from : null
-  const best = bests[visionCategoryKey(mode, timeMode, timeLimitMs)]
+  const markedOrigin = typing
+    ? running && prompt?.kind === 'square' && !feedback
+      ? prompt.square
+      : null
+    : running && movePromptNow?.disambiguated && !feedback
+      ? movePromptNow.from
+      : null
+  const best = bests[visionCategoryKey(mode, answerBy, timeMode, timeLimitMs)]
+  const marksSquares = !gameMode || typing
   const seconds = Math.ceil(remainingMs / 1000)
 
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-center">
       {/* lg+: 3.5rem ≈ chrome around the board (padding, coordinates). */}
       <div className="flex w-full max-w-160 shrink-0 flex-col gap-3 lg:max-w-[min(52rem,calc(100dvh-3.5rem))] xl:max-w-[min(56rem,calc(100dvh-3.5rem))] 2xl:max-w-[min(60rem,calc(100dvh-3.5rem))]">
-        <BoardCoordinates show={showCoords} orientation={orientation} className="w-full">
+        {/* Coordinates would give a typed answer away. */}
+        <BoardCoordinates show={showCoords && !typing} orientation={orientation} className="w-full">
           <div
-            className={`relative w-full overflow-hidden rounded shadow-lg ${gameMode ? '' : 'cursor-pointer'}`}
+            className={`relative w-full overflow-hidden rounded shadow-lg ${gameMode || typing ? '' : 'cursor-pointer'}`}
           >
             <Chessboard
               options={{
                 id: boardId,
                 position: boardFen,
                 boardOrientation: orientation,
-                allowDragging: !locked && mode !== 'squares' && !pendingPromotion,
+                allowDragging: !boardLocked && mode !== 'squares' && !pendingPromotion,
                 canDragPiece: ({ square }) =>
                   gameMode
                     ? pieceColorAt(fen, square ?? '') === userColor
@@ -517,13 +564,13 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
                     isWrongMove={feedback?.wrong.includes(square)}
                     isAnswer={feedback?.answer.includes(square) || square === hitFlash?.square}
                     isHintOrigin={square === markedOrigin}
-                    isLastMove={gameMode && (square === lastMove?.from || square === lastMove?.to)}
+                    isLastMove={square === lastMove?.from || square === lastMove?.to}
                   >
                     {children}
-                    {!gameMode && square === hitFlash?.square && (
+                    {marksSquares && square === hitFlash?.square && (
                       <SquareMark key={hitFlash.key} correct />
                     )}
-                    {!gameMode && feedback?.wrong.includes(square) && (
+                    {marksSquares && feedback?.wrong.includes(square) && (
                       <SquareMark correct={false} />
                     )}
                   </LegalMoveSquare>
@@ -578,6 +625,13 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
         {!inRun && (
           <>
             <fieldset className="flex flex-col gap-3">
+              <Segmented
+                label={t.answerLabel}
+                options={VISION_ANSWERS.map((id) => ({ id, label: t.answers[id] }))}
+                selected={answerBy}
+                onSelect={changeAnswer}
+                help={t.answerHelp[answerBy]}
+              />
               <label className="flex flex-col gap-1 text-sm">
                 <span className="font-medium">{t.modeLabel}</span>
                 <Select
@@ -587,11 +641,13 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
                 >
                   {VISION_MODES.map((m) => (
                     <option key={m} value={m}>
-                      {t.modes[m]}
+                      {visionModeName(m, answerBy)}
                     </option>
                   ))}
                 </Select>
-                <span className="text-zinc-600 dark:text-zinc-400">{t.modeHelp[mode]}</span>
+                <span className="text-zinc-600 dark:text-zinc-400">
+                  {(typing ? t.typeModeHelp : t.modeHelp)[mode]}
+                </span>
               </label>
               <Segmented
                 label={t.sideLabel}
@@ -628,14 +684,16 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
               )}
             </fieldset>
 
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={showCoords}
-                onChange={(e) => setShowCoords(e.target.checked)}
-              />
-              {t.showCoordinates}
-            </label>
+            {!typing && (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={showCoords}
+                  onChange={(e) => setShowCoords(e.target.checked)}
+                />
+                {t.showCoordinates}
+              </label>
+            )}
           </>
         )}
 
@@ -646,12 +704,14 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
             ) : (
               <PromptView
                 mode={mode}
+                typing={typing}
                 prompt={prompt}
                 movePrompt={movePromptNow}
                 loading={loadingGame}
                 opponentToMove={opponentToMove}
               />
             )}
+            {typing && running && <SquareInput readOnly={locked} onSubmit={submitSquare} />}
             {gameMode && game && !loadingGame && (
               <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 {game.line.gameId ? t.fromYourGames : t.generatedGame}
@@ -684,7 +744,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
             )}
             {endReason === 'streak' && feedback && (
               <p className="text-sm text-zinc-700 dark:text-zinc-300">
-                {t.correctWas(answerLabel(mode, prompt, movePromptNow))}
+                {t.correctWas(answerLabel(mode, typing, prompt, movePromptNow))}
               </p>
             )}
             {newBest ? (
@@ -765,21 +825,52 @@ function moveLabel(prompt: MovePrompt): string {
   return prompt.enPassant ? `${san} ${getStrings().vision.enPassant}` : san
 }
 
-function answerLabel(mode: VisionMode, prompt: Prompt | null, move: MovePrompt | null): string {
-  if (isGameMode(mode)) return move ? moveLabel(move) : ''
+function answerLabel(
+  mode: VisionMode,
+  typing: boolean,
+  prompt: Prompt | null,
+  move: MovePrompt | null,
+): string {
+  if (isGameMode(mode)) return move ? (typing ? move.to : moveLabel(move)) : ''
   if (prompt?.kind === 'square') return prompt.square
   if (prompt?.kind === 'piece') return prompt.piece.to
   return ''
 }
 
+/** "Ng1 → ?" in the locale's letters; a pawn has none. */
+function fromLabel(piece: PieceSymbol, from: string): string {
+  return `${localizeSan(`${piece === 'p' ? '' : piece.toUpperCase()}${from}`)} → ?`
+}
+
+function NamePrompt({ piece, color, from }: { piece: PieceSymbol; color: Color; from: string }) {
+  const t = getStrings().vision
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-xs tracking-wide text-zinc-600 uppercase dark:text-zinc-400">
+        {t.whereDidItGo}
+      </span>
+      <span className="inline-flex items-center gap-2 text-3xl font-semibold whitespace-nowrap tabular-nums">
+        <PieceGlyph
+          piece={piece.toUpperCase() as SanPiece | 'P'}
+          color={color}
+          className="size-10 shrink-0"
+        />
+        {fromLabel(piece, from)}
+      </span>
+    </div>
+  )
+}
+
 function PromptView({
   mode,
+  typing,
   prompt,
   movePrompt,
   loading,
   opponentToMove,
 }: {
   mode: VisionMode
+  typing: boolean
   prompt: Prompt | null
   movePrompt: MovePrompt | null
   loading: boolean
@@ -790,6 +881,9 @@ function PromptView({
     if (loading) return <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.loadingGame}</p>
     if (opponentToMove || !movePrompt) {
       return <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.opponentMoving}</p>
+    }
+    if (typing) {
+      return <NamePrompt piece={movePrompt.piece} color={movePrompt.color} from={movePrompt.from} />
     }
     const glyph = movePrompt.piece.toUpperCase() as SanPiece | 'P'
     return (
@@ -805,6 +899,28 @@ function PromptView({
     )
   }
   if (!prompt) return null
+  if (typing && prompt.kind === 'square') {
+    return (
+      <div className="flex flex-col gap-1">
+        <ViewFrom color={prompt.orientation} />
+        <span className="text-xs tracking-wide text-zinc-600 uppercase dark:text-zinc-400">
+          {t.nameTheSquare}
+        </span>
+      </div>
+    )
+  }
+  if (typing && prompt.kind === 'piece') {
+    return (
+      <div className="flex flex-col gap-1">
+        <ViewFrom color={prompt.orientation} />
+        <NamePrompt
+          piece={prompt.piece.piece}
+          color={prompt.piece.color}
+          from={prompt.piece.from}
+        />
+      </div>
+    )
+  }
   if (prompt.kind === 'square') {
     return (
       <div className="flex flex-col gap-1">
@@ -832,6 +948,57 @@ function PromptView({
         {t.moveTo(pieceName(piece.piece), piece.to)}
       </span>
     </div>
+  )
+}
+
+/** Sends a square as soon as two characters name one, then clears for the next. */
+function SquareInput({
+  readOnly,
+  onSubmit,
+}: {
+  readOnly: boolean
+  onSubmit: (square: string) => void
+}) {
+  const t = getStrings().vision
+  const [value, setValue] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+  // A click elsewhere (the inert board, the sidebar) takes focus; typing brings it back.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const input = inputRef.current
+      if (!input || e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return
+      const active = document.activeElement
+      if (active === input || active?.closest('input, textarea, select, dialog')) return
+      input.focus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+  return (
+    <input
+      ref={inputRef}
+      type="text"
+      autoFocus
+      autoComplete="off"
+      autoCapitalize="off"
+      spellCheck={false}
+      maxLength={2}
+      aria-label={t.squareInputLabel}
+      readOnly={readOnly}
+      value={value}
+      onChange={(e) => {
+        const next = e.target.value
+        const square = parseSquareInput(next)
+        if (square) {
+          setValue('')
+          onSubmit(square)
+        } else {
+          // Two characters that aren't a square: start over rather than make it deleted.
+          setValue(next.length >= 2 ? '' : next)
+        }
+      }}
+      className="my-1 h-20 w-full rounded-xl border-2 border-zinc-300 bg-zinc-50 px-4 text-center indent-[0.3em] font-mono text-5xl font-semibold tracking-[0.3em] text-zinc-900 lowercase caret-emerald-600 shadow-inner transition-colors outline-none read-only:border-zinc-200 read-only:text-zinc-500 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:caret-emerald-400 dark:read-only:border-zinc-800 dark:read-only:text-zinc-400 dark:focus:border-emerald-400 dark:focus:bg-zinc-950 dark:focus:ring-emerald-400/20"
+    />
   )
 }
 

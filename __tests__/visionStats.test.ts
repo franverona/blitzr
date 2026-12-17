@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { VisionRun } from '@/lib/types'
+import type { VisionMiss, VisionRun } from '@/lib/types'
 import { buildMissedSquares, buildVisionStats, visionSummary } from '@/lib/visionStats'
 
 let nextId = 1
@@ -8,6 +8,7 @@ function run(partial: Partial<VisionRun>): VisionRun {
   return {
     id,
     mode: 'squares',
+    answer: 'click',
     side: 'white',
     timeMode: 'time',
     score: 0,
@@ -19,12 +20,13 @@ function run(partial: Partial<VisionRun>): VisionRun {
 }
 
 describe('buildVisionStats', () => {
-  it('lists every mode × time mode, empty ones included', () => {
+  it('lists every mode × answer × time mode, empty ones included', () => {
     const stats = buildVisionStats([])
-    // Four modes × (three time trial lengths + streak).
-    expect(stats).toHaveLength(16)
+    // Four modes × two answers × (three time trial lengths + streak).
+    expect(stats).toHaveLength(32)
     expect(stats[0]).toMatchObject({
       mode: 'squares',
+      answer: 'click',
       timeMode: 'time',
       timeLimitMs: 30000,
       runs: 0,
@@ -39,16 +41,30 @@ describe('buildVisionStats', () => {
       run({ score: 12 }),
       run({ score: 30, timeMode: 'streak' }),
     ])
-    const time = stats.find((c) => c.mode === 'squares' && c.timeMode === 'time')
+    const time = stats.find(
+      (c) => c.mode === 'squares' && c.answer === 'click' && c.timeMode === 'time',
+    )
     expect(time).toMatchObject({ runs: 3, best: 14, last: 12, recentAverage: 12 })
     expect(time?.series.map((p) => p.score)).toEqual([10, 14, 12])
-    expect(stats.find((c) => c.mode === 'squares' && c.timeMode === 'streak')?.best).toBe(30)
+    expect(
+      stats.find((c) => c.mode === 'squares' && c.answer === 'click' && c.timeMode === 'streak')
+        ?.best,
+    ).toBe(30)
+  })
+
+  it('keeps clicking and typing apart', () => {
+    const stats = buildVisionStats([run({ score: 9 }), run({ score: 4, answer: 'type' })])
+    const best = (answer: string) =>
+      stats.find((c) => c.mode === 'squares' && c.answer === answer && c.timeLimitMs === 30000)
+        ?.best
+    expect(best('click')).toBe(9)
+    expect(best('type')).toBe(4)
   })
 
   it('keeps each time trial length apart', () => {
     const stats = buildVisionStats([run({ score: 9 }), run({ score: 25, durationMs: 180000 })])
     const best = (ms: number) =>
-      stats.find((c) => c.mode === 'squares' && c.timeLimitMs === ms)?.best
+      stats.find((c) => c.mode === 'squares' && c.answer === 'click' && c.timeLimitMs === ms)?.best
     expect(best(30000)).toBe(9)
     expect(best(60000)).toBeNull()
     expect(best(180000)).toBe(25)
@@ -108,26 +124,44 @@ describe('visionSummary', () => {
 })
 
 describe('buildMissedSquares', () => {
-  it('has squares and piece modes from each side, empty ones included', () => {
+  const miss = (
+    mode: VisionMiss['mode'],
+    square: string,
+    color: VisionMiss['color'] = 'white',
+    answer: VisionMiss['answer'] = 'click',
+  ): VisionMiss => ({ mode, answer, square, color })
+
+  it('has every mode and answer whose misses are squares, from each side', () => {
     const empty = { total: 0, counts: {}, max: 0, mostMissed: [] }
+    const both = (mode: string, answer: string) => [
+      { mode, answer, color: 'white', ...empty },
+      { mode, answer, color: 'black', ...empty },
+    ]
+    // Clicking in a game mode misses a move, not a square.
     expect(buildMissedSquares([])).toEqual([
-      { mode: 'squares', color: 'white', ...empty },
-      { mode: 'squares', color: 'black', ...empty },
-      { mode: 'piece', color: 'white', ...empty },
-      { mode: 'piece', color: 'black', ...empty },
+      ...both('squares', 'click'),
+      ...both('squares', 'type'),
+      ...both('piece', 'click'),
+      ...both('piece', 'type'),
+      ...both('game', 'type'),
+      ...both('middlegame', 'type'),
     ])
   })
 
-  it('counts misses per square, mode and side, most missed first', () => {
-    const [squares, squaresBlack, piece] = buildMissedSquares([
-      { mode: 'squares', square: 'e4', color: 'white' },
-      { mode: 'squares', square: 'b7', color: 'white' },
-      { mode: 'squares', square: 'e4', color: 'white' },
-      { mode: 'squares', square: 'a2', color: 'white' },
-      { mode: 'squares', square: 'e4', color: 'black' },
-      { mode: 'piece', square: 'h1', color: 'white' },
-      { mode: 'game', square: 'd4', color: 'white' },
+  it('counts misses per square, mode, answer and side, most missed first', () => {
+    const stats = buildMissedSquares([
+      miss('squares', 'e4'),
+      miss('squares', 'b7'),
+      miss('squares', 'e4'),
+      miss('squares', 'a2'),
+      miss('squares', 'e4', 'black'),
+      miss('squares', 'c3', 'white', 'type'),
+      miss('piece', 'h1'),
+      miss('game', 'd4', 'black', 'type'),
     ])
+    const of = (mode: string, answer: string, color: string) =>
+      stats.find((m) => m.mode === mode && m.answer === answer && m.color === color)!
+    const squares = of('squares', 'click', 'white')
     expect(squares.total).toBe(4)
     expect(squares.max).toBe(2)
     expect(squares.counts).toEqual({ e4: 2, b7: 1, a2: 1 })
@@ -136,16 +170,14 @@ describe('buildMissedSquares', () => {
       { square: 'a2', count: 1 },
       { square: 'b7', count: 1 },
     ])
-    expect(squaresBlack.counts).toEqual({ e4: 1 })
-    expect(piece.counts).toEqual({ h1: 1 })
+    expect(of('squares', 'click', 'black').counts).toEqual({ e4: 1 })
+    expect(of('squares', 'type', 'white').counts).toEqual({ c3: 1 })
+    expect(of('piece', 'click', 'white').counts).toEqual({ h1: 1 })
+    expect(of('game', 'type', 'black').counts).toEqual({ d4: 1 })
   })
 
   it('lists at most five squares', () => {
-    const misses = ['a1', 'b2', 'c3', 'd4', 'e5', 'f6'].map((square) => ({
-      mode: 'squares' as const,
-      square,
-      color: 'white' as const,
-    }))
+    const misses = ['a1', 'b2', 'c3', 'd4', 'e5', 'f6'].map((square) => miss('squares', square))
     expect(buildMissedSquares(misses)[0].mostMissed).toHaveLength(5)
   })
 })
