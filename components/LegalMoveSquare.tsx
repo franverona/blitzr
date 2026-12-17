@@ -1,4 +1,5 @@
 import { LAST_MOVE_SQUARE_COLOR } from '@/lib/theme'
+import { useSettings } from './SettingsProvider'
 
 // squareRenderer replaces squareStyles entirely, so selection is drawn here too.
 export function LegalMoveSquare({
@@ -24,19 +25,26 @@ export function LegalMoveSquare({
   /** /vision: the right answer, shown after a miss. */
   isAnswer?: boolean
 }) {
+  const { hint } = useSettings()
   const highlight = isSelected
     ? 'bg-yellow-300/40'
     : isWrongMove
       ? 'bg-rose-500/45'
       : isAnswer
         ? 'bg-emerald-500/45'
-        : isHintOrigin
-          ? 'bg-sky-400/40'
-          : ''
+        : ''
   return (
     <div
       className={`relative h-full w-full ${highlight}`}
-      style={!highlight && isLastMove ? { backgroundColor: LAST_MOVE_SQUARE_COLOR } : undefined}
+      style={
+        highlight
+          ? undefined
+          : isHintOrigin
+            ? { backgroundColor: hint }
+            : isLastMove
+              ? { backgroundColor: LAST_MOVE_SQUARE_COLOR }
+              : undefined
+      }
     >
       {children}
       {isLegalMove && !isCapture && (

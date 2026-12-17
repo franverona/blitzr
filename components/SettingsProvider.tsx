@@ -45,6 +45,7 @@ interface SettingsContextValue {
   presetId: string
   dark: string
   light: string
+  hint: string
   setBoardColorPreset: (id: string) => void
   pieceSet: PieceSet
   setPieceSet: (set: PieceSet) => void
@@ -215,6 +216,7 @@ export function SettingsProvider({
         presetId: preset.id,
         dark: preset.dark,
         light: preset.light,
+        hint: preset.hint,
         setBoardColorPreset,
         pieceSet,
         setPieceSet,

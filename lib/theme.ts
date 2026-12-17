@@ -5,16 +5,21 @@ export interface BoardColorPreset {
   id: 'green' | 'brown' | 'blue' | 'purple' | 'teal' | 'slate' | 'grey'
   dark: string
   light: string
+  /** The hint/vision target square: blue where the board isn't, orange where it is. */
+  hint: string
 }
 
+const HINT_BLUE = 'rgba(14, 165, 233, 0.5)'
+const HINT_ORANGE = 'rgba(249, 115, 22, 0.6)'
+
 export const BOARD_COLOR_PRESETS: BoardColorPreset[] = [
-  { id: 'green', dark: '#769656', light: '#eeeed2' },
-  { id: 'brown', dark: '#b58863', light: '#f0d9b5' },
-  { id: 'blue', dark: '#80a1b5', light: '#d5e0e6' },
-  { id: 'purple', dark: '#8877b3', light: '#e6e1f5' },
-  { id: 'teal', dark: '#4f8a8b', light: '#dbe9e6' },
-  { id: 'slate', dark: '#5f6d82', light: '#ccd4df' },
-  { id: 'grey', dark: '#8f8f8f', light: '#dedede' },
+  { id: 'green', dark: '#769656', light: '#eeeed2', hint: HINT_BLUE },
+  { id: 'brown', dark: '#b58863', light: '#f0d9b5', hint: HINT_BLUE },
+  { id: 'blue', dark: '#80a1b5', light: '#d5e0e6', hint: HINT_ORANGE },
+  { id: 'purple', dark: '#8877b3', light: '#e6e1f5', hint: HINT_ORANGE },
+  { id: 'teal', dark: '#4f8a8b', light: '#dbe9e6', hint: HINT_ORANGE },
+  { id: 'slate', dark: '#5f6d82', light: '#ccd4df', hint: HINT_ORANGE },
+  { id: 'grey', dark: '#8f8f8f', light: '#dedede', hint: HINT_BLUE },
 ]
 
 /** Falls back to green for a missing or invalid cookie value. */
