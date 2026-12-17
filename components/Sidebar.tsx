@@ -18,6 +18,7 @@ export interface SidebarAccount {
   site: GameSite
   username: string
   avatarUrl: string | null
+  profileUrl: string
 }
 
 // Below `md` the sidebar is always icon-only; `collapsed` only affects md+.
@@ -79,22 +80,26 @@ export function Sidebar({
             <span className={labelClassName}>{s.settings.trigger}</span>
           </Link>
           {accounts.length > 0 && (
-            <ul className="flex flex-col gap-2 border-t border-zinc-200 px-1 pt-3 dark:border-zinc-800">
-              {accounts.map(({ site, username, avatarUrl }) => (
-                <li
-                  key={site}
-                  title={`${username} · ${s.common.site[site]}`}
-                  className="flex items-center gap-2"
-                >
-                  <PlayerAvatar username={username} avatarUrl={avatarUrl} />
-                  <span className={`min-w-0 leading-tight ${labelClassName}`}>
-                    <span className="block truncate text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                      {username}
+            <ul className="flex flex-col gap-1 border-t border-zinc-200 pt-2 dark:border-zinc-800">
+              {accounts.map(({ site, username, avatarUrl, profileUrl }) => (
+                <li key={site}>
+                  <a
+                    href={profileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`${username} · ${s.common.site[site]}`}
+                    className="flex items-center gap-2 rounded-md p-1 transition-colors hover:bg-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <PlayerAvatar username={username} avatarUrl={avatarUrl} />
+                    <span className={`min-w-0 leading-tight ${labelClassName}`}>
+                      <span className="block truncate text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                        {username}
+                      </span>
+                      <span className="block truncate text-xs text-zinc-600 dark:text-zinc-400">
+                        {s.common.site[site]}
+                      </span>
                     </span>
-                    <span className="block truncate text-xs text-zinc-600 dark:text-zinc-400">
-                      {s.common.site[site]}
-                    </span>
-                  </span>
+                  </a>
                 </li>
               ))}
             </ul>

@@ -15,6 +15,7 @@ import { hasAnyUsername, siteUsername } from '@/lib/config'
 import { getSessionSize } from '@/lib/drill'
 import { getLocale } from '@/lib/i18n/locale'
 import { getStrings } from '@/lib/i18n/strings'
+import { profileUrl } from '@/lib/share'
 import { parseSidebarLayout } from '@/lib/sidebar'
 import { autoSyncMinutes, isSyncStale } from '@/lib/sync'
 import {
@@ -51,11 +52,25 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const lichessUsername = siteUsername('lichess')
   const accounts: SidebarAccount[] = [
     ...(username
-      ? [{ site: 'chesscom' as const, username, avatarUrl: await fetchPlayerAvatar(username) }]
+      ? [
+          {
+            site: 'chesscom' as const,
+            username,
+            avatarUrl: await fetchPlayerAvatar(username),
+            profileUrl: profileUrl('chesscom', username),
+          },
+        ]
       : []),
     // Lichess has no profile pictures.
     ...(lichessUsername
-      ? [{ site: 'lichess' as const, username: lichessUsername, avatarUrl: null }]
+      ? [
+          {
+            site: 'lichess' as const,
+            username: lichessUsername,
+            avatarUrl: null,
+            profileUrl: profileUrl('lichess', lichessUsername),
+          },
+        ]
       : []),
   ]
   let autoSync = false
