@@ -104,7 +104,17 @@ export function SettingsForm({
                         >
                           {[preset.light, preset.dark, preset.dark, preset.light].map(
                             (color, i) => (
-                              <span key={i} style={{ backgroundColor: color }} />
+                              <span
+                                key={i}
+                                style={{
+                                  backgroundColor: color,
+                                  // The hint/vision highlight, layered as it is on the board.
+                                  backgroundImage:
+                                    i === 1
+                                      ? `linear-gradient(${preset.hint}, ${preset.hint})`
+                                      : undefined,
+                                }}
+                              />
                             ),
                           )}
                         </span>
