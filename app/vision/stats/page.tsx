@@ -76,36 +76,40 @@ export default async function VisionStatsPage() {
               </Card>
             ))}
           </div>
-          <section className="flex flex-col gap-2">
-            <SectionLabel>{t.stats.missedTitle}</SectionLabel>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.missedIntro}</p>
-            {missCategories.map(({ mode, answer }) => {
-              // A side never missed from (one never played, often) would be an empty board.
-              const sides = missed.filter(
-                (m) => m.mode === mode && m.answer === answer && m.total > 0,
-              )
-              const name = visionModeName(mode, answer)
-              return (
-                <Card key={`${mode}:${answer}`} title={name}>
-                  {sides.length === 0 ? (
-                    <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.missedNone}</p>
-                  ) : (
-                    <div className="grid gap-6 md:grid-cols-2">
-                      {sides.map((m) => (
-                        <div key={m.color} className="flex flex-col gap-2">
-                          <ViewFrom color={m.color} />
-                          <VisionMissHeatmap
-                            stats={m}
-                            label={t.stats.heatmapLabel(name, t.viewFrom(m.color))}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </Card>
-              )
-            })}
-          </section>
+          {missCategories.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <SectionLabel>{t.stats.missedTitle}</SectionLabel>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.missedIntro}</p>
+              {missCategories.map(({ mode, answer }) => {
+                // A side never missed from (one never played, often) would be an empty board.
+                const sides = missed.filter(
+                  (m) => m.mode === mode && m.answer === answer && m.total > 0,
+                )
+                const name = visionModeName(mode, answer)
+                return (
+                  <Card key={`${mode}:${answer}`} title={name}>
+                    {sides.length === 0 ? (
+                      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                        {t.stats.missedNone}
+                      </p>
+                    ) : (
+                      <div className="grid gap-6 md:grid-cols-2">
+                        {sides.map((m) => (
+                          <div key={m.color} className="flex flex-col gap-2">
+                            <ViewFrom color={m.color} />
+                            <VisionMissHeatmap
+                              stats={m}
+                              label={t.stats.heatmapLabel(name, t.viewFrom(m.color))}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </Card>
+                )
+              })}
+            </section>
+          )}
           {/* At the bottom, away from where /vision's stats link sits, so a double click can't
               open it. */}
           <div className="flex flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">

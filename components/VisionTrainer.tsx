@@ -961,8 +961,22 @@ function SquareInput({
 }) {
   const t = getStrings().vision
   const [value, setValue] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+  // A click elsewhere (the inert board, the sidebar) takes focus; typing brings it back.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const input = inputRef.current
+      if (!input || e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return
+      const active = document.activeElement
+      if (active === input || active?.closest('input, textarea, select, dialog')) return
+      input.focus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
   return (
     <input
+      ref={inputRef}
       type="text"
       autoFocus
       autoComplete="off"
