@@ -860,7 +860,7 @@ export async function undoDrillAnswer(
   return { ok: true }
 }
 
-/** Everything the Today page (`/`) shows. Each recent stat covers the last 7 days. */
+/** Everything the Today page (`/today`) shows. Each recent stat covers the last 7 days. */
 export async function getTodaySummary(): Promise<{
   hasGames: boolean
   drill: {

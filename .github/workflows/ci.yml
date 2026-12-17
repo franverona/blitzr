@@ -255,7 +255,10 @@ jobs:
           grep -qi '^x-frame-options: DENY' <<< "$headers" || { echo "::error::no X-Frame-Options"; exit 1; }
           # A page that became static would be prerendered without nonces, and 'strict-dynamic' would
           # block all its scripts while curl still sees a 200: each must carry its response's nonce.
-          for route in / /games /openings /learn /settings /repertoire /drill /blunders /puzzles /puzzles/1 /vision /vision/stats /symbols /symbols/stats /games/smoke; do
+          # `/` is only proxy.ts's redirect to the first sidebar section: no page, so no nonce.
+          location=$(curl -fsS -o /dev/null -w '%{http_code} %{redirect_url}' http://127.0.0.1:9878/)
+          [[ "$location" =~ ^307\ http://[^/]+/today$ ]] || { echo "::error::/ answered $location"; exit 1; }
+          for route in /today /games /openings /learn /settings /repertoire /drill /blunders /puzzles /puzzles/1 /vision /vision/stats /symbols /symbols/stats /games/smoke; do
             page=$(curl -fsS --max-time 30 -D "$RUNNER_TEMP/headers" "http://127.0.0.1:9878$route")
             nonce=$(grep -i '^content-security-policy:' "$RUNNER_TEMP/headers" | grep -o "'nonce-[^']*'" | sed "s/^'nonce-//; s/'\$//")
             [ -n "$nonce" ] || { echo "::error::$route has no CSP nonce"; exit 1; }
