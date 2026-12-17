@@ -62,8 +62,9 @@ any way that implies endorsement.
   vision and symbols, with your best in the mode you play most of each
 - **Settings**: theme, board colors, piece set, coordinates, notation, sounds, auto-play speed,
   analysis strength, hiding engine hints (eval bar, best-move arrow), lesson and puzzle board
-  orientation, drill size, auto-advancing puzzles, backups, resetting puzzle progress, vision stats
-  and symbol stats. English and Spanish UI.
+  orientation, drill size, auto-advancing puzzles, the sidebar's order (drag to reorder; the first
+  section is where Blitzr opens) and which sections it shows (hidden ones move under "More"),
+  backups, resetting puzzle progress, vision stats and symbol stats. English and Spanish UI.
 
 ## Screenshots
 

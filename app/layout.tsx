@@ -15,6 +15,7 @@ import { hasAnyUsername, siteUsername } from '@/lib/config'
 import { getSessionSize } from '@/lib/drill'
 import { getLocale } from '@/lib/i18n/locale'
 import { getStrings } from '@/lib/i18n/strings'
+import { parseSidebarLayout } from '@/lib/sidebar'
 import { autoSyncMinutes, isSyncStale } from '@/lib/sync'
 import {
   getBoardColorPreset,
@@ -120,6 +121,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               initialAutoAdvancePuzzles={
                 (await cookies()).get('blitzr-auto-advance-puzzles')?.value === '1'
               }
+              initialSidebarLayout={parseSidebarLayout(
+                (await cookies()).get('blitzr-sidebar')?.value,
+              )}
             >
               <BulkAnalysisProvider>
                 <SyncProvider autoSync={autoSync}>

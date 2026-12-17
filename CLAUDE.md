@@ -34,7 +34,8 @@ on exactly 22.18.0, since `.nvmrc` tracks the newest 22.x. Bump all of them toge
   `lib/chesscom/`, `lib/lichess/` (API clients), `lib/stockfish/` (UCI wrapper), `lib/db/`.
 - `components/` — `styles.ts` holds shared class helpers (no `'use client'`, so Server Components
   can import it).
-- `proxy.ts` — 403 unless `Host` is loopback; per-request CSP nonce.
+- `proxy.ts` — 403 unless `Host` is loopback; per-request CSP nonce; redirects `/` to the first
+  sidebar section.
 - `instrumentation.ts` — runs once at server start: warms the Chess.com avatar
   (`lib/chesscom/CLAUDE.md`).
 - `scripts/` — postinstall, `pnpm backup`, the puzzle importers, `check-defenses.mjs`,
@@ -97,6 +98,12 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   in `layout.tsx` and the client modules — a constant exported from a `'use client'` module reads as
   `undefined` in a Server Component. One lives outside it: the drill's auto-advance checkbox
   writes `blitzr-drill-auto-advance` itself (`DrillSession.tsx`), read in `app/drill/page.tsx`.
+- **Sidebar sections** come from `NAV_KEYS` (`lib/sidebar.ts`) in the order and visibility saved in
+  `blitzr-sidebar` (Settings → Sidebar, dragged with dnd-kit); hidden ones sit under "More", which
+  opens on a hidden page. A new page needs `NAV_KEYS` and `NAV_HREFS` entries and a `NAV_ICONS` one
+  (`NavLinks.tsx`); saved layouts get it appended at the end. Today lives at `/today`: `/` has no
+  page, `proxy.ts` redirects it to the first section shown (`homeHref()`), since a page's
+  `redirect()` under the root `loading.tsx` would only redirect client-side.
 - **`BoardProvider`'s `myColor`** is the user's side. Never read `boardOrientation` as "my color" —
   it's only the view, so a flip button can't change whose moves count.
 - **A component seeding state from props (`useState(initialX)`) needs `key={id}`** wherever it can

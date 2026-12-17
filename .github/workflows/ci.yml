@@ -66,7 +66,7 @@ jobs:
           # (and every seeded game is a Lichess one, so no page under test calls api.chess.com).
           LICHESS_USERNAME=smoke pnpm start -p 9878 > "$log" 2>&1 &
           curl -fsS -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:9878/
-          routes='/ /games /openings /learn /settings /repertoire /repertoire?mode=quiz /drill /blunders /puzzles /puzzles/1 /vision /vision/stats /symbols /symbols/stats'
+          routes='/ /today /games /openings /learn /settings /repertoire /repertoire?mode=quiz /drill /blunders /puzzles /puzzles/1 /vision /vision/stats /symbols /symbols/stats'
           # Run against the empty database here, and again once the seeded data is in.
           get_routes() {
             for route in $routes; do
@@ -205,7 +205,7 @@ jobs:
           check '/games?q=SMOKE-NOTED' smoke-thrower
           check '/games?note=1' smoke-thrower
           check_absent '/games?note=1' smoke-black
-          for tab in appearance playback analysis training data; do
+          for tab in appearance playback analysis training sidebar data; do
             check "/settings?tab=$tab" "tab-$tab\" type=\"button\" role=\"tab\" aria-selected=\"true\""
           done
           check /games/smoke-practice 'practice vs the bot'
@@ -220,14 +220,14 @@ jobs:
           check '/games/smoke-thrown/play?ply=2' 'value="1800" selected=""'
           check '/repertoire?mode=quiz' 'Line 1 of 1, from memory'
           check /drill smoke-black
-          check / '% accuracy'
+          check /today '% accuracy'
           check /learn/sicilian-defense 'Sicilian Defense'
           check /learn/king-and-rook-vs-king 'King and Rook vs. King'
           check /learn/king-and-rook-vs-king smoke-endgame-opponent
           check /learn/lucena-position 'Lucena Position'
           check '/learn?category=endgames' 'Quiz ✓'
           check '/learn?category=endgames&status=pending' 'href="/learn/king-and-rook-vs-king"'
-          check / '1 of your games reached these pieces'
+          check /today '1 of your games reached these pieces'
           check /vision/stats 'Find the square · Time trial · 1 min'
           # The heatmap's label; only a side with a miss gets a board.
           check /vision/stats "Find the square, From White's side: misses per square"

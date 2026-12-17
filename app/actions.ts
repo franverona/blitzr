@@ -300,7 +300,7 @@ export async function syncArchiveMonth(
     // Per month, so a first sync fills the list as it goes.
     revalidatePath('/games')
     revalidatePath('/openings')
-    revalidatePath('/')
+    revalidatePath('/today')
     return { ok: true, gamesUpserted }
   } catch (err) {
     return syncError(err)
@@ -404,7 +404,7 @@ export async function deleteManualGame(id: string): Promise<void> {
   if (game?.archiveYm !== 'manual' && game?.archiveYm !== 'practice') return
   await repo.deleteGame(id)
   if (game.practiceOf) revalidatePath('/games/[id]', 'page')
-  for (const path of ['/', '/games', '/openings', '/blunders', '/drill']) revalidatePath(path)
+  for (const path of ['/today', '/games', '/openings', '/blunders', '/drill']) revalidatePath(path)
 }
 
 /** Practice games can't be starred: they count nowhere and their list has no favorite filter. */
@@ -641,7 +641,7 @@ export async function saveGameAnalysis(
   revalidatePath('/games/[id]', 'page')
   revalidatePath('/blunders')
   revalidatePath('/games')
-  revalidatePath('/')
+  revalidatePath('/today')
   return { ok: true }
 }
 
@@ -816,7 +816,7 @@ export async function submitDrillAnswer(
   await repo.upsertDrillCard({ ...current, ...next })
   await repo.recordDrillReviewDay(localDay(now))
   revalidatePath('/drill')
-  revalidatePath('/')
+  revalidatePath('/today')
   const { dueAt, intervalDays, easeFactor, repetitions, lastReviewedAt } = current
   return {
     previous: { dueAt, intervalDays, easeFactor, repetitions, lastReviewedAt },
@@ -856,7 +856,7 @@ export async function undoDrillAnswer(
     return { ok: false, error }
   }
   revalidatePath('/drill')
-  revalidatePath('/')
+  revalidatePath('/today')
   return { ok: true }
 }
 
@@ -1076,7 +1076,7 @@ export async function markPuzzleSolved(puzzleId: number): Promise<PuzzlePointsCh
   if (!problem) throw new Error('Invalid puzzle')
   const change = await getRepository().markPuzzleSolved(puzzleId, solvePoints(problem))
   revalidatePath('/puzzles')
-  revalidatePath('/')
+  revalidatePath('/today')
   return change
 }
 
@@ -1084,7 +1084,7 @@ export async function recordPuzzleFail(puzzleId: number): Promise<PuzzlePointsCh
   if (!Number.isInteger(puzzleId) || !getMateProblem(puzzleId)) throw new Error('Invalid puzzle')
   const change = await getRepository().recordPuzzleFail(puzzleId)
   revalidatePath('/puzzles')
-  revalidatePath('/')
+  revalidatePath('/today')
   return change
 }
 
@@ -1110,7 +1110,7 @@ export async function resetPuzzleProgress(): Promise<ActionResult> {
   }
   revalidatePath('/puzzles', 'layout')
   revalidatePath('/settings')
-  revalidatePath('/')
+  revalidatePath('/today')
   return { ok: true }
 }
 
@@ -1124,7 +1124,7 @@ export async function saveVisionRun(run: unknown): Promise<ActionResult> {
     return { ok: false, error }
   }
   revalidatePath('/vision', 'layout')
-  revalidatePath('/')
+  revalidatePath('/today')
   return { ok: true }
 }
 
@@ -1147,7 +1147,7 @@ export async function resetVisionStats(): Promise<ActionResult> {
   }
   revalidatePath('/vision', 'layout')
   revalidatePath('/settings')
-  revalidatePath('/')
+  revalidatePath('/today')
   return { ok: true }
 }
 
@@ -1210,7 +1210,7 @@ export async function saveSymbolRun(run: unknown): Promise<ActionResult> {
     return { ok: false, error }
   }
   revalidatePath('/symbols', 'layout')
-  revalidatePath('/')
+  revalidatePath('/today')
   return { ok: true }
 }
 
@@ -1223,7 +1223,7 @@ export async function resetSymbolStats(): Promise<ActionResult> {
   }
   revalidatePath('/symbols', 'layout')
   revalidatePath('/settings')
-  revalidatePath('/')
+  revalidatePath('/today')
   return { ok: true }
 }
 
@@ -1282,5 +1282,5 @@ export async function recordLessonPlayWin(slug: string, elo: number | null): Pro
 export async function markPuzzleRevealed(puzzleId: number): Promise<void> {
   if (!Number.isInteger(puzzleId) || !getMateProblem(puzzleId)) throw new Error('Invalid puzzle')
   await getRepository().markPuzzleRevealed(puzzleId)
-  revalidatePath('/')
+  revalidatePath('/today')
 }

@@ -25,6 +25,8 @@ import { MoveSequence } from './MoveSequence'
 import { playMoveSound, useSettings } from './SettingsProvider'
 import { Card, SectionLabel } from './Card'
 import { piecesFor } from './pieceSets'
+import { SidebarSettings } from './SidebarSettings'
+import { Switch } from './Switch'
 import { Tabs } from './Tabs'
 
 // Static preview with an obvious engine move (Ng5) for the hide-hints toggle.
@@ -32,7 +34,7 @@ const PREVIEW_FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQ
 const PREVIEW_EVAL = { cp: 30, mate: null, bestMove: null }
 const PREVIEW_MOVES = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6']
 
-const SECTIONS = ['appearance', 'playback', 'analysis', 'training', 'data'] as const
+const SECTIONS = ['appearance', 'playback', 'analysis', 'training', 'sidebar', 'data'] as const
 type Section = (typeof SECTIONS)[number]
 
 const ROW_PAD = 'py-4 text-sm first:pt-0 last:pb-0'
@@ -248,6 +250,13 @@ export function SettingsForm({
               </>
             )}
 
+            {section === 'sidebar' && (
+              <div className={ROW_CLASS}>
+                <p className={HINT_CLASS}>{s.settings.sidebarHint}</p>
+                <SidebarSettings />
+              </div>
+            )}
+
             {section === 'data' && (
               <>
                 <div className={ROW_CLASS}>
@@ -365,11 +374,7 @@ function Toggle({
         {label}
         {hint && <span className={HINT_CLASS}>{hint}</span>}
       </span>
-      <span className="relative inline-flex shrink-0 items-center">
-        <input type="checkbox" checked={checked} onChange={onChange} className="peer sr-only" />
-        <span className="peer-checked:bg-accent h-6 w-11 rounded-full bg-zinc-300 transition-colors dark:bg-zinc-700" />
-        <span className="absolute left-1 h-4 w-4 rounded-full bg-white transition-transform peer-checked:translate-x-5" />
-      </span>
+      <Switch checked={checked} onChange={onChange} />
     </label>
   )
 }

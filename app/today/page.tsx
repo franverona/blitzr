@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { Fragment } from 'react'
-import { getTodaySummary } from './actions'
+import { getTodaySummary } from '@/app/actions'
 import { BulkAnalyzeButton } from '@/components/BulkAnalyzeButton'
 import { MiniBoard } from '@/components/MiniBoard'
 import { SideToMove } from '@/components/SideToMove'

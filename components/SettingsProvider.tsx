@@ -10,6 +10,7 @@ import {
 import { MOVE_SOUNDS, type MoveSound, moveSoundFor } from '@/lib/moveSound'
 import { piecesFor } from './pieceSets'
 import type { SessionSize } from '@/lib/drill'
+import { type SidebarItem, serializeSidebarLayout } from '@/lib/sidebar'
 import {
   getBoardColorPreset,
   type MoveNotation,
@@ -32,6 +33,7 @@ const PLAY_SPEED_COOKIE = 'blitzr-play-speed'
 const DRILL_SESSION_SIZE_COOKIE = 'blitzr-drill-session-size'
 const PIECE_SET_COOKIE = 'blitzr-piece-set'
 const AUTO_ADVANCE_PUZZLES_COOKIE = 'blitzr-auto-advance-puzzles'
+const SIDEBAR_COOKIE = 'blitzr-sidebar'
 
 function setCookie(name: string, value: string) {
   document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`
@@ -67,6 +69,9 @@ interface SettingsContextValue {
   setDrillSessionSize: (size: SessionSize) => void
   autoAdvancePuzzles: boolean
   setAutoAdvancePuzzles: (on: boolean) => void
+  /** Nav sections in sidebar order; hidden ones show under "More". */
+  sidebarLayout: SidebarItem[]
+  setSidebarLayout: (layout: SidebarItem[]) => void
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null)
@@ -92,6 +97,7 @@ export function SettingsProvider({
   initialPlaySpeed,
   initialDrillSessionSize,
   initialAutoAdvancePuzzles,
+  initialSidebarLayout,
   children,
 }: {
   initialTheme: 'light' | 'dark'
@@ -106,6 +112,7 @@ export function SettingsProvider({
   initialPlaySpeed: PlaySpeed
   initialDrillSessionSize: SessionSize
   initialAutoAdvancePuzzles: boolean
+  initialSidebarLayout: SidebarItem[]
   children: React.ReactNode
 }) {
   const [theme, setThemeState] = useState(initialTheme)
@@ -118,6 +125,7 @@ export function SettingsProvider({
   const [playSpeed, setPlaySpeedState] = useState(initialPlaySpeed)
   const [drillSessionSize, setDrillSessionSizeState] = useState(initialDrillSessionSize)
   const [autoAdvancePuzzles, setAutoAdvancePuzzlesState] = useState(initialAutoAdvancePuzzles)
+  const [sidebarLayout, setSidebarLayoutState] = useState(initialSidebarLayout)
   const [showCoordinates, setShowCoordinatesState] = useState(initialShowCoordinates)
   const [hideEngineHints, setHideEngineHintsState] = useState(initialHideEngineHints)
   const [presetId, setPresetId] = useState(initialPresetId)
@@ -194,6 +202,11 @@ export function SettingsProvider({
     setCookie(AUTO_ADVANCE_PUZZLES_COOKIE, on ? '1' : '0')
   }
 
+  function setSidebarLayout(layout: SidebarItem[]) {
+    setSidebarLayoutState(layout)
+    setCookie(SIDEBAR_COOKIE, serializeSidebarLayout(layout))
+  }
+
   return (
     <SettingsContext.Provider
       value={{
@@ -224,6 +237,8 @@ export function SettingsProvider({
         setDrillSessionSize,
         autoAdvancePuzzles,
         setAutoAdvancePuzzles,
+        sidebarLayout,
+        setSidebarLayout,
       }}
     >
       {children}

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { isLoopbackHost } from '@/lib/localHost'
+import { homeHref, parseSidebarLayout } from '@/lib/sidebar'
 
 const isDev = process.env.NODE_ENV === 'development'
 
@@ -29,6 +30,12 @@ function contentSecurityPolicy(nonce: string): string {
 export function proxy(request: NextRequest) {
   if (!isLoopbackHost(request.headers.get('host'))) {
     return new NextResponse('Forbidden', { status: 403 })
+  }
+  // Here, not in a page: a page's redirect() under the root loading.tsx is a client-side one, after
+  // the loading skeleton has painted.
+  if (request.nextUrl.pathname === '/') {
+    const layout = parseSidebarLayout(request.cookies.get('blitzr-sidebar')?.value)
+    return NextResponse.redirect(new URL(homeHref(layout), request.url))
   }
   // Next reads the nonce from the request's CSP header and puts it on its scripts.
   const csp = contentSecurityPolicy(btoa(crypto.randomUUID()))

@@ -60,6 +60,7 @@ const en = {
     puzzles: 'Puzzles',
     vision: 'Board vision',
     symbols: 'Symbols',
+    more: 'More',
     collapse: 'Collapse',
     expand: 'Expand',
   },
@@ -216,8 +217,23 @@ const en = {
       playback: 'Sound & playback',
       analysis: 'Analysis',
       training: 'Training',
+      sidebar: 'Sidebar',
       data: 'Data',
     },
+    sidebarHint:
+      'Drag a section to reorder it. Turn one off to move it under “More” at the end of the sidebar.',
+    sidebarShow: (section: string) => `Show ${section} in the sidebar`,
+    sidebarDragHandle: (section: string) => `Reorder ${section}`,
+    sidebarDragInstructions:
+      'Press Space or Enter to pick up a section, the arrow keys to move it, Space or Enter again to drop it, Escape to cancel.',
+    sidebarDragPickedUp: (section: string, position: number, total: number) =>
+      `Picked up ${section}, position ${position} of ${total}.`,
+    sidebarDragMoved: (section: string, position: number, total: number) =>
+      `${section} moved to position ${position} of ${total}.`,
+    sidebarDragDropped: (section: string, position: number, total: number) =>
+      `${section} dropped at position ${position} of ${total}.`,
+    sidebarDragCancelled: (section: string) => `Moving ${section} cancelled.`,
+    sidebarReset: 'Reset to default',
   },
   gameRow: {
     notMine: 'Not you',
@@ -1266,6 +1282,7 @@ const es: Strings = {
     puzzles: 'Problemas',
     vision: 'Visión',
     symbols: 'Símbolos',
+    more: 'Más',
     collapse: 'Contraer',
     expand: 'Expandir',
   },
@@ -1434,8 +1451,23 @@ const es: Strings = {
       playback: 'Sonido y reproducción',
       analysis: 'Análisis',
       training: 'Entrenamiento',
+      sidebar: 'Barra lateral',
       data: 'Datos',
     },
+    sidebarHint:
+      'Arrastra una sección para reordenarla. Desactívala para moverla a «Más», al final de la barra lateral.',
+    sidebarShow: (section: string) => `Mostrar ${section} en la barra lateral`,
+    sidebarDragHandle: (section: string) => `Reordenar ${section}`,
+    sidebarDragInstructions:
+      'Pulsa Espacio o Intro para coger una sección, las flechas para moverla, Espacio o Intro de nuevo para soltarla y Escape para cancelar.',
+    sidebarDragPickedUp: (section: string, position: number, total: number) =>
+      `${section} seleccionada, posición ${position} de ${total}.`,
+    sidebarDragMoved: (section: string, position: number, total: number) =>
+      `${section} movida a la posición ${position} de ${total}.`,
+    sidebarDragDropped: (section: string, position: number, total: number) =>
+      `${section} soltada en la posición ${position} de ${total}.`,
+    sidebarDragCancelled: (section: string) => `Movimiento de ${section} cancelado.`,
+    sidebarReset: 'Restablecer',
   },
   gameRow: {
     notMine: 'No eres tú',
