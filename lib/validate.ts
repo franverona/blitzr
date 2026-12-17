@@ -15,11 +15,12 @@ import {
 } from './symbols'
 import type { PositionEval, RepertoireNode, SymbolRunInput, VisionRunInput } from './types'
 import {
+  VISION_ANSWERS,
   VISION_MAX_MISSED_SQUARES,
   VISION_MODES,
   VISION_TIME_LIMITS_MS,
   VISION_TIME_MODES,
-  isGameMode,
+  missesAreSquares,
   sidesFor,
 } from './vision'
 
@@ -219,12 +220,13 @@ const isSquare = (v: unknown) => typeof v === 'string' && /^[a-h][1-8]$/.test(v)
 
 export function isValidVisionRun(v: unknown): v is VisionRunInput {
   if (typeof v !== 'object' || v === null) return false
-  const { mode, side, timeMode, score, mistakes, durationMs, missedSquares } = v as Record<
+  const { mode, answer, side, timeMode, score, mistakes, durationMs, missedSquares } = v as Record<
     string,
     unknown
   >
   return (
     VISION_MODES.includes(mode as VisionRunInput['mode']) &&
+    VISION_ANSWERS.includes(answer as VisionRunInput['answer']) &&
     sidesFor(mode as VisionRunInput['mode']).includes(side as VisionRunInput['side']) &&
     VISION_TIME_MODES.includes(timeMode as VisionRunInput['timeMode']) &&
     isCountUpTo(score, VISION_MAX_COUNT) &&
@@ -241,11 +243,11 @@ export function isValidVisionRun(v: unknown): v is VisionRunInput {
         isSquare(m.square) &&
         (side === 'both' ? m.color === 'white' || m.color === 'black' : m.color === side),
     ) &&
-    // At most one per miss; game modes' misses are moves, not squares.
+    // At most one per miss; a game mode's click miss is a move, not a square.
     missedSquares.length <=
-      (isGameMode(mode as VisionRunInput['mode'])
-        ? 0
-        : Math.min(mistakes as number, VISION_MAX_MISSED_SQUARES))
+      (missesAreSquares(mode as VisionRunInput['mode'], answer as VisionRunInput['answer'])
+        ? Math.min(mistakes as number, VISION_MAX_MISSED_SQUARES)
+        : 0)
   )
 }
 

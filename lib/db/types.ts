@@ -104,6 +104,7 @@ export interface DrillReviewDaysTable {
 export interface VisionRunsTable {
   id: Generated<number>
   mode: string
+  answer: string
   side: string
   time_mode: string
   score: number

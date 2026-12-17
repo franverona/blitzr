@@ -28,6 +28,7 @@ import type {
   SymbolMode,
   SymbolRun,
   SymbolRunInput,
+  VisionAnswer,
   VisionMode,
   VisionMiss,
   VisionRun,
@@ -671,6 +672,7 @@ export class SqliteGameRepository {
         .insertInto('vision_runs')
         .values({
           mode: run.mode,
+          answer: run.answer,
           side: run.side,
           time_mode: run.timeMode,
           score: run.score,
@@ -701,10 +703,16 @@ export class SqliteGameRepository {
     const rows = await db
       .selectFrom('vision_misses')
       .innerJoin('vision_runs', 'vision_runs.id', 'vision_misses.run_id')
-      .select(['vision_runs.mode', 'vision_misses.square', 'vision_misses.color'])
+      .select([
+        'vision_runs.mode',
+        'vision_runs.answer',
+        'vision_misses.square',
+        'vision_misses.color',
+      ])
       .execute()
     return rows.map((r) => ({
       mode: r.mode as VisionMode,
+      answer: r.answer as VisionAnswer,
       square: r.square,
       color: r.color as VisionMiss['color'],
     }))
@@ -717,6 +725,7 @@ export class SqliteGameRepository {
     return rows.map((r) => ({
       id: r.id,
       mode: r.mode as VisionMode,
+      answer: r.answer as VisionAnswer,
       side: r.side as VisionSide,
       timeMode: r.time_mode as VisionTimeMode,
       score: r.score,

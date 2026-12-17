@@ -9,7 +9,7 @@ import { ViewFrom } from '@/components/ViewFrom'
 import { VisionMissHeatmap } from '@/components/VisionMissHeatmap'
 import { LINK_CLASS } from '@/components/styles'
 import { getStrings } from '@/lib/i18n/strings'
-import { SQUARE_MISS_MODES, visionCategoryKey } from '@/lib/visionStats'
+import { SQUARE_MISS_CATEGORIES, visionCategoryKey, visionModeName } from '@/lib/visionStats'
 
 export default async function VisionStatsPage() {
   const s = getStrings()
@@ -21,7 +21,12 @@ export default async function VisionStatsPage() {
     c.timeLimitMs === null
       ? t.timeModes[c.timeMode]
       : `${t.timeModes[c.timeMode]} · ${t.timeLimit(c.timeLimitMs)}`
-  const key = (c: (typeof stats)[number]) => visionCategoryKey(c.mode, c.timeMode, c.timeLimitMs)
+  // Only what's been played: most would otherwise be empty cards.
+  const missCategories = SQUARE_MISS_CATEGORIES.filter(({ mode, answer }) =>
+    played.some((c) => c.mode === mode && c.answer === answer),
+  )
+  const key = (c: (typeof stats)[number]) =>
+    visionCategoryKey(c.mode, c.answer, c.timeMode, c.timeLimitMs)
 
   return (
     <div className="flex flex-col gap-6">
@@ -52,7 +57,7 @@ export default async function VisionStatsPage() {
           >
             {played.map((c) => (
               <tr key={key(c)} className="border-t border-zinc-200 dark:border-zinc-800">
-                <td className="px-3 py-2">{t.modes[c.mode]}</td>
+                <td className="px-3 py-2">{visionModeName(c.mode, c.answer)}</td>
                 <td className="px-3 py-2">{typeLabel(c)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{c.runs}</td>
                 <td className="px-3 py-2 text-right font-semibold tabular-nums">{c.best ?? '—'}</td>
@@ -63,10 +68,10 @@ export default async function VisionStatsPage() {
           </TableShell>
           <div className="grid gap-4 md:grid-cols-2">
             {played.map((c) => (
-              <Card key={key(c)} title={`${t.modes[c.mode]} · ${typeLabel(c)}`}>
+              <Card key={key(c)} title={`${visionModeName(c.mode, c.answer)} · ${typeLabel(c)}`}>
                 <ScoreChart
                   series={c.series}
-                  label={t.stats.chartLabel(t.modes[c.mode], typeLabel(c))}
+                  label={t.stats.chartLabel(visionModeName(c.mode, c.answer), typeLabel(c))}
                 />
               </Card>
             ))}
@@ -74,11 +79,14 @@ export default async function VisionStatsPage() {
           <section className="flex flex-col gap-2">
             <SectionLabel>{t.stats.missedTitle}</SectionLabel>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.missedIntro}</p>
-            {SQUARE_MISS_MODES.map((mode) => {
+            {missCategories.map(({ mode, answer }) => {
               // A side never missed from (one never played, often) would be an empty board.
-              const sides = missed.filter((m) => m.mode === mode && m.total > 0)
+              const sides = missed.filter(
+                (m) => m.mode === mode && m.answer === answer && m.total > 0,
+              )
+              const name = visionModeName(mode, answer)
               return (
-                <Card key={mode} title={t.modes[mode]}>
+                <Card key={`${mode}:${answer}`} title={name}>
                   {sides.length === 0 ? (
                     <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.missedNone}</p>
                   ) : (
@@ -88,7 +96,7 @@ export default async function VisionStatsPage() {
                           <ViewFrom color={m.color} />
                           <VisionMissHeatmap
                             stats={m}
-                            label={t.stats.heatmapLabel(t.modes[mode], t.viewFrom(m.color))}
+                            label={t.stats.heatmapLabel(name, t.viewFrom(m.color))}
                           />
                         </div>
                       ))}

@@ -5,7 +5,9 @@ import {
   MIDDLEGAME_MIN_PLIES,
   chooseVisionLine,
   matchesPrompt,
+  missesAreSquares,
   movePrompt,
+  parseSquareInput,
   pickStartPly,
   pieceDestinations,
   piecePromptFen,
@@ -195,5 +197,25 @@ describe('game lines', () => {
     expect(picks).toHaveLength(0)
     expect(line.movesSan.length).toBeGreaterThanOrEqual(MIDDLEGAME_MIN_PLIES)
     expect(line.startPly).toBeLessThan(line.movesSan.length)
+  })
+})
+
+describe('typing the square', () => {
+  it('reads a square name, case and spaces ignored', () => {
+    expect(parseSquareInput('e4')).toBe('e4')
+    expect(parseSquareInput('E4')).toBe('e4')
+    expect(parseSquareInput(' h8 ')).toBe('h8')
+    expect(parseSquareInput('e')).toBeNull()
+    expect(parseSquareInput('4e')).toBeNull()
+    expect(parseSquareInput('i9')).toBeNull()
+  })
+
+  it("counts square misses everywhere but clicking a game's moves", () => {
+    expect(missesAreSquares('squares', 'click')).toBe(true)
+    expect(missesAreSquares('piece', 'click')).toBe(true)
+    expect(missesAreSquares('game', 'click')).toBe(false)
+    expect(missesAreSquares('middlegame', 'click')).toBe(false)
+    expect(missesAreSquares('game', 'type')).toBe(true)
+    expect(missesAreSquares('middlegame', 'type')).toBe(true)
   })
 })

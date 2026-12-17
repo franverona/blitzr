@@ -45,9 +45,10 @@ any way that implies endorsement.
   (click it for a chart of the total at the end of each day you played) and on Today
 - **Board vision**: drills for reading the board — find a named square, move a lone piece to a
   square, or play your side of one of your games (from the start or mid-game) from each move's
-  notation. Time trial (30 s, 1 min or 3 min, after a 3-2-1 countdown) or streak (one miss ends it); every run played to its end is saved,
+  notation. Or the other way round: the board shows a square, a piece's move or each move of one
+  of your games, and you type the square's name (coordinates hidden). Time trial (30 s, 1 min or 3 min, after a 3-2-1 countdown) or streak (one miss ends it); every run played to its end is saved,
   with best, recent average and a score chart per mode and type on `/vision/stats`, plus a heatmap
-  of the squares you miss most in the square and piece modes, one board per side you viewed it from
+  of the squares you miss most (all but playing a game's moves), one board per side you viewed it from
   (resettable there or in Settings → Data)
 - **Symbols**: practise reading annotation symbols on positions from your own analyzed games —
   rate a played move (`!`, `□`, fine, `?!`, `?`, `??`) or mark a position (`=`, `⩲`, `±`, `+−`…),

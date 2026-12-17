@@ -220,6 +220,7 @@ describe('isValidGameNote', () => {
 describe('isValidVisionRun', () => {
   const run = {
     mode: 'piece',
+    answer: 'click',
     side: 'both',
     timeMode: 'time',
     score: 14,
@@ -265,6 +266,18 @@ describe('isValidVisionRun', () => {
         missedSquares: miss('e4'),
       }),
     ).toBe(false)
+    // Typing in a game mode names squares, so its misses are squares.
+    expect(
+      isValidVisionRun({
+        ...run,
+        mode: 'game',
+        answer: 'type',
+        side: 'white',
+        timeMode: 'streak',
+        mistakes: 1,
+        missedSquares: miss('e4'),
+      }),
+    ).toBe(true)
     const many = Array.from({ length: VISION_MAX_MISSED_SQUARES + 1 }, () => ({
       square: 'e4',
       color: 'white',
@@ -287,6 +300,8 @@ describe('isValidVisionRun', () => {
   it('rejects unknown values and impossible counts', () => {
     expect(isValidVisionRun(null)).toBe(false)
     expect(isValidVisionRun({ ...run, mode: 'blindfold' })).toBe(false)
+    expect(isValidVisionRun({ ...run, answer: 'speak' })).toBe(false)
+    expect(isValidVisionRun({ ...run, answer: undefined })).toBe(false)
     expect(isValidVisionRun({ ...run, timeMode: 'blitz' })).toBe(false)
     expect(isValidVisionRun({ ...run, score: -1 })).toBe(false)
     expect(isValidVisionRun({ ...run, score: 1.5 })).toBe(false)

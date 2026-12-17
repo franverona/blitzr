@@ -233,6 +233,11 @@ async function runMigrations(db: Kysely<DbSchema>): Promise<void> {
     )
   `.execute(db)
 
+  const visionRunColumns = await sql<{ name: string }>`PRAGMA table_info(vision_runs)`.execute(db)
+  if (!visionRunColumns.rows.some((c) => c.name === 'answer')) {
+    await alter(sql`ALTER TABLE vision_runs ADD COLUMN answer TEXT NOT NULL DEFAULT 'click'`)
+  }
+
   await sql`
     CREATE TABLE IF NOT EXISTS vision_misses (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

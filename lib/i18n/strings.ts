@@ -1018,6 +1018,27 @@ const en = {
     modeLabel: 'Mode',
     sideLabel: 'Side',
     timeModeLabel: 'Type',
+    answerLabel: 'Answer',
+    answers: { click: 'Click the board', type: 'Type the square' },
+    answerHelp: {
+      click: 'The square is named; find it on the board.',
+      type: 'The board shows it; type its name, like e4.',
+    },
+    typeModes: {
+      squares: 'Name the square',
+      piece: 'Name where the piece went',
+      game: "Name the game's moves",
+      middlegame: 'Name moves from the middlegame',
+    },
+    typeModeHelp: {
+      squares: 'Type the name of the highlighted square.',
+      piece: 'A lone piece moves; type the square it lands on.',
+      game: 'Each move of one of your games is played; type the square it lands on.',
+      middlegame: "Like Name the game's moves, starting in the middle of a game.",
+    },
+    nameTheSquare: 'Name the square',
+    whereDidItGo: 'Where did it go?',
+    squareInputLabel: 'Square name',
     modes: {
       squares: 'Find the square',
       piece: 'Move the piece',
@@ -1082,7 +1103,7 @@ const en = {
       chartLabel: (mode: string, type: string) => `${mode} — ${type}: score per run`,
       missedTitle: 'Most missed squares',
       missedIntro:
-        "Each miss counts the square you were asked for: in Move the piece, where the piece should have gone. White's and Black's side are kept apart, since the board is flipped. Game modes miss moves, not squares, so they aren't counted.",
+        "Each miss counts the square you were asked for: in Move the piece, and when naming a move, where the piece went. White's and Black's side are kept apart, since the board is flipped. Playing a game's moves misses moves, not squares, so those aren't counted.",
       missedNone: 'No misses yet.',
       mostMissed: 'Most missed',
       missedCount: (square: string, n: number) => `${square}: ${n} miss${n === 1 ? '' : 'es'}`,
@@ -2234,6 +2255,27 @@ const es: Strings = {
     modeLabel: 'Modo',
     sideLabel: 'Bando',
     timeModeLabel: 'Tipo',
+    answerLabel: 'Respuesta',
+    answers: { click: 'Pulsa en el tablero', type: 'Escribe la casilla' },
+    answerHelp: {
+      click: 'Se nombra la casilla; encuéntrala en el tablero.',
+      type: 'El tablero la muestra; escribe su nombre, como e4.',
+    },
+    typeModes: {
+      squares: 'Nombra la casilla',
+      piece: 'Nombra adónde fue la pieza',
+      game: 'Nombra las jugadas de la partida',
+      middlegame: 'Nombra jugadas desde el medio juego',
+    },
+    typeModeHelp: {
+      squares: 'Escribe el nombre de la casilla resaltada.',
+      piece: 'Una pieza sola se mueve; escribe la casilla a la que llega.',
+      game: 'Se juega cada jugada de una de tus partidas; escribe la casilla a la que llega.',
+      middlegame: 'Como Nombra las jugadas de la partida, empezando en mitad de la partida.',
+    },
+    nameTheSquare: 'Nombra la casilla',
+    whereDidItGo: '¿Adónde fue?',
+    squareInputLabel: 'Nombre de la casilla',
     modes: {
       squares: 'Encuentra la casilla',
       piece: 'Mueve la pieza',
@@ -2298,7 +2340,7 @@ const es: Strings = {
       chartLabel: (mode: string, type: string) => `${mode} — ${type}: puntuación por partida`,
       missedTitle: 'Casillas más falladas',
       missedIntro:
-        'Cada fallo cuenta la casilla que se pedía: en Mueve la pieza, adonde debía ir la pieza. El lado de las blancas y el de las negras van por separado, ya que el tablero está girado. Los modos de partida fallan jugadas, no casillas, así que no cuentan.',
+        'Cada fallo cuenta la casilla que se pedía: en Mueve la pieza, y al nombrar una jugada, adonde fue la pieza. El lado de las blancas y el de las negras van por separado, ya que el tablero está girado. Jugar las jugadas de una partida falla jugadas, no casillas, así que no cuentan.',
       missedNone: 'Aún no hay fallos.',
       mostMissed: 'Más falladas',
       missedCount: (square: string, n: number) => `${square}: ${n} fallo${n === 1 ? '' : 's'}`,

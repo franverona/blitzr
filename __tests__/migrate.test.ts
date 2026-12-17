@@ -126,7 +126,7 @@ describe('ensureSchema', { timeout: 60_000 }, () => {
     raw.close()
   })
 
-  it('adds vision_misses to a database with vision runs, keeping them', async () => {
+  it('adds vision_misses and vision_runs.answer to a database with vision runs, keeping them', async () => {
     const raw = new Database(':memory:')
     raw.pragma('foreign_keys = ON')
     raw.exec(`
@@ -137,6 +137,8 @@ describe('ensureSchema', { timeout: 60_000 }, () => {
     `)
     const ensureSchema = await freshEnsureSchema()
     await ensureSchema(new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: raw }) }))
+    // Runs from before typing answers were clicked.
+    expect(raw.prepare('SELECT answer FROM vision_runs').all()).toEqual([{ answer: 'click' }])
     raw.exec(`INSERT INTO vision_misses (run_id, square, color) VALUES (1, 'e4', 'white')`)
     raw.exec('DELETE FROM vision_runs')
     expect(raw.prepare('SELECT * FROM vision_misses').all()).toEqual([])

@@ -169,6 +169,12 @@ jobs:
           // One of its misses, for the heatmap seen from White.
           db.prepare(`INSERT INTO vision_misses (run_id, square, color)
             SELECT id, 'e4', 'white' FROM vision_runs`).run()
+          // A typed streak in game mode, whose miss is a square too.
+          const typed = db.prepare(`INSERT INTO vision_runs (mode, answer, side, time_mode, score,
+            mistakes, duration_ms, created_at) VALUES ('game', 'type', 'black', 'streak', 5, 1,
+            20000, '1970-01-01T00:00:00.000Z')`).run()
+          db.prepare(`INSERT INTO vision_misses (run_id, square, color) VALUES (?, 'f6', 'black')`)
+            .run(typed.lastInsertRowid)
           // A finished 10-question set, for /symbols/stats' table and chart.
           db.prepare(`INSERT INTO symbol_runs (mode, format, set_size, score, answered, correct,
             created_at) VALUES ('rate', 'set', 10, 14, 10, 7, '1970-01-01T00:00:00.000Z')`).run()
@@ -225,6 +231,8 @@ jobs:
           check /vision/stats 'Find the square · Time trial · 1 min'
           # The heatmap's label; only a side with a miss gets a board.
           check /vision/stats "Find the square, From White's side: misses per square"
+          check /vision/stats "Name the game's moves · Streak"
+          check /vision/stats "Name the game's moves, From Black's side: misses per square"
           check /symbols/stats 'Rate the move · Set · 10'
           # 2.Bc4 threw the win: White's blunder, glyphed in the move list (the legend uses <dt>s).
           check /games/smoke-thrown '<span aria-hidden="true">??</span>'

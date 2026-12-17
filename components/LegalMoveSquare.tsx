@@ -15,7 +15,7 @@ export function LegalMoveSquare({
   isSelected: boolean
   isLegalMove: boolean
   isCapture: boolean
-  /** Drill hint level 2: the piece to move. */
+  /** Drill hint level 2: the piece to move; /vision: the square to name. */
   isHintOrigin?: boolean
   /** A wrong puzzle move, shown before it's taken back. */
   isWrongMove?: boolean
