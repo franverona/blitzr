@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lichessAnalysisUrl, linePgn } from '@/lib/share'
+import { lichessAnalysisUrl, linePgn, profileUrl } from '@/lib/share'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
@@ -25,5 +25,16 @@ describe('lichessAnalysisUrl', () => {
     expect(lichessAnalysisUrl(START, 'black')).toBe(
       'https://lichess.org/analysis/rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR_w_KQkq_-_0_1?color=black',
     )
+  })
+})
+
+describe('profileUrl', () => {
+  it("links to the user's profile on each site", () => {
+    expect(profileUrl('chesscom', 'hikaru')).toBe('https://www.chess.com/member/hikaru')
+    expect(profileUrl('lichess', 'DrNykterstein')).toBe('https://lichess.org/@/DrNykterstein')
+  })
+
+  it('escapes the username', () => {
+    expect(profileUrl('lichess', 'a/b?c')).toBe('https://lichess.org/@/a%2Fb%3Fc')
   })
 })
