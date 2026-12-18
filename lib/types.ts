@@ -56,6 +56,16 @@ export interface Account {
   addedAt: string
 }
 
+/** What deleting a set of games takes with it, the practice games played from them included. */
+export interface GameDataCounts {
+  games: number
+  analyses: number
+  drillCards: number
+  favorites: number
+  notes: number
+  practiceGames: number
+}
+
 export interface ArchiveSyncStatus {
   archiveYm: string
   status: 'complete' | 'partial'

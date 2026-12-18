@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchArchiveMonth, fetchArchives, fetchPlayer } from '@/lib/chesscom/client'
+import { readSiteAccount } from '@/lib/config'
 import { fetchLichessCreatedAt, fetchLichessGames } from '@/lib/lichess/client'
 import {
   autoSyncMinutes,
@@ -29,15 +30,16 @@ const stored = vi.hoisted(() => ({
   syncFrom: { chesscom: null, lichess: null } as Record<'chesscom' | 'lichess', string | null>,
   playerId: undefined as number | null | undefined,
 }))
-vi.mock('@/lib/config', () => ({
-  siteAccount: async (site: 'chesscom' | 'lichess') =>
+vi.mock('@/lib/config', () => {
+  const siteAccount = async (site: 'chesscom' | 'lichess') =>
     usernames[site] && {
       username: usernames[site],
       syncFrom: stored.syncFrom[site],
       playerId: stored.playerId ?? null,
       fromEnv: stored.playerId === undefined,
-    },
-}))
+    }
+  return { siteAccount, readSiteAccount: vi.fn(siteAccount) }
+})
 vi.mock('@/lib/lichess/client', () => ({
   fetchLichessCreatedAt: vi.fn(),
   fetchLichessGames: vi.fn(),
@@ -220,6 +222,18 @@ describe('syncArchive', () => {
   it('fails without marking the month when the fetch fails', async () => {
     vi.mocked(fetchArchiveMonth).mockRejectedValue(new Error('429'))
     await expect(syncArchive('2026-08')).rejects.toThrow('429')
+    expect(repo.markArchiveSynced).not.toHaveBeenCalled()
+  })
+
+  it('saves nothing when the account changed while the month was fetched', async () => {
+    vi.mocked(readSiteAccount).mockResolvedValueOnce({
+      username: 'someone-else',
+      playerId: null,
+      syncFrom: null,
+      fromEnv: false,
+    })
+    await expect(syncArchive('2026-08')).rejects.toThrow('changed during the sync')
+    expect(repo.upsertGames).not.toHaveBeenCalled()
     expect(repo.markArchiveSynced).not.toHaveBeenCalled()
   })
 

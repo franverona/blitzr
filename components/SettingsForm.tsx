@@ -2,8 +2,11 @@
 
 import { useState } from 'react'
 import { Chessboard, defaultPieces } from 'react-chessboard'
+import type { AccountSettingsRow } from '@/lib/accounts'
+import { AccountSettings } from './AccountSettings'
 import { BackupButton } from './BackupButton'
 import { BoardCoordinates } from './BoardCoordinates'
+import { RemoveManualGamesButton } from './RemoveManualGamesButton'
 import { ResetPuzzleProgressButton } from './ResetPuzzleProgressButton'
 import { ResetSymbolStatsButton } from './ResetSymbolStatsButton'
 import { ResetVisionStatsButton } from './ResetVisionStatsButton'
@@ -34,7 +37,15 @@ const PREVIEW_FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQ
 const PREVIEW_EVAL = { cp: 30, mate: null, bestMove: null }
 const PREVIEW_MOVES = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6']
 
-const SECTIONS = ['appearance', 'playback', 'analysis', 'training', 'sidebar', 'data'] as const
+const SECTIONS = [
+  'accounts',
+  'appearance',
+  'playback',
+  'analysis',
+  'training',
+  'sidebar',
+  'data',
+] as const
 type Section = (typeof SECTIONS)[number]
 
 const ROW_PAD = 'py-4 text-sm first:pt-0 last:pb-0'
@@ -43,11 +54,13 @@ const HINT_CLASS = 'text-xs text-zinc-600 dark:text-zinc-500'
 
 export function SettingsForm({
   initialSection,
+  accounts,
   solvedPuzzles,
   visionRuns,
   symbolRuns,
 }: {
   initialSection?: string
+  accounts: AccountSettingsRow[]
   solvedPuzzles: number
   visionRuns: number
   symbolRuns: number
@@ -55,7 +68,7 @@ export function SettingsForm({
   const s = getStrings()
   const settings = useSettings()
   const [section, setSection] = useState<Section>(
-    SECTIONS.find((id) => id === initialSection) ?? 'appearance',
+    SECTIONS.find((id) => id === initialSection) ?? 'accounts',
   )
 
   function selectSection(id: Section) {
@@ -77,6 +90,10 @@ export function SettingsForm({
       >
         <Card title={s.settings.sections[section]} className="w-full max-w-lg xl:shrink-0">
           <div className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800">
+            {section === 'accounts' && (
+              <AccountSettings rows={accounts} onShowData={() => selectSection('data')} />
+            )}
+
             {section === 'appearance' && (
               <>
                 <Toggle
@@ -273,6 +290,10 @@ export function SettingsForm({
                   <BackupButton />
                   <p className={HINT_CLASS}>{s.settings.backupHint}</p>
                   <p className={HINT_CLASS}>{s.settings.backupRestoreHint}</p>
+                </div>
+                <div className={ROW_CLASS}>
+                  <RemoveManualGamesButton />
+                  <p className={HINT_CLASS}>{s.settings.removeManual.hint}</p>
                 </div>
                 <div className={ROW_CLASS}>
                   <ResetPuzzleProgressButton />

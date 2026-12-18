@@ -14,14 +14,23 @@ function envUsername(site: GameSite): string | undefined {
 
 /**
  * The user's account on `site`, if set. The env var wins over the database, and an env-only site
- * syncs its whole history. Memoized per request.
+ * syncs its whole history. `siteAccount()` is the same, memoized per request.
  */
-export const siteAccount = cache(async (site: GameSite): Promise<SiteAccount | undefined> => {
+export async function readSiteAccount(site: GameSite): Promise<SiteAccount | undefined> {
   const fromEnv = envUsername(site)
   if (fromEnv) return { username: fromEnv, playerId: null, syncFrom: null, fromEnv: true }
   const account = await getRepository().getAccount(site)
-  return account && { ...account, fromEnv: false }
-})
+  return (
+    account && {
+      username: account.username,
+      playerId: account.playerId,
+      syncFrom: account.syncFrom,
+      fromEnv: false,
+    }
+  )
+}
+
+export const siteAccount = cache(readSiteAccount)
 
 /** The user's name on `site`, if set. Either site, or both, can be configured. */
 export async function siteUsername(site: GameSite): Promise<string | undefined> {

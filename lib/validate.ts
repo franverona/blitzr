@@ -37,6 +37,10 @@ const USERNAME_PATTERNS: Record<GameSite, RegExp> = {
   lichess: /^[A-Za-z0-9_-]{2,30}$/,
 }
 
+export function isGameSite(v: unknown): v is GameSite {
+  return v === 'chesscom' || v === 'lichess'
+}
+
 /** The site's own username rules, checked before asking it whether the account exists. */
 export function isValidUsername(site: GameSite, v: unknown): v is string {
   return typeof v === 'string' && USERNAME_PATTERNS[site].test(v)
