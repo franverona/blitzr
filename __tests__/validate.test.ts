@@ -12,6 +12,7 @@ import {
   isValidManualGame,
   isValidPracticePayload,
   isValidSymbolRun,
+  isValidUsername,
   isValidVisionRun,
   normalizeRepertoireNode,
   replayBestMoves,
@@ -405,5 +406,23 @@ describe('isValidSymbolRun', () => {
     }
     expect(isValidSymbolRun(long)).toBe(true)
     expect(isValidSymbolRun({ ...long, answers: [...long.answers, long.answers[0]] })).toBe(false)
+  })
+})
+
+describe('isValidUsername', () => {
+  it("follows each site's rules", () => {
+    expect(isValidUsername('chesscom', 'Hikaru_N-1')).toBe(true)
+    expect(isValidUsername('chesscom', 'ab')).toBe(false)
+    expect(isValidUsername('chesscom', 'a'.repeat(26))).toBe(false)
+    expect(isValidUsername('lichess', 'ab')).toBe(true)
+    expect(isValidUsername('lichess', 'a'.repeat(30))).toBe(true)
+    expect(isValidUsername('lichess', 'a'.repeat(31))).toBe(false)
+  })
+
+  it('refuses anything but letters, digits, _ and -', () => {
+    for (const name of ['with space', 'dot.name', 'ñandu', '../etc', '', 42, null]) {
+      expect(isValidUsername('chesscom', name)).toBe(false)
+      expect(isValidUsername('lichess', name)).toBe(false)
+    }
   })
 })

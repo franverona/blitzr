@@ -13,7 +13,13 @@ import {
   symbolAnswersFor,
   type SymbolAnswer,
 } from './symbols'
-import type { PositionEval, RepertoireNode, SymbolRunInput, VisionRunInput } from './types'
+import type {
+  GameSite,
+  PositionEval,
+  RepertoireNode,
+  SymbolRunInput,
+  VisionRunInput,
+} from './types'
 import {
   VISION_ANSWERS,
   VISION_MAX_MISSED_SQUARES,
@@ -25,6 +31,16 @@ import {
 } from './vision'
 
 // Server Actions are plain POST endpoints, so their arguments are untrusted.
+
+const USERNAME_PATTERNS: Record<GameSite, RegExp> = {
+  chesscom: /^[A-Za-z0-9_-]{3,25}$/,
+  lichess: /^[A-Za-z0-9_-]{2,30}$/,
+}
+
+/** The site's own username rules, checked before asking it whether the account exists. */
+export function isValidUsername(site: GameSite, v: unknown): v is string {
+  return typeof v === 'string' && USERNAME_PATTERNS[site].test(v)
+}
 
 const isNumberOrNull = (v: unknown) => v === null || (typeof v === 'number' && Number.isFinite(v))
 const isString = (v: unknown) => typeof v === 'string'

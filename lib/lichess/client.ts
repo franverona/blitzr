@@ -70,6 +70,20 @@ export async function fetchLichessCreatedAt(username: string): Promise<number> {
   return createdAt
 }
 
+/** The account's own casing of `username`, or null if there's no such (open) account. */
+export async function fetchLichessUsername(username: string): Promise<string | null> {
+  let body: string
+  try {
+    body = await get(`${BASE_URL}/user/${encodeURIComponent(username)}`, 'application/json')
+  } catch (err) {
+    if (err instanceof LichessApiError && err.status === 404) return null
+    throw err
+  }
+  const user = JSON.parse(body) as { username?: unknown; disabled?: boolean }
+  // A closed account still answers, but its games can't be synced (fetchLichessCreatedAt()).
+  return typeof user.username === 'string' && !user.disabled ? user.username : null
+}
+
 // At ~20 games a second, a page takes under a minute, well inside REQUEST_TIMEOUT_MS.
 const PAGE_SIZE = 1000
 

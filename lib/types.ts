@@ -44,6 +44,18 @@ export interface Game {
   practiceOf?: { gameId: string; ply: number }
 }
 
+/** A site's username saved in the database. A site set by env var has none. */
+export interface Account {
+  site: GameSite
+  /** As the site cases it. */
+  username: string
+  /** Chess.com's numeric id, which survives a rename; null for Lichess, or until fetched. */
+  playerId: number | null
+  /** "YYYY-MM": sync skips earlier months. Null syncs the account's whole history. */
+  syncFrom: string | null
+  addedAt: string
+}
+
 export interface ArchiveSyncStatus {
   archiveYm: string
   status: 'complete' | 'partial'

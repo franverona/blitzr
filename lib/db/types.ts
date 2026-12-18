@@ -40,6 +40,14 @@ export interface SyncStateTable {
   synced_at: string
 }
 
+export interface AccountsTable {
+  site: string
+  username: string
+  player_id: number | null
+  sync_from: string | null
+  added_at: string
+}
+
 export interface RepertoireMovesTable {
   id: string
   color: string
@@ -147,6 +155,7 @@ export interface SymbolAnswersTable {
 export interface DbSchema {
   games: GamesTable
   sync_state: SyncStateTable
+  accounts: AccountsTable
   repertoire_moves: RepertoireMovesTable
   game_analysis: GameAnalysisTable
   drill_cards: DrillCardsTable

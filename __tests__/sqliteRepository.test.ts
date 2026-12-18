@@ -604,3 +604,32 @@ describe('SqliteGameRepository.resetVisionRuns', () => {
     expect(await repo.listVisionMisses()).toEqual([])
   })
 })
+
+describe('SqliteGameRepository accounts', () => {
+  it("saves, replaces and backfills a site's account", async () => {
+    expect(await repo.getAccount('chesscom')).toBeUndefined()
+    const account = {
+      site: 'chesscom' as const,
+      username: 'FVerona',
+      playerId: null,
+      syncFrom: '2026-06',
+      addedAt: '2026-12-01T00:00:00.000Z',
+    }
+    await repo.saveAccount(account)
+    await repo.saveAccount({ ...account, site: 'lichess', username: 'fv', syncFrom: null })
+    expect(await repo.getAccount('chesscom')).toEqual(account)
+
+    // Only for the same name, and only while unknown.
+    await repo.setAccountPlayerId('chesscom', 'someone-else', 7)
+    expect((await repo.getAccount('chesscom'))?.playerId).toBeNull()
+    await repo.setAccountPlayerId('chesscom', 'FVerona', 42)
+    await repo.setAccountPlayerId('chesscom', 'FVerona', 43)
+    expect((await repo.getAccount('chesscom'))?.playerId).toBe(42)
+
+    await repo.saveAccount({ ...account, username: 'Other', playerId: 9, syncFrom: null })
+    expect(await repo.listAccounts()).toEqual([
+      { ...account, username: 'Other', playerId: 9, syncFrom: null },
+      { ...account, site: 'lichess', username: 'fv', syncFrom: null },
+    ])
+  })
+})

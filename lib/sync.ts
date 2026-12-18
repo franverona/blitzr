@@ -1,6 +1,6 @@
-import { fetchArchiveMonth, fetchArchives } from './chesscom/client'
+import { fetchArchiveMonth, fetchArchives, fetchPlayer } from './chesscom/client'
 import { normalizeGame } from './chesscom/normalize'
-import { siteUsername } from './config'
+import { siteAccount } from './config'
 import { getRepository } from './db'
 import { fetchLichessCreatedAt, fetchLichessGames } from './lichess/client'
 import { isOngoing, normalizeLichessGame } from './lichess/normalize'
@@ -50,13 +50,21 @@ function archiveYmFromUrl(url: string): string | null {
   return match ? `${match[1]}-${match[2]}` : null
 }
 
-function isPending(key: string, syncedStatus: Map<string, string>, oldestOpen: string): boolean {
-  return syncedStatus.get(key) !== 'complete' || key.replace(LICHESS_PREFIX, '') >= oldestOpen
+function isPending(
+  key: string,
+  syncedStatus: Map<string, string>,
+  oldestOpen: string,
+  syncFrom: string | null,
+): boolean {
+  const ym = key.replace(LICHESS_PREFIX, '')
+  // "YYYY-MM" strings sort chronologically.
+  if (syncFrom && ym < syncFrom) return false
+  return syncedStatus.get(key) !== 'complete' || ym >= oldestOpen
 }
 
 /**
  * Archive months to fetch, oldest first per site (Chess.com's, then Lichess's): every one not
- * marked complete, plus any still-open month. The client syncs them one call at a time so it can
+ * marked complete, plus any still-open month, none before the account's `syncFrom`. The client syncs them one call at a time so it can
  * show progress. Only sites with a username set are synced. A site that fails to list its months
  * doesn't hold back the other: its error comes back beside the other's months, and only when every
  * configured site fails does this throw.
@@ -66,17 +74,22 @@ export async function listPendingArchives(): Promise<{ archives: string[]; error
     (await getRepository().getArchiveSyncStatus()).map((s) => [s.archiveYm, s.status]),
   )
   const oldestOpen = oldestOpenArchiveYm()
-  const chesscom = siteUsername('chesscom')
-  const lichess = siteUsername('lichess')
+  const [chesscom, lichess] = await Promise.all([siteAccount('chesscom'), siteAccount('lichess')])
   // Only configured sites are settled, so a lone site's failure still counts as "all failed".
   const sites = await Promise.allSettled([
     ...(chesscom
-      ? [fetchArchives(chesscom).then((urls) => pendingArchiveYms(urls, syncedStatus, oldestOpen))]
+      ? [
+          fetchArchives(chesscom.username).then((urls) =>
+            pendingArchiveYms(urls, syncedStatus, oldestOpen, chesscom.syncFrom),
+          ),
+        ]
       : []),
     ...(lichess
       ? [
-          fetchLichessCreatedAt(lichess).then((createdAt) =>
-            lichessArchiveYms(createdAt).filter((key) => isPending(key, syncedStatus, oldestOpen)),
+          fetchLichessCreatedAt(lichess.username).then((createdAt) =>
+            lichessArchiveYms(createdAt).filter((key) =>
+              isPending(key, syncedStatus, oldestOpen, lichess.syncFrom),
+            ),
           ),
         ]
       : []),
@@ -91,11 +104,12 @@ export function pendingArchiveYms(
   archiveUrls: string[],
   syncedStatus: Map<string, string>,
   oldestOpen: string,
+  syncFrom: string | null = null,
 ): string[] {
   return archiveUrls
     .map(archiveYmFromUrl)
     .filter((ym): ym is string => ym !== null)
-    .filter((ym) => isPending(ym, syncedStatus, oldestOpen))
+    .filter((ym) => isPending(ym, syncedStatus, oldestOpen, syncFrom))
 }
 
 /** Every `lichess:YYYY-MM` from the account's creation (ms) to `now`, in UTC like Lichess. */
@@ -120,11 +134,22 @@ export function isArchiveKey(key: string): boolean {
   return /^(lichess:)?\d{4}-\d{2}$/.test(key)
 }
 
-// A month listed before its username was removed from the env.
-function requireUsername(site: GameSite): string {
-  const username = siteUsername(site)
-  if (!username) throw new Error(`No ${site} username is set`)
-  return username
+// A month listed before its username was removed.
+async function requireAccount(site: GameSite) {
+  const account = await siteAccount(site)
+  if (!account) throw new Error(`No ${site} username is set`)
+  return account
+}
+
+/** An account saved before its id was fetched (or when that failed) gets it on a later sync. A
+ *  failure here is left for the next one. */
+async function backfillPlayerId(username: string): Promise<void> {
+  try {
+    const player = await fetchPlayer(username)
+    if (player) await getRepository().setAccountPlayerId('chesscom', username, player.playerId)
+  } catch (err) {
+    console.error(err)
+  }
 }
 
 /** Fetches and stores one archive month of either site. Returns how many games were new. */
@@ -139,7 +164,7 @@ export async function syncArchive(key: string): Promise<number> {
   let games: Game[]
   let fetched: number
   if (lichess) {
-    const username = requireUsername('lichess')
+    const { username } = await requireAccount('lichess')
     // Lichess filters by when a game started, so a month stays open while one of its
     // (correspondence) games is still being played, or that game would never be fetched.
     const since = Date.UTC(Number(year), Number(month) - 1, 1)
@@ -151,10 +176,12 @@ export async function syncArchive(key: string): Promise<number> {
       .filter((g): g is Game => g !== null)
     fetched = raw.length
   } else {
-    const username = requireUsername('chesscom')
+    const account = await requireAccount('chesscom')
+    const { username } = account
     const rawGames = await fetchArchiveMonth(username, year, month)
     games = rawGames.map((raw) => normalizeGame(raw, username, archiveYm))
     fetched = rawGames.length
+    if (!account.fromEnv && account.playerId === null) await backfillPlayerId(username)
   }
 
   // Variants aren't supported: Stockfish and every opening feature assume standard chess.

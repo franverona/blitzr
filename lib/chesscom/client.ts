@@ -90,6 +90,33 @@ export async function fetchArchiveMonth(
   return data.games
 }
 
+export interface ChesscomPlayer {
+  /** As the site cases it. */
+  username: string
+  playerId: number
+  avatarUrl: string | null
+}
+
+/** The profile behind `username`, or null if there's no such account. */
+export async function fetchPlayer(username: string): Promise<ChesscomPlayer | null> {
+  let data: { username: string; url?: string; player_id: number; avatar?: string }
+  try {
+    // Lowercase: Chess.com 301-redirects any other case.
+    data = await getJson(`${BASE_URL}/player/${encodeURIComponent(username.toLowerCase())}`)
+  } catch (err) {
+    if (err instanceof ChesscomApiError && err.status === 404) return null
+    throw err
+  }
+  // `username` comes lowercased; the profile URL keeps the account's own casing.
+  const fromUrl = data.url?.match(/\/member\/([^/?#]+)$/)?.[1]
+  return {
+    username:
+      fromUrl && fromUrl.toLowerCase() === data.username.toLowerCase() ? fromUrl : data.username,
+    playerId: data.player_id,
+    avatarUrl: data.avatar ?? null,
+  }
+}
+
 const AVATAR_TIMEOUT_MS = 2000
 const AVATAR_TTL_MS = 60 * 60 * 1000
 const AVATAR_FAILURE_TTL_MS = 5 * 60 * 1000

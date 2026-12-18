@@ -4,6 +4,7 @@ import os from 'os'
 import path from 'path'
 import { Kysely, sql, type ExpressionBuilder } from 'kysely'
 import type {
+  AccountsTable,
   DbSchema,
   DrillCardsTable,
   GameAnalysisTable,
@@ -11,6 +12,7 @@ import type {
   RepertoireMovesTable,
 } from '../types'
 import type {
+  Account,
   ArchiveSyncStatus,
   DrillCard,
   DrillSourceType,
@@ -105,6 +107,16 @@ function rowToGame(row: GamesTable): Game {
     ...(row.source_game_id !== null && {
       practiceOf: { gameId: row.source_game_id, ply: row.source_ply ?? 0 },
     }),
+  }
+}
+
+function rowToAccount(row: AccountsTable): Account {
+  return {
+    site: row.site as GameSite,
+    username: row.username,
+    playerId: row.player_id,
+    syncFrom: row.sync_from,
+    addedAt: row.added_at,
   }
 }
 
@@ -440,6 +452,51 @@ export class SqliteGameRepository {
       gameCount: r.game_count,
       syncedAt: r.synced_at,
     }))
+  }
+
+  async listAccounts(): Promise<Account[]> {
+    const db = await this.ready()
+    const rows = await db.selectFrom('accounts').selectAll().orderBy('site').execute()
+    return rows.map(rowToAccount)
+  }
+
+  async getAccount(site: GameSite): Promise<Account | undefined> {
+    const db = await this.ready()
+    const row = await db
+      .selectFrom('accounts')
+      .selectAll()
+      .where('site', '=', site)
+      .executeTakeFirst()
+    return row ? rowToAccount(row) : undefined
+  }
+
+  /** Inserts or replaces the site's row. */
+  async saveAccount(account: Account): Promise<void> {
+    const db = await this.ready()
+    const values = {
+      username: account.username,
+      player_id: account.playerId,
+      sync_from: account.syncFrom,
+      added_at: account.addedAt,
+    }
+    await db
+      .insertInto('accounts')
+      .values({ site: account.site, ...values })
+      .onConflict((oc) => oc.column('site').doUpdateSet(values))
+      .execute()
+  }
+
+  /** Only while it's still unknown, and only for the same username, so a stale sync can't set it
+   *  on a renamed or replaced account. */
+  async setAccountPlayerId(site: GameSite, username: string, playerId: number): Promise<void> {
+    const db = await this.ready()
+    await db
+      .updateTable('accounts')
+      .set({ player_id: playerId })
+      .where('site', '=', site)
+      .where('username', '=', username)
+      .where('player_id', 'is', null)
+      .execute()
   }
 
   async markArchiveSynced(
