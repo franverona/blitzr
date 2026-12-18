@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchArchiveMonth, fetchArchives } from '@/lib/chesscom/client'
+import { fetchArchiveMonth, fetchArchives, fetchPlayer } from '@/lib/chesscom/client'
 import { fetchLichessCreatedAt, fetchLichessGames } from '@/lib/lichess/client'
 import {
   autoSyncMinutes,
@@ -17,14 +17,26 @@ const repo = vi.hoisted(() => ({
   markArchiveSynced: vi.fn(async () => {}),
   getArchiveSyncStatus: vi.fn(async () => [{ archiveYm: '2026-07', status: 'complete' }]),
   listManualGames: vi.fn(async (): Promise<unknown[]> => []),
+  setAccountPlayerId: vi.fn(async () => {}),
 }))
 vi.mock('@/lib/db', () => ({ getRepository: () => repo }))
 const usernames = vi.hoisted(() => ({
   chesscom: 'me' as string | undefined,
   lichess: undefined as string | undefined,
 }))
+// What the database adds to a username; unset, a site behaves as set by env var.
+const stored = vi.hoisted(() => ({
+  syncFrom: { chesscom: null, lichess: null } as Record<'chesscom' | 'lichess', string | null>,
+  playerId: undefined as number | null | undefined,
+}))
 vi.mock('@/lib/config', () => ({
-  siteUsername: (site: 'chesscom' | 'lichess') => usernames[site],
+  siteAccount: async (site: 'chesscom' | 'lichess') =>
+    usernames[site] && {
+      username: usernames[site],
+      syncFrom: stored.syncFrom[site],
+      playerId: stored.playerId ?? null,
+      fromEnv: stored.playerId === undefined,
+    },
 }))
 vi.mock('@/lib/lichess/client', () => ({
   fetchLichessCreatedAt: vi.fn(),
@@ -49,7 +61,11 @@ vi.mock('@/lib/lichess/normalize', () => ({
           rules: 'chess',
         },
 }))
-vi.mock('@/lib/chesscom/client', () => ({ fetchArchives: vi.fn(), fetchArchiveMonth: vi.fn() }))
+vi.mock('@/lib/chesscom/client', () => ({
+  fetchArchives: vi.fn(),
+  fetchArchiveMonth: vi.fn(),
+  fetchPlayer: vi.fn(),
+}))
 vi.mock('@/lib/chesscom/normalize', () => ({
   normalizeGame: (
     raw: { uuid: string; url?: string; rules?: string },
@@ -142,6 +158,11 @@ describe('pendingArchiveYms', () => {
   it('ignores URLs without a year/month suffix', () => {
     expect(pendingArchiveYms(['https://example.com/nope'], new Map(), '2026-09')).toEqual([])
   })
+
+  it('skips months before syncFrom', () => {
+    const urls = ['2026-06', '2026-07', '2026-08'].map(url)
+    expect(pendingArchiveYms(urls, new Map(), '2026-09', '2026-07')).toEqual(['2026-07', '2026-08'])
+  })
 })
 
 describe('syncArchive', () => {
@@ -200,6 +221,36 @@ describe('syncArchive', () => {
     vi.mocked(fetchArchiveMonth).mockRejectedValue(new Error('429'))
     await expect(syncArchive('2026-08')).rejects.toThrow('429')
     expect(repo.markArchiveSynced).not.toHaveBeenCalled()
+  })
+
+  describe('player id backfill', () => {
+    afterEach(() => {
+      stored.playerId = undefined
+    })
+
+    it("fetches a stored account's missing id", async () => {
+      stored.playerId = null
+      vi.mocked(fetchPlayer).mockResolvedValue({ username: 'me', playerId: 42, avatarUrl: null })
+      await syncArchive('2026-08')
+      expect(repo.setAccountPlayerId).toHaveBeenCalledWith('chesscom', 'me', 42)
+    })
+
+    it("still syncs when the id can't be fetched", async () => {
+      stored.playerId = null
+      vi.mocked(fetchPlayer).mockRejectedValue(new Error('down'))
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      await syncArchive('2026-08')
+      expect(repo.markArchiveSynced).toHaveBeenCalledWith('2026-08', 'complete', 2)
+      expect(repo.setAccountPlayerId).not.toHaveBeenCalled()
+    })
+
+    it('leaves a known id, and env-only sites, alone', async () => {
+      stored.playerId = 42
+      await syncArchive('2026-08')
+      stored.playerId = undefined
+      await syncArchive('2026-08')
+      expect(fetchPlayer).not.toHaveBeenCalled()
+    })
   })
 })
 
@@ -297,6 +348,24 @@ describe('listPendingArchives', () => {
     )
     expect(await listPendingArchives()).toEqual({ archives: ['2026-08'] })
     expect(fetchArchives).toHaveBeenCalledWith('me')
+    vi.useRealTimers()
+  })
+
+  it("skips months before each account's syncFrom", async () => {
+    vi.useFakeTimers({ now: new Date('2026-09-15T12:00:00Z') })
+    usernames.lichess = 'lich'
+    stored.syncFrom = { chesscom: '2026-09', lichess: '2026-08' }
+    vi.mocked(fetchArchives).mockResolvedValue(
+      ['2026-06', '2026-08', '2026-09'].map(
+        (ym) => `https://api.chess.com/pub/player/me/games/${ym.replace('-', '/')}`,
+      ),
+    )
+    vi.mocked(fetchLichessCreatedAt).mockResolvedValue(Date.UTC(2026, 5, 10))
+    expect(await listPendingArchives()).toEqual({
+      archives: ['2026-09', 'lichess:2026-08', 'lichess:2026-09'],
+    })
+    stored.syncFrom = { chesscom: null, lichess: null }
+    usernames.lichess = undefined
     vi.useRealTimers()
   })
 

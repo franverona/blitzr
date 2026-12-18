@@ -258,20 +258,20 @@ type ActionResult = { ok: true } | { ok: false; error: string }
 
 type SyncError = { ok: false; error: string }
 
-function syncError(err: unknown): SyncError {
+async function syncError(err: unknown): Promise<SyncError> {
   console.error(err)
   const s = getStrings()
   if (err instanceof ChesscomApiError && err.status === 429) {
     return { ok: false, error: s.sync.rateLimited }
   }
   if (err instanceof ChesscomApiError && err.status === 404) {
-    return { ok: false, error: s.sync.userNotFound(siteUsername('chesscom') ?? '') }
+    return { ok: false, error: s.sync.userNotFound((await siteUsername('chesscom')) ?? '') }
   }
   if (err instanceof LichessApiError && err.status === 429) {
     return { ok: false, error: s.sync.lichessRateLimited }
   }
   if (err instanceof LichessApiError && err.status === 404) {
-    return { ok: false, error: s.sync.lichessUserNotFound(siteUsername('lichess') ?? '') }
+    return { ok: false, error: s.sync.lichessUserNotFound((await siteUsername('lichess')) ?? '') }
   }
   return { ok: false, error: s.sync.failed }
 }
@@ -282,10 +282,10 @@ export async function listArchivesToSync(): Promise<
   // `error`: the site that failed to list, while the other's months still sync.
   { ok: true; archives: string[]; error?: string } | SyncError
 > {
-  if (!hasAnyUsername()) return { ok: false, error: getStrings().setup.message }
+  if (!(await hasAnyUsername())) return { ok: false, error: getStrings().setup.message }
   try {
     const { archives, error } = await listPendingArchives()
-    return { ok: true, archives, ...(error ? { error: syncError(error).error } : {}) }
+    return { ok: true, archives, ...(error ? { error: (await syncError(error)).error } : {}) }
   } catch (err) {
     return syncError(err)
   }
@@ -319,7 +319,9 @@ export async function addManualGame(
   // Only 'auto' needs the username (the one for the PGN's site); an explicit side works without one.
   // A PGN from neither site is matched against whichever username is set.
   const site = pgnSite(pgn)
-  const username = site ? siteUsername(site) : (siteUsername('chesscom') ?? siteUsername('lichess'))
+  const username = site
+    ? await siteUsername(site)
+    : ((await siteUsername('chesscom')) ?? (await siteUsername('lichess')))
   if (side === 'auto' && !username) {
     const s = getStrings().sync
     const error =
@@ -361,7 +363,7 @@ export async function importPgnInbox(): Promise<
   } catch {
     return { ok: false, error: s.inboxUnreadable }
   }
-  const username = siteUsername('chesscom') ?? ''
+  const username = (await siteUsername('chesscom')) ?? ''
   const existing = [...(await cachedListAllGames())]
   const imported: Game[] = []
   let skipped = 0
@@ -483,7 +485,7 @@ export async function savePracticeGame(
     ? myColor === 'white'
       ? source.whiteUsername
       : source.blackUsername
-    : (siteUsername(source.site) ?? getStrings().playBot.you)
+    : ((await siteUsername(source.site)) ?? getStrings().playBot.you)
   let game: Game
   try {
     game = buildPracticeGame({ source, ply, movesSan, myName, elo, resigned, now: new Date() })

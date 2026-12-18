@@ -122,8 +122,13 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
 
 ## Sites and ingestion
 
-Every game has a `site` (`chesscom` | `lichess`). `siteUsername(site)` reads `CHESSCOM_USERNAME` /
-`LICHESS_USERNAME`; **at least one is required**, else every route renders only `SetupScreen`.
+Every game has a `site` (`chesscom` | `lichess`). `siteAccount(site)` / `siteUsername(site)`
+(`lib/config.ts`, async, `cache()`d per request) read `CHESSCOM_USERNAME` / `LICHESS_USERNAME`,
+then the `accounts` table; **the env var wins**, and an env-only site has no row (whole history, no
+`player_id`). **At least one site is required**, else every route renders only `SetupScreen`. An
+account's `sync_from` (`YYYY-MM`) keeps `listPendingArchives()` off earlier months; a stored
+Chess.com account missing `player_id` gets it on its next sync. `lookupAccount()` checks a name's
+format (`isValidUsername()`) and that the account exists, returning the site's own casing (#569).
 
 - Sync is client-driven, month by month, serially (`listArchivesToSync()`, then
   `syncArchiveMonth()`), so a failed month leaves earlier ones saved. `sync_state` marks months

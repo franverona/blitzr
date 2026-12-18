@@ -48,8 +48,11 @@ export const viewport: Viewport = {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const username = siteUsername('chesscom') ?? null
-  const lichessUsername = siteUsername('lichess')
+  const [username, lichessUsername, anyUsername] = await Promise.all([
+    siteUsername('chesscom'),
+    siteUsername('lichess'),
+    hasAnyUsername(),
+  ])
   const accounts: SidebarAccount[] = [
     ...(username
       ? [
@@ -74,7 +77,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       : []),
   ]
   let autoSync = false
-  if (hasAnyUsername() && autoSyncMinutes() > 0) {
+  if (anyUsername && autoSyncMinutes() > 0) {
     try {
       autoSync = isSyncStale((await getArchiveSyncStatus()).map((a) => a.syncedAt))
     } catch {
@@ -104,7 +107,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       {/* dvh: on phones, h-full can reach behind the browser toolbar, which never hides
           because the page itself doesn't scroll (main does). */}
       <body className="flex h-dvh overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-        {!hasAnyUsername() ? (
+        {!anyUsername ? (
           <SetupScreen />
         ) : (
           <>

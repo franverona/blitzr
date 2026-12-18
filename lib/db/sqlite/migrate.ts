@@ -80,6 +80,17 @@ async function runMigrations(db: Kysely<DbSchema>): Promise<void> {
     WHERE archive_ym LIKE 'lichess:%' AND synced_at < '2026-11-06T15:11:11.000Z'
   `.execute(db)
 
+  // Usernames set in the app; a site set by env var has no row (lib/config.ts).
+  await sql`
+    CREATE TABLE IF NOT EXISTS accounts (
+      site TEXT PRIMARY KEY,
+      username TEXT NOT NULL,
+      player_id INTEGER,
+      sync_from TEXT,
+      added_at TEXT NOT NULL
+    )
+  `.execute(db)
+
   await sql`
     CREATE TABLE IF NOT EXISTS repertoire_moves (
       id TEXT PRIMARY KEY,
