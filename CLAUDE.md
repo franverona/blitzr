@@ -65,8 +65,9 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   database first (once per server process). `getRepository()` keeps its instance on `globalThis`
   but replaces one from an older class, so hot reloads of the repository take effect.
 - **Backups are pruned** per kind by `pruneBackups()` (`lib/backups.ts`): after writing one, the
-  migration and `pnpm backup` keep the newest `BLITZR_BACKUPS_KEEP` (default 10, `0` keeps all) of
-  `pre-migration-*` and `blitzr-*` respectively. Only exact `<kind>-<ISO stamp>.db` names are ever
+  migration, `pnpm backup` and an account change or pasted-game removal keep the newest
+  `BLITZR_BACKUPS_KEEP` (default 10, `0` keeps all) of `pre-migration-*`, `blitzr-*` and
+  `pre-account-change-*` respectively (`backupDatabase()`, `lib/db/sqlite/backup.ts`). Only exact `<kind>-<ISO stamp>.db` names are ever
   deleted, never the one just written; a pruning error only logs, so it can't block a migration.
 - **Aggregations, repertoire diffing and blunder detection are pure functions**, not repository
   methods — backend-agnostic and unit-testable.
@@ -129,6 +130,21 @@ then the `accounts` table; **the env var wins**, and an env-only site has no row
 account's `sync_from` (`YYYY-MM`) keeps `listPendingArchives()` off earlier months; a stored
 Chess.com account missing `player_id` gets it on its next sync. `lookupAccount()` checks a name's
 format (`isValidUsername()`) and that the account exists, returning the site's own casing (#569).
+
+- **Settings → Accounts** (`AccountSettings`, `AccountChangeDialog`) adds, changes or removes a
+  stored site; an env-set one is read-only. `planAccountChange()` (`app/actions.ts`) runs for the
+  preview and again for the change, never trusting the client. `detectAccountChange()`: the same
+  name in any casing, or Chess.com's same `player_id`, is a **rename** (`renameSiteAccount()`
+  rewrites the name in the site's games, which stay); anything else, or a removal, deletes the
+  site's synced games and `sync_state` in one transaction after a backup (`replaceSiteAccount()`;
+  analyses, drill cards and practice games cascade). Without both ids it's `unknown` and the user
+  picks, defaulting to "different". A site with synced games but no row (its env var since removed)
+  takes the old name from its newest game (`latestSyncedUsername()`). New or replaced accounts sync
+  six months back; "Sync older games" only moves `sync_from` back. Pasted games are never touched:
+  Settings → Data removes them (`removeManualGames()`).
+- **The sync lock:** Accounts' buttons are disabled while a sync or "Analyze all" runs, and
+  `syncArchive()` re-reads the account uncached (`readSiteAccount()`) before saving, so a month
+  fetched for the old account can't land after the wipe.
 
 - Sync is client-driven, month by month, serially (`listArchivesToSync()`, then
   `syncArchiveMonth()`), so a failed month leaves earlier ones saved. `sync_state` marks months
