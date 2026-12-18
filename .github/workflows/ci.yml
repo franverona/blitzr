@@ -205,7 +205,7 @@ jobs:
           check '/games?q=SMOKE-NOTED' smoke-thrower
           check '/games?note=1' smoke-thrower
           check_absent '/games?note=1' smoke-black
-          for tab in appearance playback analysis training sidebar data; do
+          for tab in accounts appearance playback analysis training sidebar data; do
             check "/settings?tab=$tab" "tab-$tab\" type=\"button\" role=\"tab\" aria-selected=\"true\""
           done
           check /games/smoke-practice 'practice vs the bot'
