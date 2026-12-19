@@ -326,7 +326,8 @@ User-facing errors come from the dictionary, and Server Actions **return** them
 **Vitest** (`pnpm test`), in `__tests__/`, one file per `lib/` module, against fixtures — no DB,
 network or browser, except the SQLite repository and migration tests. Worker-driven code isn't
 unit-tested; its pure parsers are. Those two files get their database from `testDb()`
-(`__tests__/helpers/testDb.ts`): CI's `libsql` job reruns them against a libsql-server container
+(`__tests__/helpers/testDb.ts`; `testRawDb()` adds raw SQL, to build the old schemas an upgrade
+starts from): CI's `libsql` job reruns them against a libsql-server container
 (`BLITZR_TEST_LIBSQL_URL`), where every `testDb()` empties the one database, so suites on the
 shared `repo` come before those opening a fresh one. Fake only `Date` there: faking every timer
 hangs the libSQL client's `fetch`.

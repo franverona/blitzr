@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3'
+import { createClient } from '@libsql/client/web'
 import { Kysely, SqliteDialect, sql } from 'kysely'
 import { createLibsqlDb } from '@/lib/db/sqlite/libsql'
 import type { DbSchema } from '@/lib/db/types'
@@ -30,4 +31,28 @@ export async function testDb(): Promise<Kysely<DbSchema>> {
     }
   }
   throw new Error('testDb: could not empty the libSQL database')
+}
+
+/** testDb() plus raw SQL on the same database, for building old schemas the migrations upgrade. */
+export async function testRawDb(): Promise<{
+  db: Kysely<DbSchema>
+  exec: (statements: string) => Promise<void>
+  all: (query: string) => Promise<Record<string, unknown>[]>
+}> {
+  if (!libsqlUrl) {
+    const raw = new Database(':memory:')
+    raw.pragma('foreign_keys = ON')
+    return {
+      db: new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: raw }) }),
+      exec: async (statements) => void raw.exec(statements),
+      all: async (query) => raw.prepare(query).all() as Record<string, unknown>[],
+    }
+  }
+  const db = await testDb()
+  const client = createClient({ url: libsqlUrl })
+  return {
+    db,
+    exec: (statements) => client.executeMultiple(statements),
+    all: async (query) => (await client.execute(query)).rows.map((row) => ({ ...row })),
+  }
 }
