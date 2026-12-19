@@ -23,6 +23,9 @@ const en = {
   common: {
     close: 'Close',
     show: 'Show',
+    /** `month` 1–12. */
+    monthYear: (month: number, year: number) =>
+      `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][month - 1]} ${year}`,
     pagination: {
       label: 'Pages',
       previous: 'Previous page',
@@ -213,6 +216,7 @@ const en = {
     resetSymbolsDone: 'Symbols trainer stats reset.',
     resetSymbolsFailed: 'Couldn’t reset symbols trainer stats.',
     sections: {
+      accounts: 'Accounts',
       appearance: 'Appearance',
       playback: 'Sound & playback',
       analysis: 'Analysis',
@@ -234,6 +238,72 @@ const en = {
       `${section} dropped at position ${position} of ${total}.`,
     sidebarDragCancelled: (section: string) => `Moving ${section} cancelled.`,
     sidebarReset: 'Reset to default',
+    accounts: {
+      intro: 'The accounts Blitzr syncs your games from. At least one is needed.',
+      envManaged: (envVar: string) =>
+        `Set by ${envVar}. Remove it from the environment to manage it here.`,
+      notSet: 'Not set',
+      syncedSince: (month: string) => `Synced since ${month}`,
+      allSynced: 'All games synced',
+      add: 'Add',
+      change: 'Change',
+      remove: 'Remove',
+      busy: 'Accounts can’t change while a sync or “Analyze all” is running.',
+      syncOlder: 'Sync older games',
+      syncRanges: { year: 'Last year', twoYears: 'Last 2 years', all: 'Everything' },
+      addTitle: (site: string) => `Add a ${site} account`,
+      changeTitle: (site: string) => `Change the ${site} account`,
+      removeTitle: (site: string) => `Remove the ${site} account`,
+      username: 'Username',
+      checking: 'Checking…',
+      invalidUsername: 'That isn’t a valid username on this site.',
+      notFound: (name: string) => `There’s no account named “${name}”.`,
+      lookupFailed: 'Couldn’t reach the site to check the name. Try again.',
+      kindAdd:
+        'Blitzr will sync its last six months of games. Older ones can be synced from here later.',
+      kindSame: (site: string) => `Same ${site} account, renamed: your games are kept.`,
+      kindDifferent: (site: string) =>
+        `A different ${site} account: Blitzr starts over with it, syncing its last six months.`,
+      kindUnknown: (site: string) =>
+        `Blitzr can’t tell whether this is your ${site} account under a new name.`,
+      answerSame: 'Same account, renamed: keep my games',
+      answerDifferent: 'A different account',
+      kindRemove: (site: string) => `Blitzr will stop syncing ${site}.`,
+      deletesIntro: 'After a backup, this deletes:',
+      deletesNothing: 'No synced games to delete.',
+      deletes: {
+        games: (n: number) => `${n} game${n === 1 ? '' : 's'}`,
+        analyses: (n: number) => `${n} engine analys${n === 1 ? 'is' : 'es'}`,
+        drillCards: (n: number) => `${n} drill card${n === 1 ? '' : 's'}`,
+        favorites: (n: number) => `${n} favorite${n === 1 ? '' : 's'}`,
+        notes: (n: number) => `${n} note${n === 1 ? '' : 's'}`,
+        practiceGames: (n: number) => `${n} practice game${n === 1 ? '' : 's'}`,
+      },
+      manualKept: (n: number) =>
+        `${n} pasted game${n === 1 ? ' is' : 's are'} kept, as no account change touches them.`,
+      manualKeptLink: 'Remove pasted games',
+      typeToConfirm: (word: string) => `Type “${word}” to confirm.`,
+      confirm: 'Confirm',
+      cancel: 'Cancel',
+      saved: 'Account saved. Syncing…',
+      removed: 'Account removed.',
+      envManagedError: (envVar: string) => `This account is set by ${envVar}.`,
+      lastSite: 'Keep at least one account.',
+      planChanged: 'The site answered differently this time. Check the account again.',
+      failed: 'Couldn’t change the account.',
+      syncOlderFailed: 'Couldn’t change how far back to sync.',
+    },
+    removeManual: {
+      button: 'Remove pasted games',
+      hint: 'Deletes games added by PGN or from the PGN inbox, with their analyses, drill cards and practice games. Synced games stay.',
+      sites: { both: 'Both sites', chesscom: 'Chess.com', lichess: 'Lichess' },
+      sitesLabel: 'Site',
+      nothing: 'No pasted games to remove.',
+      confirmWord: 'delete',
+      confirm: 'Delete',
+      done: (n: number) => `${n} pasted game${n === 1 ? '' : 's'} removed.`,
+      failed: 'Couldn’t remove the pasted games.',
+    },
   },
   gameRow: {
     notMine: 'Not you',
@@ -646,24 +716,83 @@ const en = {
       `Neither player is ${username} — pick the side you played, or "Not me" to keep it out of your stats.`,
   },
   setup: {
-    message:
-      'To get started, copy .env.example to .env.local and set CHESSCOM_USERNAME, LICHESS_USERNAME or both to your usernames there, then restart Blitzr.',
+    message: 'Set a Chess.com or Lichess account in Settings → Accounts.',
+  },
+  onboarding: {
+    stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
+    welcomeTitle: 'Welcome to Blitzr',
+    welcomeBody:
+      'Blitzr trains you from your own Chess.com and Lichess games: the openings you play, where you leave your repertoire, and the blunders you keep making.',
+    welcomePrivacy:
+      'Everything stays on this computer. Blitzr only talks to the chess sites’ public APIs, to fetch your games.',
+    getStarted: 'Get started',
+    accountsTitle: 'Your accounts',
+    accountsBody:
+      'Your username on one site or both. Each is checked as you type, so you can see it’s yours.',
+    noRatings: 'No rating yet',
+    needOne: 'Enter at least one username.',
+    alreadySet: 'An account is already set. Change it in Settings → Accounts.',
+    existingKept: (games: number, name: string) =>
+      `The same account as ${name}, whose ${games} synced game${games === 1 ? '' : 's'} Blitzr keeps.`,
+    existingReplaced: (games: number, name: string) =>
+      `Blitzr has ${games} synced game${games === 1 ? '' : 's'} from ${name}, another account: ${games === 1 ? 'it’s' : 'they’re'} deleted, after a backup.`,
+    existingUnknown: (games: number, name: string) =>
+      `Blitzr has ${games} synced game${games === 1 ? '' : 's'} from ${name}, and can’t tell whether this is that account under a new name.`,
+    failed: 'Couldn’t save the accounts. Try again.',
+    back: 'Back',
+    continue: 'Continue',
+    skip: 'Skip',
+    preferencesTitle: 'Make it yours',
+    preferencesBody: 'How boards and moves look. All of it can be changed later in Settings.',
+    syncTitle: 'Your first sync',
+    syncBody:
+      'Blitzr is fetching your last six months of games, so you can start right away. Older ones can be synced later from Settings → Accounts.',
+    syncStarting: 'Listing your months…',
+    syncDone: (games: number) => `Done: ${games} game${games === 1 ? '' : 's'} added.`,
+    continueInBackground: 'Continue in the background',
+    nextTitle: 'What’s next',
+    nextBody: 'A few places to start.',
+    cards: {
+      today: {
+        title: 'Today',
+        body: 'Your daily plan: drill reviews due, a puzzle, your weak spot of the week.',
+      },
+      analyze: {
+        title: 'Analyze all',
+        body: 'Runs Stockfish over your games to find your blunders. It runs in this browser tab, so it takes a while: leave it going while you browse.',
+      },
+      repertoire: {
+        title: 'Repertoire',
+        body: 'Build the openings you want to play, and see where your games leave them.',
+      },
+      drill: {
+        title: 'Drill',
+        body: 'Replay your own mistakes until the right move comes on its own.',
+      },
+    },
+    done: 'Done',
   },
   sync: {
     button: 'Sync games',
     syncing: 'Syncing…',
     progress: (done: number, total: number) => `Syncing ${done}/${total} months…`,
+    monthsDone: (done: number, total: number) => `${done}/${total} months`,
+    gamesAdded: (n: number) => `${n} new game${n === 1 ? '' : 's'}`,
+    syncingMonth: (month: string) => `Fetching ${month}…`,
+    retry: 'Retry',
+    monthsFailed: (n: number) =>
+      `${n} month${n === 1 ? '' : 's'} failed to sync. Sync again to retry ${n === 1 ? 'it' : 'them'}.`,
     failed: 'Sync failed.',
     rateLimited: 'Chess.com is rate-limiting requests — try again in a few minutes.',
     userNotFound: (username: string) => `Chess.com has no player named "${username}".`,
     noUsername:
-      'This is a Chess.com game and CHESSCOM_USERNAME is not set — set it in .env.local, or pick the side you played.',
+      'This is a Chess.com game and no Chess.com account is set — add one in Settings → Accounts, or pick the side you played.',
     noAnyUsername:
-      'Neither CHESSCOM_USERNAME nor LICHESS_USERNAME is set — set one in .env.local, or pick the side you played.',
+      'No account is set — add one in Settings → Accounts, or pick the side you played.',
     lichessRateLimited: 'Lichess is rate-limiting requests — try again in a few minutes.',
     lichessUserNotFound: (username: string) => `Lichess has no player named "${username}".`,
     noLichessUsername:
-      'This is a Lichess game and LICHESS_USERNAME is not set — set it in .env.local, or pick the side you played.',
+      'This is a Lichess game and no Lichess account is set — add one in Settings → Accounts, or pick the side you played.',
     synced: (archives: number, games: number) =>
       `Synced ${archives} archive${archives === 1 ? '' : 's'}, ${games} game${games === 1 ? '' : 's'} added.`,
     analyzeNew: 'Analyze them',
@@ -1245,6 +1374,8 @@ const es: Strings = {
   common: {
     close: 'Cerrar',
     show: 'Mostrar',
+    monthYear: (month: number, year: number) =>
+      `${['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][month - 1]} de ${year}`,
     pagination: {
       label: 'Páginas',
       previous: 'Página anterior',
@@ -1447,6 +1578,7 @@ const es: Strings = {
     resetSymbolsDone: 'Estadísticas del entrenador de símbolos borradas.',
     resetSymbolsFailed: 'No se pudieron borrar las estadísticas del entrenador de símbolos.',
     sections: {
+      accounts: 'Cuentas',
       appearance: 'Apariencia',
       playback: 'Sonido y reproducción',
       analysis: 'Análisis',
@@ -1468,6 +1600,77 @@ const es: Strings = {
       `${section} soltada en la posición ${position} de ${total}.`,
     sidebarDragCancelled: (section: string) => `Movimiento de ${section} cancelado.`,
     sidebarReset: 'Restablecer',
+    accounts: {
+      intro: 'Las cuentas de las que Blitzr sincroniza tus partidas. Hace falta al menos una.',
+      envManaged: (envVar: string) =>
+        `Fijada por ${envVar}. Quítala del entorno para gestionarla aquí.`,
+      notSet: 'Sin configurar',
+      syncedSince: (month: string) => `Sincronizada desde ${month}`,
+      allSynced: 'Todas las partidas sincronizadas',
+      add: 'Añadir',
+      change: 'Cambiar',
+      remove: 'Quitar',
+      busy: 'Las cuentas no pueden cambiar mientras se sincroniza o corre «Analizar todas».',
+      syncOlder: 'Sincronizar partidas anteriores',
+      syncRanges: { year: 'Último año', twoYears: 'Últimos 2 años', all: 'Todo' },
+      addTitle: (site: string) => `Añadir una cuenta de ${site}`,
+      changeTitle: (site: string) => `Cambiar la cuenta de ${site}`,
+      removeTitle: (site: string) => `Quitar la cuenta de ${site}`,
+      username: 'Usuario',
+      checking: 'Comprobando…',
+      invalidUsername: 'No es un nombre de usuario válido en este sitio.',
+      notFound: (name: string) => `No hay ninguna cuenta llamada «${name}».`,
+      lookupFailed:
+        'No se pudo contactar con el sitio para comprobar el nombre. Inténtalo de nuevo.',
+      kindAdd:
+        'Blitzr sincronizará sus partidas de los últimos seis meses. Las anteriores se pueden sincronizar luego desde aquí.',
+      kindSame: (site: string) =>
+        `La misma cuenta de ${site}, con otro nombre: tus partidas se conservan.`,
+      kindDifferent: (site: string) =>
+        `Otra cuenta de ${site}: Blitzr empieza de cero con ella y sincroniza sus últimos seis meses.`,
+      kindUnknown: (site: string) =>
+        `Blitzr no puede saber si es tu cuenta de ${site} con un nombre nuevo.`,
+      answerSame: 'La misma cuenta, renombrada: conservar mis partidas',
+      answerDifferent: 'Otra cuenta',
+      kindRemove: (site: string) => `Blitzr dejará de sincronizar ${site}.`,
+      deletesIntro: 'Tras hacer una copia de seguridad, esto borra:',
+      deletesNothing: 'No hay partidas sincronizadas que borrar.',
+      deletes: {
+        games: (n: number) => `${n} partida${n === 1 ? '' : 's'}`,
+        analyses: (n: number) => `${n} análisis del motor`,
+        drillCards: (n: number) => `${n} tarjeta${n === 1 ? '' : 's'} de repaso`,
+        favorites: (n: number) => `${n} favorita${n === 1 ? '' : 's'}`,
+        notes: (n: number) => `${n} nota${n === 1 ? '' : 's'}`,
+        practiceGames: (n: number) => `${n} partida${n === 1 ? '' : 's'} de práctica`,
+      },
+      manualKept: (n: number) =>
+        n === 1
+          ? 'Se conserva 1 partida pegada: ningún cambio de cuenta las toca.'
+          : `Se conservan ${n} partidas pegadas: ningún cambio de cuenta las toca.`,
+      manualKeptLink: 'Quitar partidas pegadas',
+      typeToConfirm: (word: string) => `Escribe «${word}» para confirmar.`,
+      confirm: 'Confirmar',
+      cancel: 'Cancelar',
+      saved: 'Cuenta guardada. Sincronizando…',
+      removed: 'Cuenta quitada.',
+      envManagedError: (envVar: string) => `Esta cuenta la fija ${envVar}.`,
+      lastSite: 'Deja al menos una cuenta.',
+      planChanged: 'El sitio ha respondido distinto esta vez. Vuelve a comprobar la cuenta.',
+      failed: 'No se pudo cambiar la cuenta.',
+      syncOlderFailed: 'No se pudo cambiar desde cuándo sincronizar.',
+    },
+    removeManual: {
+      button: 'Quitar partidas pegadas',
+      hint: 'Borra las partidas añadidas por PGN o desde la bandeja de PGN, con sus análisis, tarjetas de repaso y partidas de práctica. Las sincronizadas se quedan.',
+      sites: { both: 'Ambos sitios', chesscom: 'Chess.com', lichess: 'Lichess' },
+      sitesLabel: 'Sitio',
+      nothing: 'No hay partidas pegadas que quitar.',
+      confirmWord: 'borrar',
+      confirm: 'Borrar',
+      done: (n: number) =>
+        `${n} partida${n === 1 ? '' : 's'} pegada${n === 1 ? '' : 's'} quitada${n === 1 ? '' : 's'}.`,
+      failed: 'No se pudieron quitar las partidas pegadas.',
+    },
   },
   gameRow: {
     notMine: 'No eres tú',
@@ -1889,26 +2092,89 @@ const es: Strings = {
       `Ninguno de los jugadores es ${username} — elige con qué color jugaste, o "No soy yo" para dejarla fuera de tus estadísticas.`,
   },
   setup: {
-    message:
-      'Para empezar, copia .env.example a .env.local y pon tus usuarios en CHESSCOM_USERNAME, LICHESS_USERNAME o ambos, luego reinicia Blitzr.',
+    message: 'Configura una cuenta de Chess.com o Lichess en Ajustes → Cuentas.',
+  },
+  onboarding: {
+    stepOf: (n: number, total: number) => `Paso ${n} de ${total}`,
+    welcomeTitle: 'Te damos la bienvenida a Blitzr',
+    welcomeBody:
+      'Blitzr te entrena a partir de tus propias partidas de Chess.com y Lichess: las aperturas que juegas, dónde te sales de tu repertorio y los errores graves que repites.',
+    welcomePrivacy:
+      'Todo se queda en este ordenador. Blitzr solo habla con las API públicas de los sitios de ajedrez, para descargar tus partidas.',
+    getStarted: 'Empezar',
+    accountsTitle: 'Tus cuentas',
+    accountsBody:
+      'Tu usuario en uno de los sitios o en ambos. Se comprueba mientras escribes, para que veas que es el tuyo.',
+    noRatings: 'Sin puntuación aún',
+    needOne: 'Escribe al menos un usuario.',
+    alreadySet: 'Ya hay una cuenta configurada. Cámbiala en Ajustes → Cuentas.',
+    existingKept: (games: number, name: string) =>
+      `La misma cuenta que ${name}, cuyas ${games} partida${games === 1 ? '' : 's'} sincronizada${games === 1 ? '' : 's'} Blitzr conserva.`,
+    existingReplaced: (games: number, name: string) =>
+      `Blitzr tiene ${games} partida${games === 1 ? '' : 's'} sincronizada${games === 1 ? '' : 's'} de ${name}, otra cuenta: se borra${games === 1 ? '' : 'n'}, tras una copia de seguridad.`,
+    existingUnknown: (games: number, name: string) =>
+      `Blitzr tiene ${games} partida${games === 1 ? '' : 's'} sincronizada${games === 1 ? '' : 's'} de ${name}, y no sabe si esta es esa cuenta con otro nombre.`,
+    failed: 'No se pudieron guardar las cuentas. Inténtalo de nuevo.',
+    back: 'Atrás',
+    continue: 'Continuar',
+    skip: 'Omitir',
+    preferencesTitle: 'A tu gusto',
+    preferencesBody:
+      'Cómo se ven los tableros y las jugadas. Todo se puede cambiar luego en Ajustes.',
+    syncTitle: 'Tu primera sincronización',
+    syncBody:
+      'Blitzr está descargando tus partidas de los últimos seis meses, para que puedas empezar ya. Las anteriores se pueden sincronizar luego desde Ajustes → Cuentas.',
+    syncStarting: 'Buscando tus meses…',
+    syncDone: (games: number) =>
+      `Listo: ${games} partida${games === 1 ? '' : 's'} añadida${games === 1 ? '' : 's'}.`,
+    continueInBackground: 'Seguir en segundo plano',
+    nextTitle: 'Y ahora',
+    nextBody: 'Algunos sitios por donde empezar.',
+    cards: {
+      today: {
+        title: 'Hoy',
+        body: 'Tu plan del día: repasos pendientes, un problema y tu punto débil de la semana.',
+      },
+      analyze: {
+        title: 'Analizar todas',
+        body: 'Pasa Stockfish por tus partidas para encontrar tus errores graves. Corre en esta pestaña del navegador, así que tarda: déjalo trabajando mientras navegas.',
+      },
+      repertoire: {
+        title: 'Repertorio',
+        body: 'Construye las aperturas que quieres jugar y mira dónde se salen tus partidas.',
+      },
+      drill: {
+        title: 'Entrenar',
+        body: 'Repite tus propios errores hasta que la jugada buena salga sola.',
+      },
+    },
+    done: 'Hecho',
   },
   sync: {
     button: 'Sincronizar partidas',
     syncing: 'Sincronizando…',
     progress: (done: number, total: number) => `Sincronizando ${done}/${total} meses…`,
+    monthsDone: (done: number, total: number) => `${done}/${total} meses`,
+    gamesAdded: (n: number) => `${n} partida${n === 1 ? '' : 's'} nueva${n === 1 ? '' : 's'}`,
+    syncingMonth: (month: string) => `Descargando ${month}…`,
+    retry: 'Reintentar',
+    monthsFailed: (n: number) =>
+      n === 1
+        ? 'No se pudo sincronizar 1 mes. Vuelve a sincronizar para reintentarlo.'
+        : `No se pudieron sincronizar ${n} meses. Vuelve a sincronizar para reintentarlos.`,
     failed: 'Error al sincronizar.',
     rateLimited: 'Chess.com está limitando las peticiones — inténtalo de nuevo en unos minutos.',
     userNotFound: (username: string) => `Chess.com no tiene ningún jugador llamado "${username}".`,
     noUsername:
-      'Es una partida de Chess.com y CHESSCOM_USERNAME no está configurado — configúralo en .env.local, o elige con qué color jugaste.',
+      'Es una partida de Chess.com y no hay ninguna cuenta de Chess.com — añádela en Ajustes → Cuentas, o elige con qué color jugaste.',
     noAnyUsername:
-      'Ni CHESSCOM_USERNAME ni LICHESS_USERNAME están configurados — configura uno en .env.local, o elige con qué color jugaste.',
+      'No hay ninguna cuenta — añade una en Ajustes → Cuentas, o elige con qué color jugaste.',
     lichessRateLimited:
       'Lichess está limitando las peticiones — inténtalo de nuevo en unos minutos.',
     lichessUserNotFound: (username: string) =>
       `Lichess no tiene ningún jugador llamado "${username}".`,
     noLichessUsername:
-      'Es una partida de Lichess y LICHESS_USERNAME no está configurado — configúralo en .env.local, o elige con qué color jugaste.',
+      'Es una partida de Lichess y no hay ninguna cuenta de Lichess — añádela en Ajustes → Cuentas, o elige con qué color jugaste.',
     synced: (archives: number, games: number) =>
       `${archives} ${archives === 1 ? 'archivo sincronizado' : 'archivos sincronizados'}, ${games} ${games === 1 ? 'partida añadida' : 'partidas añadidas'}.`,
     analyzeNew: 'Analizarlas',

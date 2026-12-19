@@ -6,15 +6,17 @@ import { getArchiveSyncStatus } from './actions'
 import { SettingsProvider } from '@/components/SettingsProvider'
 import { BulkAnalysisProvider } from '@/components/BulkAnalysisProvider'
 import { RouteProgressBar } from '@/components/RouteProgressBar'
-import { SetupScreen } from '@/components/SetupScreen'
+import { Onboarding } from '@/components/Onboarding'
 import { Sidebar, type SidebarAccount } from '@/components/Sidebar'
 import { Toaster } from '@/components/Toast'
 import { SyncProvider } from '@/components/SyncProvider'
 import { fetchPlayerAvatar } from '@/lib/chesscom/client'
-import { hasAnyUsername, siteUsername } from '@/lib/config'
+import { siteUsername } from '@/lib/config'
+import { getRepository } from '@/lib/db'
 import { getSessionSize } from '@/lib/drill'
 import { getLocale } from '@/lib/i18n/locale'
 import { getStrings } from '@/lib/i18n/strings'
+import { ONBOARDING_STEP_KEY, onboardingView, type OnboardingStep } from '@/lib/onboarding'
 import { profileUrl } from '@/lib/share'
 import { parseSidebarLayout } from '@/lib/sidebar'
 import { autoSyncMinutes, isSyncStale } from '@/lib/sync'
@@ -48,8 +50,23 @@ export const viewport: Viewport = {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const username = siteUsername('chesscom') ?? null
-  const lichessUsername = siteUsername('lichess')
+  let username: string | undefined
+  let lichessUsername: string | undefined
+  // Null shows the app. Read only with an account: without one, onboarding starts at Welcome.
+  let onboardingStep: OnboardingStep | null = null
+  try {
+    ;[username, lichessUsername] = await Promise.all([
+      siteUsername('chesscom'),
+      siteUsername('lichess'),
+    ])
+    const anyUsername = Boolean(username || lichessUsername)
+    onboardingStep = onboardingView(
+      anyUsername,
+      anyUsername ? await getRepository().getAppState(ONBOARDING_STEP_KEY) : undefined,
+    )
+  } catch {
+    // A database error belongs to the page's error boundary, so the app shell renders around it.
+  }
   const accounts: SidebarAccount[] = [
     ...(username
       ? [
@@ -74,7 +91,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       : []),
   ]
   let autoSync = false
-  if (hasAnyUsername() && autoSyncMinutes() > 0) {
+  if (!onboardingStep && autoSyncMinutes() > 0) {
     try {
       autoSync = isSyncStale((await getArchiveSyncStatus()).map((a) => a.syncedAt))
     } catch {
@@ -104,44 +121,40 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       {/* dvh: on phones, h-full can reach behind the browser toolbar, which never hides
           because the page itself doesn't scroll (main does). */}
       <body className="flex h-dvh overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-        {!hasAnyUsername() ? (
-          <SetupScreen />
-        ) : (
-          <>
-            <Suspense fallback={null}>
-              <RouteProgressBar />
-            </Suspense>
-            <SettingsProvider
-              initialTheme={theme}
-              initialPresetId={boardColorPreset.id}
-              initialPieceSet={getPieceSet((await cookies()).get('blitzr-piece-set')?.value)}
-              initialAnalysisStrength={(await cookies()).get('blitzr-analysis-strength')?.value}
-              initialHideEngineHints={
-                (await cookies()).get('blitzr-hide-engine-hints')?.value === '1'
-              }
-              initialShowCoordinates={
-                (await cookies()).get('blitzr-show-coordinates')?.value !== '0'
-              }
-              initialMoveSounds={(await cookies()).get('blitzr-move-sounds')?.value !== '0'}
-              initialMoveNotation={getMoveNotation(
-                (await cookies()).get('blitzr-move-notation')?.value,
-              )}
-              initialTrainingOrientation={getTrainingOrientation(
-                (await cookies()).get('blitzr-training-orientation')?.value,
-              )}
-              initialPlaySpeed={getPlaySpeed((await cookies()).get('blitzr-play-speed')?.value)}
-              initialDrillSessionSize={getSessionSize(
-                (await cookies()).get('blitzr-drill-session-size')?.value,
-              )}
-              initialAutoAdvancePuzzles={
-                (await cookies()).get('blitzr-auto-advance-puzzles')?.value === '1'
-              }
-              initialSidebarLayout={parseSidebarLayout(
-                (await cookies()).get('blitzr-sidebar')?.value,
-              )}
-            >
-              <BulkAnalysisProvider>
-                <SyncProvider autoSync={autoSync}>
+        <Suspense fallback={null}>
+          <RouteProgressBar />
+        </Suspense>
+        <SettingsProvider
+          initialTheme={theme}
+          initialPresetId={boardColorPreset.id}
+          initialPieceSet={getPieceSet((await cookies()).get('blitzr-piece-set')?.value)}
+          initialAnalysisStrength={(await cookies()).get('blitzr-analysis-strength')?.value}
+          initialHideEngineHints={(await cookies()).get('blitzr-hide-engine-hints')?.value === '1'}
+          initialShowCoordinates={(await cookies()).get('blitzr-show-coordinates')?.value !== '0'}
+          initialMoveSounds={(await cookies()).get('blitzr-move-sounds')?.value !== '0'}
+          initialMoveNotation={getMoveNotation(
+            (await cookies()).get('blitzr-move-notation')?.value,
+          )}
+          initialTrainingOrientation={getTrainingOrientation(
+            (await cookies()).get('blitzr-training-orientation')?.value,
+          )}
+          initialPlaySpeed={getPlaySpeed((await cookies()).get('blitzr-play-speed')?.value)}
+          initialDrillSessionSize={getSessionSize(
+            (await cookies()).get('blitzr-drill-session-size')?.value,
+          )}
+          initialAutoAdvancePuzzles={
+            (await cookies()).get('blitzr-auto-advance-puzzles')?.value === '1'
+          }
+          initialSidebarLayout={parseSidebarLayout((await cookies()).get('blitzr-sidebar')?.value)}
+        >
+          <BulkAnalysisProvider>
+            <SyncProvider autoSync={autoSync}>
+              {onboardingStep ? (
+                // Inside the providers: preferences need SettingsProvider, and a sync started
+                // here keeps running in SyncProvider once the app takes over.
+                <Onboarding initialStep={onboardingStep} />
+              ) : (
+                <>
                   <Sidebar accounts={accounts} initialCollapsed={sidebarCollapsed} />
                   <main
                     id="main-scroll"
@@ -149,12 +162,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                   >
                     <div className="mx-auto max-w-7xl">{children}</div>
                   </main>
-                </SyncProvider>
-                <Toaster />
-              </BulkAnalysisProvider>
-            </SettingsProvider>
-          </>
-        )}
+                </>
+              )}
+            </SyncProvider>
+            <Toaster />
+          </BulkAnalysisProvider>
+        </SettingsProvider>
       </body>
     </html>
   )

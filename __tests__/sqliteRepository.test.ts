@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3'
 import { Kysely, SqliteDialect } from 'kysely'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerSqlFunctions } from '@/lib/db/sqlite/connection'
 import { SqliteGameRepository } from '@/lib/db/sqlite/repository'
 import type { DbSchema } from '@/lib/db/types'
@@ -602,5 +602,281 @@ describe('SqliteGameRepository.resetVisionRuns', () => {
     await repo.resetVisionRuns()
     expect(await repo.listVisionRuns()).toEqual([])
     expect(await repo.listVisionMisses()).toEqual([])
+  })
+})
+
+describe('SqliteGameRepository accounts', () => {
+  it("saves, replaces and backfills a site's account", async () => {
+    expect(await repo.getAccount('chesscom')).toBeUndefined()
+    const account = {
+      site: 'chesscom' as const,
+      username: 'FVerona',
+      playerId: null,
+      syncFrom: '2026-06',
+      addedAt: '2026-12-01T00:00:00.000Z',
+    }
+    await repo.saveAccount(account)
+    await repo.saveAccount({ ...account, site: 'lichess', username: 'fv', syncFrom: null })
+    expect(await repo.getAccount('chesscom')).toEqual(account)
+
+    // Only for the same name, and only while unknown.
+    await repo.setAccountPlayerId('chesscom', 'someone-else', 7)
+    expect((await repo.getAccount('chesscom'))?.playerId).toBeNull()
+    await repo.setAccountPlayerId('chesscom', 'FVerona', 42)
+    await repo.setAccountPlayerId('chesscom', 'FVerona', 43)
+    expect((await repo.getAccount('chesscom'))?.playerId).toBe(42)
+
+    await repo.saveAccount({ ...account, username: 'Other', playerId: 9, syncFrom: null })
+    expect(await repo.listAccounts()).toEqual([
+      { ...account, username: 'Other', playerId: 9, syncFrom: null },
+      { ...account, site: 'lichess', username: 'fv', syncFrom: null },
+    ])
+  })
+})
+
+describe('SqliteGameRepository account changes', () => {
+  // Its own database, with the foreign keys the app turns on, so deletes cascade as they do there.
+  // A fresh module too: ensureSchema() runs once per module, for whichever database came first.
+  async function freshRepo() {
+    vi.resetModules()
+    const { SqliteGameRepository } = await import('@/lib/db/sqlite/repository')
+    const db = new Database(':memory:')
+    db.pragma('foreign_keys = ON')
+    registerSqlFunctions(db)
+    return new SqliteGameRepository(
+      new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: db }) }),
+    )
+  }
+  const card = (gameId: string) => ({
+    gameId,
+    sourceType: 'blunder' as const,
+    ply: 1,
+    dueAt: 'x',
+    intervalDays: 0,
+    easeFactor: 2.5,
+    repetitions: 0,
+    lastReviewedAt: null,
+    createdAt: 'x',
+  })
+  const account = {
+    site: 'chesscom' as const,
+    username: 'Old',
+    playerId: 1,
+    syncFrom: null,
+    addedAt: 'x',
+  }
+
+  // Without its account row, the site's games are an env var's since removed.
+  async function seed({ withAccount = true } = {}) {
+    const r = await freshRepo()
+    const practice = (id: string, source: string) => ({
+      ...game(id, 'old', 'bot', 'white'),
+      archiveYm: 'practice',
+      practiceOf: { gameId: source, ply: 0 },
+    })
+    await r.upsertGames([
+      { ...game('synced', 'OLD', 'x', 'white'), favorite: true, note: 'n' },
+      game('synced2', 'y', 'old', 'black'),
+      { ...game('pasted', 'old', 'z', 'white'), archiveYm: 'manual' },
+      { ...game('lichess', 'old', 'w', 'white'), site: 'lichess', archiveYm: 'lichess:2026-09' },
+    ])
+    await r.upsertGames([practice('p-synced', 'synced'), practice('p-pasted', 'pasted')])
+    for (const id of ['synced', 'p-synced', 'pasted']) {
+      await r.saveGameAnalysis({ gameId: id, evals: [], analyzedAt: 'a' })
+    }
+    await r.upsertDrillCard(card('synced'))
+    await r.upsertDrillCard(card('pasted'))
+    await r.recordDrillReviewDay('2026-12-01')
+    await r.addRepertoireNode({
+      id: 'n',
+      color: 'white',
+      parentId: null,
+      ply: 1,
+      moveSan: 'e4',
+      fen: 'f',
+      createdAt: 'x',
+    })
+    await r.markArchiveSynced('2026-09', 'complete', 2)
+    await r.markArchiveSynced('lichess:2026-09', 'complete', 1)
+    if (withAccount) await r.saveAccount(account)
+    return r
+  }
+
+  it("counts what a site's synced games take with them", async () => {
+    const r = await seed()
+    expect(await r.countSiteSyncedGameData('chesscom')).toEqual({
+      games: 2,
+      analyses: 2,
+      drillCards: 1,
+      favorites: 1,
+      notes: 1,
+      practiceGames: 1,
+    })
+    expect(await r.countManualGameData(['chesscom', 'lichess'])).toMatchObject({
+      games: 1,
+      analyses: 1,
+      drillCards: 1,
+      practiceGames: 1,
+    })
+    expect((await r.countManualGameData([])).games).toBe(0)
+  })
+
+  it("deletes only the site's synced games and sync state, then saves the new account", async () => {
+    const r = await seed()
+    const next = { ...account, username: 'New', playerId: 2, syncFrom: '2026-06' }
+    await r.replaceSiteAccount('chesscom', next)
+
+    const ids = (await r.listAllGames()).map((g) => g.id).sort()
+    expect(ids).toEqual(['lichess', 'pasted'])
+    expect((await r.listPracticeGames('pasted')).map((g) => g.id)).toEqual(['p-pasted'])
+    expect(await r.getGame('p-synced')).toBeUndefined()
+    expect(await r.getGameAnalysis('synced')).toBeUndefined()
+    expect(await r.getGameAnalysis('pasted')).toBeDefined()
+    expect((await r.listDrillCards()).map((c) => c.gameId)).toEqual(['pasted'])
+    expect(await r.listDrillReviewDays()).toEqual(['2026-12-01'])
+    expect(await r.listRepertoireNodes('white')).toHaveLength(1)
+    expect((await r.getArchiveSyncStatus()).map((s) => s.archiveYm)).toEqual(['lichess:2026-09'])
+    expect(await r.getAccount('chesscom')).toEqual(next)
+  })
+
+  it("removes a site's account and Lichess's sync state by its prefix", async () => {
+    const r = await seed()
+    await r.saveAccount({ ...account, site: 'lichess', username: 'old' })
+    await r.replaceSiteAccount('lichess', null)
+    expect(await r.getAccount('lichess')).toBeUndefined()
+    expect(await r.getGame('lichess')).toBeUndefined()
+    expect((await r.getArchiveSyncStatus()).map((s) => s.archiveYm)).toEqual(['2026-09'])
+  })
+
+  it('renames the user in every game of the site, whatever the casing', async () => {
+    const r = await seed()
+    await r.renameSiteAccount('chesscom', 'Old', { ...account, username: 'Renamed' })
+    expect((await r.getGame('synced'))?.whiteUsername).toBe('Renamed')
+    expect((await r.getGame('synced2'))?.blackUsername).toBe('Renamed')
+    expect((await r.getGame('pasted'))?.whiteUsername).toBe('Renamed')
+    expect((await r.getGame('synced2'))?.whiteUsername).toBe('y')
+    expect((await r.getGame('lichess'))?.whiteUsername).toBe('old')
+    expect((await r.getAccount('chesscom'))?.username).toBe('Renamed')
+    expect(await r.countSiteSyncedGameData('chesscom')).toMatchObject({ games: 2 })
+  })
+
+  it('deletes manual games of the chosen sites only', async () => {
+    const r = await seed()
+    await r.upsertGames([
+      { ...game('pasted-l', 'old', 'z', 'white'), site: 'lichess', archiveYm: 'manual' },
+    ])
+    expect(await r.deleteManualGames(['chesscom'])).toBe(1)
+    expect(await r.getGame('pasted')).toBeUndefined()
+    expect(await r.getGame('p-pasted')).toBeUndefined()
+    expect(await r.getGame('pasted-l')).toBeDefined()
+    expect(await r.getGame('synced')).toBeDefined()
+  })
+
+  const step = { key: 'onboarding_step', value: 'preferences' }
+
+  it("onboarding keeps and renames the site's games for the same account", async () => {
+    const r = await seed({ withAccount: false })
+    const renamed = { ...account, username: 'Renamed' }
+    expect(
+      await r.saveOnboardingAccounts(
+        [{ account: renamed, previous: { username: 'old', keep: true } }],
+        step,
+      ),
+    ).toBe(true)
+    expect((await r.getGame('synced'))?.whiteUsername).toBe('Renamed')
+    expect((await r.getArchiveSyncStatus()).map((s) => s.archiveYm)).toContain('2026-09')
+    expect(await r.getAccount('chesscom')).toEqual(renamed)
+    expect(await r.getAppState('onboarding_step')).toBe('preferences')
+  })
+
+  it("onboarding deletes the site's synced games and sync state for another account", async () => {
+    const r = await seed({ withAccount: false })
+    const other = { ...account, username: 'Other', syncFrom: '2026-06' }
+    await r.saveOnboardingAccounts(
+      [{ account: other, previous: { username: 'old', keep: false } }],
+      step,
+    )
+    expect((await r.listAllGames()).map((g) => g.id).sort()).toEqual(['lichess', 'pasted'])
+    expect((await r.getArchiveSyncStatus()).map((s) => s.archiveYm)).toEqual(['lichess:2026-09'])
+    expect(await r.getAccount('chesscom')).toEqual(other)
+  })
+
+  it('onboarding saves nothing once an account is set', async () => {
+    const r = await seed()
+    const other = { ...account, site: 'lichess' as const, username: 'other' }
+    expect(await r.saveOnboardingAccounts([{ account: other, previous: null }], step)).toBe(false)
+    expect(await r.getAccount('lichess')).toBeUndefined()
+    expect(await r.getAppState('onboarding_step')).toBeUndefined()
+  })
+
+  it("finds the user's name in the site's newest synced game", async () => {
+    const r = await seed()
+    await r.upsertGames([{ ...game('newest', 'x', 'Latest', 'black'), endTime: 99 }])
+    expect(await r.latestSyncedUsername('chesscom')).toBe('Latest')
+    expect(await (await freshRepo()).latestSyncedUsername('chesscom')).toBeUndefined()
+  })
+})
+
+describe('SqliteGameRepository app state', () => {
+  it('reads back what was set, and replaces it', async () => {
+    expect(await repo.getAppState('onboarding_step')).toBeUndefined()
+    await repo.setAppState('onboarding_step', 'sync')
+    await repo.setAppState('onboarding_step', 'next')
+    expect(await repo.getAppState('onboarding_step')).toBe('next')
+  })
+})
+
+describe('SqliteGameRepository.saveOnboardingAccounts', () => {
+  const base = { playerId: null, syncFrom: '2026-06', addedAt: 'x' }
+  const step = { key: 'onboarding_step', value: 'preferences' }
+  // Its own database: other tests here set accounts and the step on the shared one.
+  let repo: SqliteGameRepository
+  beforeEach(async () => {
+    // A fresh module too: the schema is created once per module.
+    vi.resetModules()
+    const { SqliteGameRepository } = await import('@/lib/db/sqlite/repository')
+    const db = new Database(':memory:')
+    registerSqlFunctions(db)
+    repo = new SqliteGameRepository(
+      new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: db }) }),
+    )
+  })
+
+  it('saves every account and the step, or nothing when one fails', async () => {
+    await expect(
+      repo.saveOnboardingAccounts(
+        [
+          { account: { ...base, site: 'chesscom', username: 'half' }, previous: null },
+          // NOT NULL username: the second insert fails, so the first rolls back.
+          {
+            account: { ...base, site: 'lichess', username: null as unknown as string },
+            previous: null,
+          },
+        ],
+        step,
+      ),
+    ).rejects.toThrow()
+    expect(await repo.getAccount('chesscom')).toBeUndefined()
+    expect(await repo.getAppState('onboarding_step')).toBeUndefined()
+    expect(
+      await repo.saveOnboardingAccounts(
+        [
+          { account: { ...base, site: 'chesscom', username: 'both-c' }, previous: null },
+          { account: { ...base, site: 'lichess', username: 'both-l' }, previous: null },
+        ],
+        step,
+      ),
+    ).toBe(true)
+    expect((await repo.getAccount('lichess'))?.username).toBe('both-l')
+    expect(await repo.getAppState('onboarding_step')).toBe('preferences')
+  })
+
+  it('leaves a stored step alone, so a finished onboarding stays done', async () => {
+    await repo.setAppState('onboarding_step', 'done')
+    await repo.saveOnboardingAccounts(
+      [{ account: { ...base, site: 'chesscom', username: 'again' }, previous: null }],
+      step,
+    )
+    expect(await repo.getAppState('onboarding_step')).toBe('done')
   })
 })

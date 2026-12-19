@@ -65,8 +65,9 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   database first (once per server process). `getRepository()` keeps its instance on `globalThis`
   but replaces one from an older class, so hot reloads of the repository take effect.
 - **Backups are pruned** per kind by `pruneBackups()` (`lib/backups.ts`): after writing one, the
-  migration and `pnpm backup` keep the newest `BLITZR_BACKUPS_KEEP` (default 10, `0` keeps all) of
-  `pre-migration-*` and `blitzr-*` respectively. Only exact `<kind>-<ISO stamp>.db` names are ever
+  migration, `pnpm backup` and an account change or pasted-game removal keep the newest
+  `BLITZR_BACKUPS_KEEP` (default 10, `0` keeps all) of `pre-migration-*`, `blitzr-*` and
+  `pre-account-change-*` respectively (`backupDatabase()`, `lib/db/sqlite/backup.ts`). Only exact `<kind>-<ISO stamp>.db` names are ever
   deleted, never the one just written; a pruning error only logs, so it can't block a migration.
 - **Aggregations, repertoire diffing and blunder detection are pure functions**, not repository
   methods — backend-agnostic and unit-testable.
@@ -122,11 +123,49 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
 
 ## Sites and ingestion
 
-Every game has a `site` (`chesscom` | `lichess`). `siteUsername(site)` reads `CHESSCOM_USERNAME` /
-`LICHESS_USERNAME`; **at least one is required**, else every route renders only `SetupScreen`.
+Every game has a `site` (`chesscom` | `lichess`). `siteAccount(site)` / `siteUsername(site)`
+(`lib/config.ts`, async, `cache()`d per request) read `CHESSCOM_USERNAME` / `LICHESS_USERNAME`,
+then the `accounts` table; **the env var wins**, and an env-only site has no row (whole history, no
+`player_id`). **At least one site is required**, else every route renders only onboarding. An
+account's `sync_from` (`YYYY-MM`) keeps `listPendingArchives()` off earlier months; a stored
+Chess.com account missing `player_id` gets it on its next sync. `lookupAccount()` checks a name's
+format (`isValidUsername()`) and that the account exists, returning the site's own casing (#569).
+
+- **Settings → Accounts** (`AccountSettings`, `AccountChangeDialog`) adds, changes or removes a
+  stored site; an env-set one is read-only. `planAccountChange()` (`app/actions.ts`) runs for the
+  preview and again for the change, never trusting the client; the change refuses if its plan
+  differs from the one the dialog showed (`seen`), as a lookup failing only the second time would
+  turn "same" into a silent wipe. `detectAccountChange()`: the same name in any casing, or
+  Chess.com's same `player_id`, is a **rename** (`renameSiteAccount()` rewrites the name in the
+  site's games, which stay); anything else, or a removal, deletes the site's synced games and
+  `sync_state` in one transaction after a backup (`replaceSiteAccount()`; analyses, drill cards and
+  practice games cascade). Without both ids it's `unknown` and the user picks, defaulting to
+  "different". A site with synced games but no row (its env var since removed) takes the old name
+  from its newest game (`latestSyncedUsername()`). New or replaced accounts sync six months back;
+  "Sync older games" only moves `sync_from` back. Pasted games are never touched: Settings → Data
+  removes them (`removeManualGames()`).
+- **Onboarding** (`components/Onboarding.tsx`) replaces the app shell, on any route and with no
+  sidebar or auto-sync, while no site has a username (from Welcome) or `app_state.onboarding_step`
+  is set and not `done` (resuming there; `onboardingView()`). Env-only installs never get the key.
+  `app/layout.tsx` mounts the providers around both, so a sync started there keeps running in
+  `SyncProvider` once the app takes over. Steps: welcome, accounts (`checkOnboardingAccount()` as
+  typed, with avatar and ratings; `saveOnboardingAccounts()` saves all or none and is refused once
+  any site has a username, re-checked in its transaction, as later changes belong to Settings →
+  Accounts). A site whose games a since-removed env var synced gets Settings' rename-or-replace,
+  shown under the field (`existing`, with the same `unknown` choice) and checked against `seen`. The
+  save stores `preferences` only if no step is stored, so a finished onboarding stays `done`. Then
+  preferences (`AppearanceControls`, shared with Settings), first sync (`SyncProgress`), what's
+  next. `setOnboardingStep()` only moves forward. Server Actions run one at a time, so finishing can
+  wait for a sync month in flight.
+- **The sync lock:** Accounts' buttons are disabled while a sync or "Analyze all" runs, and
+  `syncArchive()` re-reads the account uncached (`readSiteAccount()`) before saving, so a month
+  fetched for the old account can't land after the wipe; a month before the account's `sync_from`
+  (listed in another tab before a replace) is skipped.
 
 - Sync is client-driven, month by month, serially (`listArchivesToSync()`, then
-  `syncArchiveMonth()`), so a failed month leaves earlier ones saved. `sync_state` marks months
+  `syncArchiveMonth()`). A failed month doesn't stop the rest: `SyncProvider` keeps each month's
+  status (`months`) for `SyncProgress`, which offers a Retry, and the next sync picks it up anyway.
+  `sync_state` marks months
   `complete`/`partial`; the current month (and the previous, for a day) is always re-fetched.
   Auto-sync on open is `SyncProvider` (`BLITZR_AUTO_SYNC_MINUTES`, `0` turns it off).
 - A sync first runs `importPgnInbox()`: since Nov 2026 Chess.com's API leaves out "Play vs Coach"

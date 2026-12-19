@@ -43,6 +43,11 @@ describe('backupsToPrune', () => {
     const files = [manual(1), manual(2), preMigration(1), preMigration(2), preMigration(3)]
     expect(backupsToPrune(files, 'manual', 2)).toEqual([])
     expect(backupsToPrune(files, 'pre-migration', 2)).toEqual([preMigration(1)])
+    const accountChange = (day: number) =>
+      `pre-account-change-2026-12-${String(day).padStart(2, '0')}T10-00-00-000Z.db`
+    const withAccount = [...files, accountChange(1), accountChange(2)]
+    expect(backupsToPrune(withAccount, 'pre-account-change', 1)).toEqual([accountChange(1)])
+    expect(backupsToPrune(withAccount, 'pre-migration', 2)).toEqual([preMigration(1)])
   })
 
   it('never picks a file that is not a backup of that kind', () => {

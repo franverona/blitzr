@@ -11,11 +11,34 @@ import { ChesscomApiError } from '@/lib/chesscom/client'
 import { avatarAccount, fetchAccountAvatar } from '@/lib/gameAvatars'
 import { LichessApiError } from '@/lib/lichess/client'
 import { endOfDaySeconds, formatDate, startOfDaySeconds } from '@/lib/dates'
-import { hasAnyUsername, siteUsername } from '@/lib/config'
+import {
+  ACCOUNT_SYNC_MONTHS,
+  detectAccountChange,
+  isEarlierSyncFrom,
+  lookupAccount,
+  SYNC_RANGES,
+  syncFromForRange,
+  syncFromMonths,
+  type AccountChangeKind,
+  type AccountChangePlan,
+  type AccountChangePreview,
+  type AccountSettingsRow,
+  type OnboardingChoice,
+  type OnboardingExisting,
+  type SyncRange,
+} from '@/lib/accounts'
+import { fetchPlayer } from '@/lib/chesscom/client'
+import { hasAnyUsername, readSiteAccount, siteUsername, type SiteAccount } from '@/lib/config'
+import {
+  isLaterStep,
+  isStoredOnboardingStep,
+  ONBOARDING_STEP_KEY,
+  type StoredOnboardingStep,
+} from '@/lib/onboarding'
 import { getRepository } from '@/lib/db'
 import { getLocale } from '@/lib/i18n/locale'
 import { getStrings } from '@/lib/i18n/strings'
-import type { ListGamesParams } from '@/lib/db/sqlite/repository'
+import type { ListGamesParams, OnboardingAccountChange } from '@/lib/db/sqlite/repository'
 import {
   buildDrillPrompt,
   findBlunderCandidates,
@@ -91,6 +114,7 @@ import {
   normalizeRepertoireNode,
   isValidVisionRun,
   isValidSymbolRun,
+  isGameSite,
 } from '@/lib/validate'
 import {
   SYMBOL_MAX_BATCH,
@@ -126,6 +150,8 @@ import type {
   Game,
   GameSite,
   GameAccuracy,
+  AccountRatings,
+  GameDataCounts,
   GameAnalysis,
   LessonEndgameGames,
   LessonGameStats,
@@ -258,20 +284,20 @@ type ActionResult = { ok: true } | { ok: false; error: string }
 
 type SyncError = { ok: false; error: string }
 
-function syncError(err: unknown): SyncError {
+async function syncError(err: unknown): Promise<SyncError> {
   console.error(err)
   const s = getStrings()
   if (err instanceof ChesscomApiError && err.status === 429) {
     return { ok: false, error: s.sync.rateLimited }
   }
   if (err instanceof ChesscomApiError && err.status === 404) {
-    return { ok: false, error: s.sync.userNotFound(siteUsername('chesscom') ?? '') }
+    return { ok: false, error: s.sync.userNotFound((await siteUsername('chesscom')) ?? '') }
   }
   if (err instanceof LichessApiError && err.status === 429) {
     return { ok: false, error: s.sync.lichessRateLimited }
   }
   if (err instanceof LichessApiError && err.status === 404) {
-    return { ok: false, error: s.sync.lichessUserNotFound(siteUsername('lichess') ?? '') }
+    return { ok: false, error: s.sync.lichessUserNotFound((await siteUsername('lichess')) ?? '') }
   }
   return { ok: false, error: s.sync.failed }
 }
@@ -282,10 +308,10 @@ export async function listArchivesToSync(): Promise<
   // `error`: the site that failed to list, while the other's months still sync.
   { ok: true; archives: string[]; error?: string } | SyncError
 > {
-  if (!hasAnyUsername()) return { ok: false, error: getStrings().setup.message }
+  if (!(await hasAnyUsername())) return { ok: false, error: getStrings().setup.message }
   try {
     const { archives, error } = await listPendingArchives()
-    return { ok: true, archives, ...(error ? { error: syncError(error).error } : {}) }
+    return { ok: true, archives, ...(error ? { error: (await syncError(error)).error } : {}) }
   } catch (err) {
     return syncError(err)
   }
@@ -307,6 +333,360 @@ export async function syncArchiveMonth(
   }
 }
 
+const GAME_SITES = ['chesscom', 'lichess'] as const
+
+export async function getAccountSettings(): Promise<AccountSettingsRow[]> {
+  return Promise.all(
+    GAME_SITES.map(async (site) => {
+      const account = await readSiteAccount(site)
+      return {
+        site,
+        username: account?.username ?? null,
+        fromEnv: account?.fromEnv ?? false,
+        syncFrom: account?.syncFrom ?? null,
+      }
+    }),
+  )
+}
+
+type AccountChangeStep =
+  | { ok: false; error: string }
+  | {
+      ok: true
+      preview: AccountChangePreview
+      old: ReplacedAccount | null
+      playerId: number | null
+    }
+
+type ReplacedAccount = { username: string; playerId: number | null }
+
+/** The account a change on `site` replaces: the stored one, or the name in the site's synced
+ *  games when they came from a since-removed env var. */
+async function accountBeingReplaced(
+  site: GameSite,
+  current: SiteAccount | undefined,
+): Promise<ReplacedAccount | null> {
+  if (current) return { username: current.username, playerId: current.playerId }
+  const legacyUsername = await getRepository().latestSyncedUsername(site)
+  return legacyUsername ? { username: legacyUsername, playerId: null } : null
+}
+
+/** Whether `found` is `old` renamed; `add` when there's nothing to replace. */
+async function classifyChange(
+  site: GameSite,
+  old: ReplacedAccount | null,
+  found: { username: string; playerId: number | null },
+): Promise<'add' | AccountChangeKind> {
+  if (!old) return 'add'
+  let oldPlayerId = old.playerId
+  // Renamed accounts may no longer answer under the old name: then it's the user's call.
+  if (site === 'chesscom' && oldPlayerId === null) {
+    oldPlayerId = await fetchPlayer(old.username)
+      .then((p) => p?.playerId ?? null)
+      .catch(() => null)
+  }
+  return detectAccountChange(site, { username: old.username, playerId: oldPlayerId }, found)
+}
+
+/** Shared by the preview and the change itself, which never trusts the preview. */
+async function planAccountChange(site: unknown, name: unknown): Promise<AccountChangeStep> {
+  const s = getStrings().settings.accounts
+  if (!isGameSite(site) || (name !== null && typeof name !== 'string')) {
+    return { ok: false, error: s.failed }
+  }
+  const repo = getRepository()
+  const current = await readSiteAccount(site)
+  if (current?.fromEnv) return { ok: false, error: s.envManagedError(envVarName(site)) }
+  const old = await accountBeingReplaced(site, current)
+  const [deletes, manual] = await Promise.all([
+    repo.countSiteSyncedGameData(site),
+    repo.countManualGameData([site]),
+  ])
+
+  if (name === null) {
+    if (!current) return { ok: false, error: s.failed }
+    if (!(await readSiteAccount(site === 'chesscom' ? 'lichess' : 'chesscom'))) {
+      return { ok: false, error: s.lastSite }
+    }
+    return {
+      ok: true,
+      preview: { kind: 'remove', username: null, deletes, manualGames: manual.games },
+      old,
+      playerId: null,
+    }
+  }
+
+  const found = await lookupAccount(site, name)
+  if (!found.ok) return { ok: false, error: lookupError(found.reason, name) }
+  return {
+    ok: true,
+    preview: {
+      kind: await classifyChange(site, old, found),
+      username: found.username,
+      deletes,
+      manualGames: manual.games,
+    },
+    old,
+    playerId: found.playerId,
+  }
+}
+
+function envVarName(site: GameSite): string {
+  return site === 'lichess' ? 'LICHESS_USERNAME' : 'CHESSCOM_USERNAME'
+}
+
+/** Checks a new name (or a removal, `name` null) and says what changing to it would do. */
+export async function previewAccountChange(
+  site: GameSite,
+  name: string | null,
+): Promise<{ ok: true; preview: AccountChangePreview } | { ok: false; error: string }> {
+  const step = await planAccountChange(site, name)
+  return step.ok ? { ok: true, preview: step.preview } : step
+}
+
+/**
+ * Adds, changes or removes a site's account. The same account renamed keeps its games; any other
+ * change deletes the site's synced games (after a backup) and syncs the new one from six months
+ * back. `seen` is the plan the user confirmed: a lookup that now answers otherwise refuses, rather
+ * than delete games the preview said were kept. `confirmedSame` only counts for `unknown`. The
+ * client syncs once this returns, and blocks it while a sync or bulk analysis runs.
+ */
+export async function applyAccountChange(
+  site: GameSite,
+  name: string | null,
+  seen: AccountChangePlan,
+  confirmedSame = false,
+): Promise<ActionResult> {
+  const s = getStrings().settings.accounts
+  if (!isGameSite(site)) return { ok: false, error: s.failed }
+  const step = await planAccountChange(site, name)
+  if (!step.ok) return step
+  const { preview, old } = step
+  if (preview.kind !== seen) return { ok: false, error: s.planChanged }
+  const kind =
+    preview.kind === 'unknown' ? (confirmedSame === true ? 'same' : 'different') : preview.kind
+  const repo = getRepository()
+  const now = new Date()
+  try {
+    if (kind === 'same' && old && preview.username) {
+      const stored = await repo.getAccount(site)
+      await repo.renameSiteAccount(site, old.username, {
+        site: site,
+        username: preview.username,
+        playerId: step.playerId ?? old.playerId,
+        // A site synced from an env var before has its whole history already.
+        syncFrom: stored?.syncFrom ?? null,
+        addedAt: stored?.addedAt ?? now.toISOString(),
+      })
+    } else {
+      if (preview.deletes.games > 0) await repo.backup('pre-account-change')
+      await repo.replaceSiteAccount(
+        site,
+        kind === 'remove' || !preview.username
+          ? null
+          : {
+              site: site,
+              username: preview.username,
+              playerId: step.playerId,
+              syncFrom: syncFromMonths(now, ACCOUNT_SYNC_MONTHS),
+              addedAt: now.toISOString(),
+            },
+      )
+    }
+  } catch (err) {
+    console.error(err)
+    return { ok: false, error: s.failed }
+  }
+  revalidatePath('/', 'layout')
+  return { ok: true }
+}
+
+/** "Sync older games": moves `sync_from` back, never forward (that would mean deleting games). */
+export async function extendSyncFrom(site: GameSite, range: SyncRange): Promise<ActionResult> {
+  const error = getStrings().settings.accounts.syncOlderFailed
+  if (!isGameSite(site) || typeof range !== 'string' || !Object.hasOwn(SYNC_RANGES, range)) {
+    return { ok: false, error }
+  }
+  const repo = getRepository()
+  const stored = await repo.getAccount(site)
+  if (!stored || (await readSiteAccount(site))?.fromEnv) return { ok: false, error }
+  const syncFrom = syncFromForRange(range, new Date())
+  if (!isEarlierSyncFrom(stored.syncFrom, syncFrom)) return { ok: false, error }
+  await repo.saveAccount({ ...stored, syncFrom })
+  revalidatePath('/settings')
+  return { ok: true }
+}
+
+function manualGameSites(sites: unknown): GameSite[] | null {
+  return Array.isArray(sites) && sites.length > 0 && sites.every(isGameSite)
+    ? [...new Set(sites)]
+    : null
+}
+
+export async function previewManualGamesRemoval(
+  sites: GameSite[],
+): Promise<{ ok: true; deletes: GameDataCounts } | { ok: false; error: string }> {
+  const valid = manualGameSites(sites)
+  if (!valid) return { ok: false, error: getStrings().settings.removeManual.failed }
+  return { ok: true, deletes: await getRepository().countManualGameData(valid) }
+}
+
+/** Pasted games (the PGN inbox's too) of `sites`, after a backup; theirs cascade with them. */
+export async function removeManualGames(sites: GameSite[]): Promise<ActionResult> {
+  const failed = { ok: false as const, error: getStrings().settings.removeManual.failed }
+  const valid = manualGameSites(sites)
+  if (!valid) return failed
+  const repo = getRepository()
+  try {
+    if ((await repo.countManualGameData(valid)).games > 0) await repo.backup('pre-account-change')
+    await repo.deleteManualGames(valid)
+  } catch (err) {
+    console.error(err)
+    return failed
+  }
+  revalidatePath('/', 'layout')
+  return { ok: true }
+}
+
+/** Uncached: onboarding's actions must see an account saved earlier in the same session. */
+async function anyAccountSet(): Promise<boolean> {
+  const accounts = await Promise.all(GAME_SITES.map((site) => readSiteAccount(site)))
+  return accounts.some(Boolean)
+}
+
+function lookupError(reason: 'invalid' | 'notFound' | 'network', name: string): string {
+  const s = getStrings().settings.accounts
+  return { invalid: s.invalidUsername, notFound: s.notFound(name.trim()), network: s.lookupFailed }[
+    reason
+  ]
+}
+
+/** What onboarding's account on `site` would do to games an earlier account synced there. Only
+ *  for a site with no account set, as onboarding runs only then. */
+async function planOnboardingAccount(
+  site: GameSite,
+  found: { username: string; playerId: number | null },
+): Promise<{ old: ReplacedAccount | null; kind: 'add' | AccountChangeKind }> {
+  const old = await accountBeingReplaced(site, undefined)
+  return { old, kind: await classifyChange(site, old, found) }
+}
+
+/** Onboarding's as-you-type check: the account as the site names it, with what shows it's yours,
+ *  and what happens to games an earlier account synced on the site. */
+export async function checkOnboardingAccount(
+  site: GameSite,
+  name: string,
+): Promise<
+  | {
+      ok: true
+      username: string
+      avatarUrl: string | null
+      ratings: AccountRatings
+      existing: OnboardingExisting | null
+    }
+  | { ok: false; error: string }
+> {
+  const s = getStrings().onboarding
+  if (!isGameSite(site) || typeof name !== 'string') return { ok: false, error: s.failed }
+  if (await anyAccountSet()) return { ok: false, error: s.alreadySet }
+  const found = await lookupAccount(site, name)
+  if (!found.ok) return { ok: false, error: lookupError(found.reason, name) }
+  const { old, kind } = await planOnboardingAccount(site, found)
+  const existing =
+    old && kind !== 'add'
+      ? {
+          username: old.username,
+          games: (await getRepository().countSiteSyncedGameData(site)).games,
+          kind,
+        }
+      : null
+  return {
+    ok: true,
+    username: found.username,
+    avatarUrl: found.avatarUrl,
+    ratings: found.ratings,
+    existing,
+  }
+}
+
+/**
+ * Onboarding's accounts, all saved or none, each syncing six months back. Refused once any site has
+ * a username (env or database): this is a plain POST endpoint, and every later change goes through
+ * Settings → Accounts, with its counts, backup and cleanup. A site whose games an earlier account
+ * synced keeps them only for that account renamed, as a change in Settings would; any plan that
+ * differs from the one the check showed (`seen`) refuses.
+ */
+export async function saveOnboardingAccounts(
+  choices: Partial<Record<GameSite, OnboardingChoice>>,
+): Promise<ActionResult> {
+  const s = getStrings().onboarding
+  if (typeof choices !== 'object' || choices === null) return { ok: false, error: s.failed }
+  const entries = GAME_SITES.flatMap((site) => {
+    const choice: unknown = choices[site]
+    if (typeof choice !== 'object' || choice === null) return []
+    const { name, seen, same } = choice as Record<string, unknown>
+    return typeof name === 'string' && name.trim()
+      ? [{ site, name, seen, same: same === true }]
+      : []
+  })
+  if (entries.length === 0) return { ok: false, error: s.needOne }
+  if (await anyAccountSet()) return { ok: false, error: s.alreadySet }
+  const now = new Date()
+  const repo = getRepository()
+  const changes: OnboardingAccountChange[] = []
+  for (const { site, name, seen, same } of entries) {
+    const siteError = (error: string) => ({
+      ok: false as const,
+      error: `${getStrings().common.site[site]}: ${error}`,
+    })
+    const found = await lookupAccount(site, name)
+    if (!found.ok) return siteError(lookupError(found.reason, name))
+    const { old, kind } = await planOnboardingAccount(site, found)
+    if (kind !== seen) return siteError(getStrings().settings.accounts.planChanged)
+    const keep = kind === 'same' || (kind === 'unknown' && same)
+    changes.push({
+      account: {
+        site,
+        username: found.username,
+        playerId: found.playerId,
+        // Kept games came from an env var, which synced the whole history.
+        syncFrom: keep ? null : syncFromMonths(now, ACCOUNT_SYNC_MONTHS),
+        addedAt: now.toISOString(),
+      },
+      previous: old ? { username: old.username, keep } : null,
+    })
+  }
+  try {
+    for (const { account, previous } of changes) {
+      if (previous && !previous.keep && (await repo.countSiteSyncedGameData(account.site)).games) {
+        await repo.backup('pre-account-change')
+        break
+      }
+    }
+    const saved = await repo.saveOnboardingAccounts(changes, {
+      key: ONBOARDING_STEP_KEY,
+      value: 'preferences',
+    })
+    if (!saved) return { ok: false, error: s.alreadySet }
+  } catch (err) {
+    console.error(err)
+    return { ok: false, error: s.failed }
+  }
+  revalidatePath('/', 'layout')
+  return { ok: true }
+}
+
+/** Remembers how far onboarding got, so leaving resumes there. Only forward, and only while it's
+ *  unfinished; `done` shows the app. */
+export async function setOnboardingStep(step: StoredOnboardingStep): Promise<void> {
+  if (!isStoredOnboardingStep(step)) return
+  const repo = getRepository()
+  const current = await repo.getAppState(ONBOARDING_STEP_KEY)
+  if (!isStoredOnboardingStep(current) || !isLaterStep(current, step)) return
+  await repo.setAppState(ONBOARDING_STEP_KEY, step)
+  if (step === 'done') revalidatePath('/', 'layout')
+}
+
 /** Gets a fresh id, so a later sync can never overwrite it. */
 export async function addManualGame(
   pgn: string,
@@ -319,7 +699,9 @@ export async function addManualGame(
   // Only 'auto' needs the username (the one for the PGN's site); an explicit side works without one.
   // A PGN from neither site is matched against whichever username is set.
   const site = pgnSite(pgn)
-  const username = site ? siteUsername(site) : (siteUsername('chesscom') ?? siteUsername('lichess'))
+  const username = site
+    ? await siteUsername(site)
+    : ((await siteUsername('chesscom')) ?? (await siteUsername('lichess')))
   if (side === 'auto' && !username) {
     const s = getStrings().sync
     const error =
@@ -361,7 +743,7 @@ export async function importPgnInbox(): Promise<
   } catch {
     return { ok: false, error: s.inboxUnreadable }
   }
-  const username = siteUsername('chesscom') ?? ''
+  const username = (await siteUsername('chesscom')) ?? ''
   const existing = [...(await cachedListAllGames())]
   const imported: Game[] = []
   let skipped = 0
@@ -483,7 +865,7 @@ export async function savePracticeGame(
     ? myColor === 'white'
       ? source.whiteUsername
       : source.blackUsername
-    : (siteUsername(source.site) ?? getStrings().playBot.you)
+    : ((await siteUsername(source.site)) ?? getStrings().playBot.you)
   let game: Game
   try {
     game = buildPracticeGame({ source, ply, movesSan, myName, elo, resigned, now: new Date() })

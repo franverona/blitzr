@@ -4,6 +4,7 @@ import os from 'os'
 import path from 'path'
 import { Kysely, sql, type ExpressionBuilder } from 'kysely'
 import type {
+  AccountsTable,
   DbSchema,
   DrillCardsTable,
   GameAnalysisTable,
@@ -11,7 +12,9 @@ import type {
   RepertoireMovesTable,
 } from '../types'
 import type {
+  Account,
   ArchiveSyncStatus,
+  GameDataCounts,
   DrillCard,
   DrillSourceType,
   Game,
@@ -45,6 +48,7 @@ import {
   type PuzzlePointsChange,
   type PuzzlePointsEntry,
 } from '../../puzzlePoints'
+import { backupDatabase } from './backup'
 import { ensureSchema } from './migrate'
 
 async function puzzlePointsTotal(db: Kysely<DbSchema>): Promise<number> {
@@ -106,6 +110,103 @@ function rowToGame(row: GamesTable): Game {
       practiceOf: { gameId: row.source_game_id, ply: row.source_ply ?? 0 },
     }),
   }
+}
+
+function rowToAccount(row: AccountsTable): Account {
+  return {
+    site: row.site as GameSite,
+    username: row.username,
+    playerId: row.player_id,
+    syncFrom: row.sync_from,
+    addedAt: row.added_at,
+  }
+}
+
+async function upsertAccount(db: Kysely<DbSchema>, account: Account): Promise<void> {
+  const values = {
+    username: account.username,
+    player_id: account.playerId,
+    sync_from: account.syncFrom,
+    added_at: account.addedAt,
+  }
+  await db
+    .insertInto('accounts')
+    .values({ site: account.site, ...values })
+    .onConflict((oc) => oc.column('site').doUpdateSet(values))
+    .execute()
+}
+
+/** A site's synced games: not pasted (`manual`, the PGN inbox's too) nor `practice`. */
+function siteSyncedGames(site: GameSite) {
+  return sql`site = ${site} AND archive_ym NOT IN ('manual', 'practice')`
+}
+
+function manualGamesOf(sites: GameSite[]) {
+  // `IN ()` isn't valid SQL.
+  if (sites.length === 0) return sql`0`
+  return sql`archive_ym = 'manual' AND site IN (${sql.join(sites)})`
+}
+
+/** `sync_state` keys: Chess.com's are bare `YYYY-MM`, Lichess's `lichess:YYYY-MM`. */
+function siteSyncStateKeys(site: GameSite) {
+  return site === 'lichess'
+    ? sql`archive_ym LIKE 'lichess:%'`
+    : sql`archive_ym GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'`
+}
+
+/** Onboarding's account for a site, and what it does to the games an earlier account synced
+ *  there: kept and renamed (`keep`), or deleted. */
+export interface OnboardingAccountChange {
+  account: Account
+  previous: { username: string; keep: boolean } | null
+}
+
+async function replaceInSite(
+  trx: Kysely<DbSchema>,
+  site: GameSite,
+  account: Account | null,
+): Promise<void> {
+  await sql`DELETE FROM games WHERE ${siteSyncedGames(site)}`.execute(trx)
+  await sql`DELETE FROM sync_state WHERE ${siteSyncStateKeys(site)}`.execute(trx)
+  if (account) await upsertAccount(trx, account)
+  else await trx.deleteFrom('accounts').where('site', '=', site).execute()
+}
+
+async function renameInSite(
+  trx: Kysely<DbSchema>,
+  site: GameSite,
+  oldUsername: string,
+  account: Account,
+): Promise<void> {
+  const old = oldUsername.toLowerCase()
+  await upsertAccount(trx, account)
+  for (const column of ['white_username', 'black_username'] as const) {
+    await trx
+      .updateTable('games')
+      .set({ [column]: account.username })
+      .where('site', '=', site)
+      .where(sql`lower(${sql.ref(column)})`, '=', old)
+      .execute()
+  }
+}
+
+async function countGameData(
+  db: Kysely<DbSchema>,
+  where: ReturnType<typeof sql>,
+): Promise<GameDataCounts> {
+  const { rows } = await sql<Record<keyof GameDataCounts, number>>`
+    WITH doomed AS (SELECT id, favorite, note FROM games WHERE ${where}),
+      practice AS (SELECT id FROM games WHERE source_game_id IN (SELECT id FROM doomed)),
+      every_id AS (SELECT id FROM doomed UNION SELECT id FROM practice)
+    SELECT
+      (SELECT count(*) FROM doomed) AS games,
+      (SELECT count(*) FROM game_analysis WHERE game_id IN every_id) AS analyses,
+      (SELECT count(*) FROM drill_cards WHERE game_id IN every_id) AS drillCards,
+      (SELECT count(*) FROM doomed WHERE favorite = 1) AS favorites,
+      (SELECT count(*) FROM doomed WHERE note IS NOT NULL) AS notes,
+      (SELECT count(*) FROM practice) AS practiceGames
+  `.execute(db)
+  return rows[0]
 }
 
 function gameToRow(game: Game): GamesTable {
@@ -440,6 +541,132 @@ export class SqliteGameRepository {
       gameCount: r.game_count,
       syncedAt: r.synced_at,
     }))
+  }
+
+  async listAccounts(): Promise<Account[]> {
+    const db = await this.ready()
+    const rows = await db.selectFrom('accounts').selectAll().orderBy('site').execute()
+    return rows.map(rowToAccount)
+  }
+
+  async getAccount(site: GameSite): Promise<Account | undefined> {
+    const db = await this.ready()
+    const row = await db
+      .selectFrom('accounts')
+      .selectAll()
+      .where('site', '=', site)
+      .executeTakeFirst()
+    return row ? rowToAccount(row) : undefined
+  }
+
+  /** Inserts or replaces the site's row. */
+  async saveAccount(account: Account): Promise<void> {
+    await upsertAccount(await this.ready(), account)
+  }
+
+  /**
+   * Onboarding: every account at once, so a failure saves none, with the step that follows, unless
+   * one is stored already (a finished onboarding stays `done`). False, saving nothing, if an
+   * account was saved meanwhile.
+   */
+  async saveOnboardingAccounts(
+    changes: OnboardingAccountChange[],
+    step: { key: string; value: string },
+  ): Promise<boolean> {
+    const db = await this.ready()
+    return db.transaction().execute(async (trx) => {
+      if (await trx.selectFrom('accounts').select('site').executeTakeFirst()) return false
+      for (const { account, previous } of changes) {
+        if (!previous) await upsertAccount(trx, account)
+        else if (previous.keep) await renameInSite(trx, account.site, previous.username, account)
+        else await replaceInSite(trx, account.site, account)
+      }
+      await trx
+        .insertInto('app_state')
+        .values({ key: step.key, value: step.value })
+        .onConflict((oc) => oc.column('key').doNothing())
+        .execute()
+      return true
+    })
+  }
+
+  async getAppState(key: string): Promise<string | undefined> {
+    const db = await this.ready()
+    const row = await db
+      .selectFrom('app_state')
+      .select('value')
+      .where('key', '=', key)
+      .executeTakeFirst()
+    return row?.value
+  }
+
+  async setAppState(key: string, value: string): Promise<void> {
+    const db = await this.ready()
+    await db
+      .insertInto('app_state')
+      .values({ key, value })
+      .onConflict((oc) => oc.column('key').doUpdateSet({ value }))
+      .execute()
+  }
+
+  /** What replacing or removing `site`'s account would delete. */
+  async countSiteSyncedGameData(site: GameSite): Promise<GameDataCounts> {
+    return countGameData(await this.ready(), siteSyncedGames(site))
+  }
+
+  async countManualGameData(sites: GameSite[]): Promise<GameDataCounts> {
+    return countGameData(await this.ready(), manualGamesOf(sites))
+  }
+
+  /**
+   * A different account, or none: deletes the site's synced games (their analyses, drill cards and
+   * practice games cascade) and its `sync_state`, so the new one syncs from its first month.
+   * Pasted games stay.
+   */
+  async replaceSiteAccount(site: GameSite, account: Account | null): Promise<void> {
+    const db = await this.ready()
+    await db.transaction().execute((trx) => replaceInSite(trx, site, account))
+  }
+
+  /** The same account under a new name: every game of the site keeps it, renamed. */
+  async renameSiteAccount(site: GameSite, oldUsername: string, account: Account): Promise<void> {
+    const db = await this.ready()
+    await db.transaction().execute((trx) => renameInSite(trx, site, oldUsername, account))
+  }
+
+  /** Returns how many were deleted; their analyses, drill cards and practice games cascade. */
+  async deleteManualGames(sites: GameSite[]): Promise<number> {
+    const db = await this.ready()
+    const result = await sql`DELETE FROM games WHERE ${manualGamesOf(sites)}`.execute(db)
+    return Number(result.numAffectedRows ?? 0)
+  }
+
+  /** The user's name in the site's newest synced game: the account a site with no row synced. */
+  async latestSyncedUsername(site: GameSite): Promise<string | undefined> {
+    const db = await this.ready()
+    const { rows } = await sql<{ username: string }>`
+      SELECT CASE my_color WHEN 'white' THEN white_username ELSE black_username END AS username
+      FROM games WHERE ${siteSyncedGames(site)} AND is_mine = 1
+      ORDER BY end_time DESC LIMIT 1
+    `.execute(db)
+    return rows[0]?.username
+  }
+
+  async backup(kind: 'pre-account-change'): Promise<void> {
+    await backupDatabase(await this.ready(), kind)
+  }
+
+  /** Only while it's still unknown, and only for the same username, so a stale sync can't set it
+   *  on a renamed or replaced account. */
+  async setAccountPlayerId(site: GameSite, username: string, playerId: number): Promise<void> {
+    const db = await this.ready()
+    await db
+      .updateTable('accounts')
+      .set({ player_id: playerId })
+      .where('site', '=', site)
+      .where('username', '=', username)
+      .where('player_id', 'is', null)
+      .execute()
   }
 
   async markArchiveSynced(

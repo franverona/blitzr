@@ -44,6 +44,32 @@ export interface Game {
   practiceOf?: { gameId: string; ply: number }
 }
 
+export const RATED_CLASSES = ['bullet', 'blitz', 'rapid'] as const
+/** An account's current rating per time class, where it has one, shown to confirm it's the right one. */
+export type AccountRatings = Partial<Record<(typeof RATED_CLASSES)[number], number>>
+
+/** A site's username saved in the database. A site set by env var has none. */
+export interface Account {
+  site: GameSite
+  /** As the site cases it. */
+  username: string
+  /** Chess.com's numeric id, which survives a rename; null for Lichess, or until fetched. */
+  playerId: number | null
+  /** "YYYY-MM": sync skips earlier months. Null syncs the account's whole history. */
+  syncFrom: string | null
+  addedAt: string
+}
+
+/** What deleting a set of games takes with it, the practice games played from them included. */
+export interface GameDataCounts {
+  games: number
+  analyses: number
+  drillCards: number
+  favorites: number
+  notes: number
+  practiceGames: number
+}
+
 export interface ArchiveSyncStatus {
   archiveYm: string
   status: 'complete' | 'partial'

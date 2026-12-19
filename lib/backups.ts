@@ -5,13 +5,15 @@ import path from 'node:path'
 
 export const DEFAULT_BACKUPS_KEEP = 10
 
-/** `pnpm backup` writes `blitzr-<time>.db`, a schema change `pre-migration-<time>.db`. */
-export type BackupKind = 'manual' | 'pre-migration'
+/** `pnpm backup` writes `blitzr-<time>.db`, a schema change `pre-migration-<time>.db`, and an
+ *  account change or manual-game removal `pre-account-change-<time>.db`. */
+export type BackupKind = 'manual' | 'pre-migration' | 'pre-account-change'
 
 const STAMP = String.raw`\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z`
 const PATTERNS: Record<BackupKind, RegExp> = {
   manual: new RegExp(`^blitzr-${STAMP}\\.db$`),
   'pre-migration': new RegExp(`^pre-migration-${STAMP}\\.db$`),
+  'pre-account-change': new RegExp(`^pre-account-change-${STAMP}\\.db$`),
 }
 
 /** The `<time>` part of a backup's file name, sortable as a string. */

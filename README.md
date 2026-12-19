@@ -81,22 +81,35 @@ Needs Node 22.18+ (`.nvmrc`).
 ```bash
 npm install -g pnpm
 pnpm install
-cp .env.example .env.local   # set CHESSCOM_USERNAME, LICHESS_USERNAME or both
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000), go to **Games** and click **Sync games**. Later
-syncs only fetch incomplete months, and run on their own when you open Blitzr an hour after the last
-one. `.env.example` documents the other settings (`NEXT_PUBLIC_LOCALE=es` for Spanish,
-`BLITZR_DATA_DIR`, `BLITZR_AUTO_SYNC_MINUTES`, `BLITZR_PGN_INBOX`, `BLITZR_BACKUPS_KEEP`).
+Open [http://localhost:3000](http://localhost:3000). The first run walks you through setup: your
+Chess.com and/or Lichess username (checked against the site, with your avatar and ratings), how boards
+look, and a first sync of your last six months of games, with progress per site and month (a failed
+month can be retried, and the rest keep going). Leaving midway resumes where you left off. Later syncs
+only fetch incomplete months, and run on their own when you open Blitzr an hour after the last one.
+
+Settings can also come from the environment: copy `.env.example` to `.env.local`, which documents
+them (`NEXT_PUBLIC_LOCALE=es` for Spanish, `BLITZR_DATA_DIR`, `BLITZR_AUTO_SYNC_MINUTES`,
+`BLITZR_PGN_INBOX`, `BLITZR_BACKUPS_KEEP`). `CHESSCOM_USERNAME` / `LICHESS_USERNAME` there take
+precedence over the app's accounts, and a setup with either skips the first-run steps. Remove them
+later and the first-run steps ask again: the account that synced your games keeps them, and another
+one replaces them, after a backup, as in Settings.
+
+**Settings → Accounts** adds the other site, changes or removes one, and syncs older games (a new
+account syncs its last six months). A site set by its env var is shown read-only there:
+remove the variable to manage it in the app. A changed username that's the same account renamed keeps
+your games; another account replaces that site's synced games (after a backup, with the counts shown
+first). Pasted games stay until you remove them in Settings → Data.
 
 ### Backups
 
 The database is `data/blitzr.db` (or under `BLITZR_DATA_DIR`). Your repertoire, drill schedules and
 progress can't be rebuilt by re-syncing, so back up before updating: `pnpm backup` (writes to
 `data/backups/`) or Settings → Data → **Download backup**. A schema change also saves
-`data/backups/pre-migration-<time>.db` first. Only the newest 10 of each kind (`pnpm backup`'s and
-the pre-migration copies, counted separately) are kept: writing a new one deletes the oldest of its
+`data/backups/pre-migration-<time>.db` first, and an account change or pasted-game removal
+`pre-account-change-<time>.db`. Only the newest 10 of each kind (counted separately) are kept: writing a new one deletes the oldest of its
 kind. Set `BLITZR_BACKUPS_KEEP` to change the count (`0` keeps them all). Other files in the folder
 are never touched, so rename a backup (e.g. `keep-….db`) to keep it for good. To restore, stop
 Blitzr, delete `data/blitzr.db-wal` and `data/blitzr.db-shm` if present, and replace
