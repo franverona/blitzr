@@ -48,6 +48,12 @@ export interface AccountsTable {
   added_at: string
 }
 
+/** App-wide values, one row each (`onboarding_step`). */
+export interface AppStateTable {
+  key: string
+  value: string
+}
+
 export interface RepertoireMovesTable {
   id: string
   color: string
@@ -156,6 +162,7 @@ export interface DbSchema {
   games: GamesTable
   sync_state: SyncStateTable
   accounts: AccountsTable
+  app_state: AppStateTable
   repertoire_moves: RepertoireMovesTable
   game_analysis: GameAnalysisTable
   drill_cards: DrillCardsTable

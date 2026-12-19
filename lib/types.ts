@@ -44,6 +44,10 @@ export interface Game {
   practiceOf?: { gameId: string; ply: number }
 }
 
+export const RATED_CLASSES = ['bullet', 'blitz', 'rapid'] as const
+/** An account's current rating per time class, where it has one, shown to confirm it's the right one. */
+export type AccountRatings = Partial<Record<(typeof RATED_CLASSES)[number], number>>
+
 /** A site's username saved in the database. A site set by env var has none. */
 export interface Account {
   site: GameSite

@@ -1,3 +1,5 @@
+import { RATED_CLASSES, type AccountRatings } from '../types'
+
 const BASE_URL = 'https://lichess.org/api'
 
 const USER_AGENT =
@@ -70,8 +72,11 @@ export async function fetchLichessCreatedAt(username: string): Promise<number> {
   return createdAt
 }
 
-/** The account's own casing of `username`, or null if there's no such (open) account. */
-export async function fetchLichessUsername(username: string): Promise<string | null> {
+/** The account's own casing of `username` and its established ratings, or null if there's no such
+ *  (open) account. */
+export async function fetchLichessUser(
+  username: string,
+): Promise<{ username: string; ratings: AccountRatings } | null> {
   let body: string
   try {
     body = await get(`${BASE_URL}/user/${encodeURIComponent(username)}`, 'application/json')
@@ -79,9 +84,20 @@ export async function fetchLichessUsername(username: string): Promise<string | n
     if (err instanceof LichessApiError && err.status === 404) return null
     throw err
   }
-  const user = JSON.parse(body) as { username?: unknown; disabled?: boolean }
+  const user = JSON.parse(body) as {
+    username?: unknown
+    disabled?: boolean
+    perfs?: Record<string, { rating?: number; prov?: boolean } | undefined>
+  }
   // A closed account still answers, but its games can't be synced (fetchLichessCreatedAt()).
-  return typeof user.username === 'string' && !user.disabled ? user.username : null
+  if (typeof user.username !== 'string' || user.disabled) return null
+  const ratings: AccountRatings = {}
+  for (const c of RATED_CLASSES) {
+    const perf = user.perfs?.[c]
+    // Provisional ("?") ratings are a guess from a handful of games.
+    if (typeof perf?.rating === 'number' && !perf.prov) ratings[c] = perf.rating
+  }
+  return { username: user.username, ratings }
 }
 
 // At ~20 games a second, a page takes under a minute, well inside REQUEST_TIMEOUT_MS.

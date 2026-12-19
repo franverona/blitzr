@@ -1,3 +1,5 @@
+import { RATED_CLASSES, type AccountRatings } from '../types'
+
 const BASE_URL = 'https://api.chess.com/pub'
 
 // Chess.com throttles requests without a descriptive User-Agent.
@@ -114,6 +116,23 @@ export async function fetchPlayer(username: string): Promise<ChesscomPlayer | nu
       fromUrl && fromUrl.toLowerCase() === data.username.toLowerCase() ? fromUrl : data.username,
     playerId: data.player_id,
     avatarUrl: data.avatar ?? null,
+  }
+}
+
+/** The account's latest rating per time class; decorative, so any failure is no ratings. */
+export async function fetchPlayerRatings(username: string): Promise<AccountRatings> {
+  try {
+    const stats = await getJson<Record<string, { last?: { rating?: number } } | undefined>>(
+      `${BASE_URL}/player/${encodeURIComponent(username.toLowerCase())}/stats`,
+    )
+    const ratings: AccountRatings = {}
+    for (const c of RATED_CLASSES) {
+      const rating = stats[`chess_${c}`]?.last?.rating
+      if (typeof rating === 'number') ratings[c] = rating
+    }
+    return ratings
+  } catch {
+    return {}
   }
 }
 

@@ -126,7 +126,7 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
 Every game has a `site` (`chesscom` | `lichess`). `siteAccount(site)` / `siteUsername(site)`
 (`lib/config.ts`, async, `cache()`d per request) read `CHESSCOM_USERNAME` / `LICHESS_USERNAME`,
 then the `accounts` table; **the env var wins**, and an env-only site has no row (whole history, no
-`player_id`). **At least one site is required**, else every route renders only `SetupScreen`. An
+`player_id`). **At least one site is required**, else every route renders only onboarding. An
 account's `sync_from` (`YYYY-MM`) keeps `listPendingArchives()` off earlier months; a stored
 Chess.com account missing `player_id` gets it on its next sync. `lookupAccount()` checks a name's
 format (`isValidUsername()`) and that the account exists, returning the site's own casing (#569).
@@ -142,12 +142,24 @@ format (`isValidUsername()`) and that the account exists, returning the site's o
   takes the old name from its newest game (`latestSyncedUsername()`). New or replaced accounts sync
   six months back; "Sync older games" only moves `sync_from` back. Pasted games are never touched:
   Settings → Data removes them (`removeManualGames()`).
+- **Onboarding** (`components/Onboarding.tsx`) replaces the app shell, on any route and with no
+  sidebar or auto-sync, while no site has a username (from Welcome) or `app_state.onboarding_step`
+  is set and not `done` (resuming there; `onboardingView()`). Env-only installs never get the key.
+  `app/layout.tsx` mounts the providers around both, so a sync started there keeps running in
+  `SyncProvider` once the app takes over. Steps: welcome, accounts (`checkOnboardingAccount()` as
+  typed, with avatar and ratings; `saveOnboardingAccounts()` saves all or none and is refused once
+  any site has a username, as later changes belong to Settings → Accounts), preferences
+  (`AppearanceControls`, shared with Settings), first sync (`SyncProgress`), what's next.
+  `setOnboardingStep()` only moves forward. Server Actions run one at a time, so finishing can wait
+  for a sync month in flight.
 - **The sync lock:** Accounts' buttons are disabled while a sync or "Analyze all" runs, and
   `syncArchive()` re-reads the account uncached (`readSiteAccount()`) before saving, so a month
   fetched for the old account can't land after the wipe.
 
 - Sync is client-driven, month by month, serially (`listArchivesToSync()`, then
-  `syncArchiveMonth()`), so a failed month leaves earlier ones saved. `sync_state` marks months
+  `syncArchiveMonth()`). A failed month doesn't stop the rest: `SyncProvider` keeps each month's
+  status (`months`) for `SyncProgress`, which offers a Retry, and the next sync picks it up anyway.
+  `sync_state` marks months
   `complete`/`partial`; the current month (and the previous, for a day) is always re-fetched.
   Auto-sync on open is `SyncProvider` (`BLITZR_AUTO_SYNC_MINUTES`, `0` turns it off).
 - A sync first runs `importPgnInbox()`: since Nov 2026 Chess.com's API leaves out "Play vs Coach"

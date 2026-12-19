@@ -11,7 +11,6 @@ import {
   type AccountSettingsRow,
   type SyncRange,
 } from '@/lib/accounts'
-import { getLocale } from '@/lib/i18n/locale'
 import { getStrings } from '@/lib/i18n/strings'
 import { profileUrl } from '@/lib/share'
 import type { GameSite } from '@/lib/types'
@@ -19,19 +18,11 @@ import { AccountChangeDialog } from './AccountChangeDialog'
 import { useBulkAnalysis } from './BulkAnalysisProvider'
 import { SiteIcon } from './SiteIcon'
 import { buttonClass, LINK_CLASS } from './styles'
+import { formatArchiveMonth, SyncProgress } from './SyncProgress'
 import { useSync } from './SyncProvider'
 
 const TOAST_ID = 'account-change'
 const HINT_CLASS = 'text-xs text-zinc-600 dark:text-zinc-500'
-
-function formatMonth(ym: string): string {
-  const [year, month] = ym.split('-').map(Number)
-  return new Intl.DateTimeFormat(getLocale(), {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(Date.UTC(year, month - 1, 1))
-}
 
 /**
  * Settings → Accounts: each site's username, set by env var (read-only) or stored, and the
@@ -53,6 +44,8 @@ export function AccountSettings({
   const [dialog, setDialog] = useState<{ site: GameSite; mode: 'edit' | 'remove'; n: number }>()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [isPending, startTransition] = useTransition()
+  // The site whose older games are syncing (or last synced), to show their progress under it.
+  const [olderSite, setOlderSite] = useState<GameSite | null>(null)
   const setSites = rows.filter((r) => r.username).length
 
   useEffect(() => {
@@ -79,6 +72,7 @@ export function AccountSettings({
         return
       }
       router.refresh()
+      setOlderSite(site)
       sync.sync()
     })
   }
@@ -144,7 +138,7 @@ export function AccountSettings({
             )}
             {stored && (
               <p className={HINT_CLASS}>
-                {row.syncFrom ? a.syncedSince(formatMonth(row.syncFrom)) : a.allSynced}
+                {row.syncFrom ? a.syncedSince(formatArchiveMonth(row.syncFrom)) : a.allSynced}
               </p>
             )}
             {stored && earlier.length > 0 && (
@@ -163,6 +157,7 @@ export function AccountSettings({
                 ))}
               </div>
             )}
+            {olderSite === row.site && <SyncProgress sites={[row.site]} />}
           </div>
         )
       })}
