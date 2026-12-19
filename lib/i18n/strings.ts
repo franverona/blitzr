@@ -1153,6 +1153,14 @@ const en = {
     backToGames: 'Back to games',
     loading: 'Loading…',
   },
+  auth: {
+    title: 'Log in',
+    subtitle: 'This Blitzr is private.',
+    password: 'Password',
+    submit: 'Log in',
+    wrongPassword: 'Wrong password.',
+    logOut: 'Log out',
+  },
   vision: {
     title: 'Board vision',
     intro: 'Learn the squares and read moves at a glance.',
@@ -2539,6 +2547,14 @@ const es: Strings = {
     notFoundBody: 'Esta página no existe, o la partida se eliminó.',
     backToGames: 'Volver a las partidas',
     loading: 'Cargando…',
+  },
+  auth: {
+    title: 'Iniciar sesión',
+    subtitle: 'Este Blitzr es privado.',
+    password: 'Contraseña',
+    submit: 'Entrar',
+    wrongPassword: 'Contraseña incorrecta.',
+    logOut: 'Cerrar sesión',
   },
   vision: {
     title: 'Visión del tablero',

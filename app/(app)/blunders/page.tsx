@@ -1,4 +1,4 @@
-import { getBlunderStats } from '../actions'
+import { getBlunderStats } from '@/app/actions'
 import { AccuracyTrendChart } from '@/components/AccuracyTrendChart'
 import { BlunderStats } from '@/components/BlunderStats'
 import { DateRangeFilter } from '@/components/DateRangeFilter'

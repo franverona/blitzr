@@ -9,9 +9,9 @@ import { NavLinks } from '@/components/NavLinks'
 import { PlayerAvatar } from '@/components/PlayerAvatar'
 import { getStrings } from '@/lib/i18n/strings'
 import type { GameSite } from '@/lib/types'
-import { ChevronLeftIcon, SettingsIcon } from './NavIcons'
+import { ChevronLeftIcon, LogOutIcon, SettingsIcon } from './NavIcons'
 
-// Duplicated in app/layout.tsx; see SettingsProvider.tsx for why.
+// Duplicated in app/(app)/layout.tsx; see SettingsProvider.tsx for why.
 const COLLAPSED_COOKIE = 'blitzr-sidebar-collapsed'
 
 export interface SidebarAccount {
@@ -25,10 +25,13 @@ export interface SidebarAccount {
 export function Sidebar({
   accounts,
   initialCollapsed,
+  showLogout,
 }: {
   /** One per site with a username set. */
   accounts: SidebarAccount[]
   initialCollapsed: boolean
+  /** Hosted, behind the login: proxy.ts handles the POST. */
+  showLogout: boolean
 }) {
   const [collapsed, setCollapsed] = useState(initialCollapsed)
   const settingsActive = usePathname() === '/settings'
@@ -79,6 +82,18 @@ export function Sidebar({
             <SettingsIcon className={`size-5 shrink-0 ${settingsActive ? 'text-accent' : ''}`} />
             <span className={labelClassName}>{s.settings.trigger}</span>
           </Link>
+          {showLogout && (
+            <form method="post" action="/logout" className="mb-2">
+              <button
+                type="submit"
+                title={s.auth.logOut}
+                className={`flex w-full items-center gap-2 rounded-md py-2 text-sm text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 ${iconRowClassName}`}
+              >
+                <LogOutIcon className="size-5 shrink-0" />
+                <span className={labelClassName}>{s.auth.logOut}</span>
+              </button>
+            </form>
+          )}
           {accounts.length > 0 && (
             <ul className="flex flex-col gap-1 border-t border-zinc-200 pt-2 dark:border-zinc-800">
               {accounts.map(({ site, username, avatarUrl, profileUrl }) => (

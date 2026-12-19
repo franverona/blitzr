@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import { decodeGameIdParam, GAME_NOTE_MAX_LENGTH } from '@/lib/validate'
 import Link from 'next/link'
-import { getGame, getGameAnalysis, getPracticeGames } from '../../actions'
+import { getGame, getGameAnalysis, getPracticeGames } from '@/app/actions'
 import { BoardView } from '@/components/Board'
 import { BoardProvider } from '@/components/BoardContext'
 import { BoardNavControls } from '@/components/BoardNavControls'

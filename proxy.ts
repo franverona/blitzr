@@ -1,5 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { isLoopbackHost } from '@/lib/localHost'
+import {
+  authConfig,
+  SESSION_COOKIE,
+  SESSION_MAX_AGE_S,
+  signSession,
+  verifyPassword,
+  verifySession,
+  type AuthConfig,
+} from '@/lib/auth'
+import { isAllowedHost, isLoopbackHost } from '@/lib/localHost'
 import { homeHref, parseSidebarLayout } from '@/lib/sidebar'
 
 const isDev = process.env.NODE_ENV === 'development'
@@ -26,11 +35,81 @@ function contentSecurityPolicy(nonce: string): string {
   ].join('; ')
 }
 
+function redirect(request: NextRequest, path: string): NextResponse {
+  return NextResponse.redirect(new URL(path, request.url), 303)
+}
+
+// Without a session, an allowed host serves only these: the login page and its assets.
+function isPublic(request: NextRequest): boolean {
+  const { pathname } = request.nextUrl
+  return (
+    request.method === 'GET' &&
+    !request.headers.has('next-action') &&
+    (pathname === '/login' || pathname === '/icon.svg' || pathname.startsWith('/_next/static/'))
+  )
+}
+
+// The proxy handles login and logout itself: a Server Action can't be exempted from the session
+// check, since its POST can go to any path with any action's id.
+async function login(request: NextRequest, config: AuthConfig): Promise<NextResponse> {
+  const password = (await request.formData().catch(() => null))?.get('password')
+  if (typeof password !== 'string' || !verifyPassword(password, config)) {
+    return redirect(request, '/login?error=1')
+  }
+  const response = redirect(request, '/')
+  response.cookies.set(SESSION_COOKIE, signSession(config.secret), {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: SESSION_MAX_AGE_S,
+  })
+  return response
+}
+
+function sameOrigin(request: NextRequest): boolean {
+  const origin = request.headers.get('origin')
+  try {
+    return origin !== null && new URL(origin).host === request.headers.get('host')
+  } catch {
+    return false
+  }
+}
+
+/** Null lets the request through; loopback never needs a session. */
+async function authGate(request: NextRequest): Promise<NextResponse | null> {
+  if (isLoopbackHost(request.headers.get('host'))) return null
+  // Fail closed: a deploy missing an auth var is locked, not public.
+  const config = authConfig()
+  if (!config) return new NextResponse('Forbidden', { status: 403 })
+
+  const { pathname } = request.nextUrl
+  const isForm = request.method === 'POST' && !request.headers.has('next-action')
+  if (isForm && (pathname === '/login' || pathname === '/logout')) {
+    if (!sameOrigin(request)) return new NextResponse('Forbidden', { status: 403 })
+    if (pathname === '/login') return login(request, config)
+    const response = redirect(request, '/login')
+    response.cookies.set(SESSION_COOKIE, '', { secure: true, path: '/', maxAge: 0 })
+    return response
+  }
+
+  const signedIn = verifySession(request.cookies.get(SESSION_COOKIE)?.value, config.secret)
+  if (signedIn) return pathname === '/login' ? redirect(request, '/') : null
+  if (isPublic(request)) return null
+  // A redirect would reach the action's client as a page it can't use.
+  if (request.headers.has('next-action') || request.method !== 'GET') {
+    return new NextResponse('Unauthorized', { status: 401 })
+  }
+  return redirect(request, '/login')
+}
+
 // No matcher: the JS chunks name the Server Actions, so they need the check too.
-export function proxy(request: NextRequest) {
-  if (!isLoopbackHost(request.headers.get('host'))) {
+export async function proxy(request: NextRequest) {
+  if (!isAllowedHost(request.headers.get('host'))) {
     return new NextResponse('Forbidden', { status: 403 })
   }
+  const denied = await authGate(request)
+  if (denied) return denied
   // Here, not in a page: a page's redirect() under the root loading.tsx is a client-side one, after
   // the loading skeleton has painted.
   if (request.nextUrl.pathname === '/') {

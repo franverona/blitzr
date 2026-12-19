@@ -1,4 +1,4 @@
-import { getRepertoireGaps, getRepertoireQuizLines, listRepertoire } from '../actions'
+import { getRepertoireGaps, getRepertoireQuizLines, listRepertoire } from '@/app/actions'
 import { RepertoireBoard } from '@/components/RepertoireBoard'
 import { RepertoireQuiz } from '@/components/RepertoireQuiz'
 import type { RepertoireColor } from '@/lib/types'

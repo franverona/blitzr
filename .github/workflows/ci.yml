@@ -307,6 +307,54 @@ jobs:
             exit 1
           fi
 
+      # Hosted mode (#568): a regression here would make the site public, so it's checked against the
+      # real server, with the allowlisted Host. Then again without the auth vars: every request 403s.
+      - name: Smoke test (hosted)
+        run: |
+          log="$RUNNER_TEMP/hosted.log"
+          trap '[ $? -eq 0 ] || { echo "::group::server log"; cat "$log"; echo "::endgroup::"; }' EXIT
+          hash=$(printf %s smoke-password | sha256sum | cut -d' ' -f1)
+          BLITZR_ALLOWED_HOSTS=blitzr.test BLITZR_AUTH_PASSWORD_HASH=$hash \
+            BLITZR_SESSION_SECRET=smoke-secret-smoke-secret-smoke-secret \
+            pnpm start -p 9881 > "$log" 2>&1 &
+          BLITZR_ALLOWED_HOSTS=blitzr.test pnpm start -p 9882 >> "$log" 2>&1 &
+          for port in 9881 9882; do
+            curl -sS -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$port/login"
+          done
+          u=http://127.0.0.1:9881
+          # Prints "<status> <Location>" for a request to the allowlisted host.
+          hit() { curl -sS -o /dev/null -w '%{http_code} %header{location}' -H 'Host: blitzr.test' "$@"; }
+          expect() {
+            got=$(hit "${@:2}")
+            [ "$got" = "$1" ] || { echo "::error::${*:2}: expected '$1', got '$got'"; exit 1; }
+          }
+          expect '303 /login' "$u/games"
+          expect '303 /login' "$u/"
+          expect '401 ' -X POST -H 'Next-Action: x' "$u/games"
+          expect '401 ' -X POST -H 'Next-Action: x' "$u/login"
+          expect '200 ' "$u/login"
+          [ "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: blitzr.vercel.app' "$u/login")" = 403 ] ||
+            { echo "::error::a host off the allowlist got in"; exit 1; }
+          expect '403 ' -X POST -d password=smoke-password "$u/login"
+          expect '303 /login?error=1' -X POST -H 'Origin: http://blitzr.test' -d password=wrong "$u/login"
+          cookie=$(curl -sS -o /dev/null -D - -H 'Host: blitzr.test' -H 'Origin: http://blitzr.test' \
+            -X POST -d password=smoke-password "$u/login" | grep -io '__Host-blitzr-session=[^;]*')
+          [ -n "$cookie" ] || { echo "::error::the right password set no session cookie"; exit 1; }
+          expect '200 ' -b "$cookie" "$u/games"
+          expect '303 /' -b "$cookie" "$u/login"
+          expect '303 /login' -b "${cookie}x" "$u/games"
+          # Loopback skips the login, as pm2 and pnpm dev do.
+          [ "$(curl -sS -o /dev/null -w '%{http_code}' "$u/games")" = 200 ] || { echo "::error::loopback"; exit 1; }
+          # Fail closed: an allowlisted host with no auth vars is refused outright.
+          u=http://127.0.0.1:9882
+          expect '403 ' "$u/games"
+          expect '403 ' "$u/login"
+          expect '403 ' -X POST -H 'Origin: http://blitzr.test' -d password=smoke-password "$u/login"
+          if grep -F '⨯' "$log"; then
+            echo "::error::the server logged errors (above)"
+            exit 1
+          fi
+
       # Nothing else runs scripts/: they import lib/*.ts through Node's type stripping, which tsc
       # doesn't hold them to (an enum, a parameter property, an import without .ts). The import
       # scripts need the Lichess dump, so just load every lib/ file a script imports.
