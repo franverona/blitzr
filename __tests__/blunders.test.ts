@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildBlunderStats } from '@/lib/blunders'
+import { buildBlunderStats, type BlunderFactsMemo } from '@/lib/blunders'
 import type { Game, GameAnalysis, PositionEval } from '@/lib/types'
 
 function cp(value: number): PositionEval {
@@ -276,5 +276,40 @@ describe('buildBlunderStats', () => {
     expect(stats.worst).toHaveLength(10)
     expect(stats.worst[0].swingCp).toBe(750)
     expect(stats.worst[9].swingCp).toBe(300)
+  })
+})
+
+describe('buildBlunderStats with a BlunderFactsMemo', () => {
+  const game = makeGame({ id: 'memo', movesSan: ['e4', 'e5', 'Qh5??'] })
+  const evals = [cp(20), cp(30), cp(40), cp(-260)]
+  const analysis = (analyzedAt: string) => ({ ...makeAnalysis(game.id, evals), analyzedAt })
+
+  it('gives the same stats as without one', () => {
+    const analyses = new Map([[game.id, analysis('a')]])
+    const memo: BlunderFactsMemo = new Map()
+    const plain = buildBlunderStats([game], analyses)
+    expect(buildBlunderStats([game], analyses, undefined, undefined, memo)).toEqual(plain)
+    // Served from the memo the second time.
+    expect(buildBlunderStats([game], analyses, undefined, undefined, memo)).toEqual(plain)
+  })
+
+  it("reuses a game's facts until its analysis changes, keeping one entry per game", () => {
+    const memo: BlunderFactsMemo = new Map()
+    const phases = (analyzedAt: string) =>
+      buildBlunderStats(
+        [game],
+        new Map([[game.id, analysis(analyzedAt)]]),
+        undefined,
+        undefined,
+        memo,
+      ).byPhase.map((p) => p.key)
+
+    expect(phases('a')).toEqual(['opening'])
+    // A stored fact shows through: the game wasn't replayed.
+    memo.get(game.id)!.facts.get(3)!.phase = 'endgame'
+    expect(phases('a')).toEqual(['endgame'])
+    // Re-analyzed: replayed again, replacing the entry.
+    expect(phases('b')).toEqual(['opening'])
+    expect(memo.size).toBe(1)
   })
 })

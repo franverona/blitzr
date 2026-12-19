@@ -246,7 +246,11 @@ account exists, returning the site's own casing (#569).
 - Building positions replays the game, so per-phase stats run only in the game page, not
   across every game on `/blunders` (#304). An endgame lesson's "your games" line and Today's endgame
   suggestion do replay games, so `findGamesReachingMaterial()` prunes by final material and
-  `app/actions.ts` memoizes each game's `piecesReached()` for the server's lifetime.
+  `app/actions.ts` memoizes each game's `piecesReached()` for the server's lifetime. Likewise
+  `buildBlunderStats()` takes a `BlunderFactsMemo` (`blunderFactsMemo` there): each of your
+  blunders' positions, reason and phase, per game, recomputed when its `analyzedAt`, color or move
+  count changes. Replaying was 5 s of all-time `/blunders`' 5.2 s (#568); a cold server still pays
+  it once. A change to what a fact holds needs no invalidation: a deploy restarts the server.
 - `/blunders` opens on the last week, since all time recomputes every stat over every game and
   made a bare visit slow. All time is `?range=all`. Today's weak spot covers the same week, so
   its link agrees.
