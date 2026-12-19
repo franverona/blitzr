@@ -81,17 +81,22 @@ Needs Node 22.18+ (`.nvmrc`).
 ```bash
 npm install -g pnpm
 pnpm install
-cp .env.example .env.local   # set CHESSCOM_USERNAME, LICHESS_USERNAME or both
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000), go to **Games** and click **Sync games**. Later
-syncs only fetch incomplete months, and run on their own when you open Blitzr an hour after the last
-one. `.env.example` documents the other settings (`NEXT_PUBLIC_LOCALE=es` for Spanish,
-`BLITZR_DATA_DIR`, `BLITZR_AUTO_SYNC_MINUTES`, `BLITZR_PGN_INBOX`, `BLITZR_BACKUPS_KEEP`).
+Open [http://localhost:3000](http://localhost:3000). The first run walks you through setup: your
+Chess.com and/or Lichess username (checked against the site, with your avatar and ratings), how boards
+look, and a first sync of your last six months of games, with progress per site and month (a failed
+month can be retried, and the rest keep going). Leaving midway resumes where you left off. Later syncs
+only fetch incomplete months, and run on their own when you open Blitzr an hour after the last one.
 
-Once one site is set, **Settings → Accounts** adds the other, changes or removes one, and syncs older
-games (a new account syncs its last six months). A site set by its env var is shown read-only there:
+Settings can also come from the environment: copy `.env.example` to `.env.local`, which documents
+them (`NEXT_PUBLIC_LOCALE=es` for Spanish, `BLITZR_DATA_DIR`, `BLITZR_AUTO_SYNC_MINUTES`,
+`BLITZR_PGN_INBOX`, `BLITZR_BACKUPS_KEEP`). `CHESSCOM_USERNAME` / `LICHESS_USERNAME` there take
+precedence over the app's accounts, and a setup with either skips the first-run steps.
+
+**Settings → Accounts** adds the other site, changes or removes one, and syncs older games (a new
+account syncs its last six months). A site set by its env var is shown read-only there:
 remove the variable to manage it in the app. A changed username that's the same account renamed keeps
 your games; another account replaces that site's synced games (after a backup, with the counts shown
 first). Pasted games stay until you remove them in Settings → Data.

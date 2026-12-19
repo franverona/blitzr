@@ -9,6 +9,7 @@ import { ONBOARDING_STEPS, type OnboardingStep } from '@/lib/onboarding'
 import { AppearanceControls, BoardPreview } from './AppearanceSettings'
 import { Card } from './Card'
 import { OnboardingAccounts } from './OnboardingAccounts'
+import { Spinner } from './Spinner'
 import { buttonClass } from './styles'
 import { SyncProgress } from './SyncProgress'
 import { useSync } from './SyncProvider'
@@ -156,9 +157,12 @@ function WhatsNext() {
   const o = getStrings().onboarding
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
+  const [chosen, setChosen] = useState<string | null>(null)
 
   function finish(href: string) {
+    setChosen(href)
     startTransition(async () => {
+      // Server Actions run one at a time, so this can wait for a sync month still being fetched.
       // Marked done first: the layout shows the app only once it is.
       await setOnboardingStep('done')
       router.push(href)
@@ -180,7 +184,10 @@ function WhatsNext() {
             disabled={isPending}
             className="flex flex-col gap-1 rounded-lg border border-zinc-300 bg-white p-4 text-left shadow-sm hover:border-zinc-400 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none dark:hover:border-zinc-600"
           >
-            <span className="font-medium">{o.cards[key].title}</span>
+            <span className="flex items-center gap-2 font-medium">
+              {o.cards[key].title}
+              {isPending && chosen === href && <Spinner className="size-3" />}
+            </span>
             <span className="text-xs text-zinc-600 dark:text-zinc-400">{o.cards[key].body}</span>
           </button>
         ))}
@@ -189,8 +196,9 @@ function WhatsNext() {
         type="button"
         onClick={() => finish('/today')}
         disabled={isPending}
-        className={`self-end ${buttonClass({ variant: 'primary' })}`}
+        className={`flex items-center gap-2 self-end ${buttonClass({ variant: 'primary' })}`}
       >
+        {isPending && chosen === '/today' && <Spinner className="size-3" />}
         {o.done}
       </button>
     </div>
