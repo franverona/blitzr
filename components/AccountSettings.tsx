@@ -25,8 +25,8 @@ const TOAST_ID = 'account-change'
 const HINT_CLASS = 'text-xs text-zinc-600 dark:text-zinc-500'
 
 /**
- * Settings → Accounts: each site's username, set by env var (read-only) or stored, and the
- * dialogs that add, change or remove one. Nothing can change while a sync or bulk analysis runs.
+ * Settings → Accounts: each site's username, and the dialogs that add, change or remove one.
+ * Nothing can change while a sync or bulk analysis runs.
  */
 export function AccountSettings({
   rows,
@@ -84,7 +84,7 @@ export function AccountSettings({
         const earlier = (Object.keys(SYNC_RANGES) as SyncRange[]).filter((range) =>
           isEarlierSyncFrom(row.syncFrom, syncFromForRange(range, new Date())),
         )
-        const stored = row.username !== null && !row.fromEnv
+        const stored = row.username !== null
         return (
           <div
             key={row.site}
@@ -107,35 +107,28 @@ export function AccountSettings({
                   <span className="text-zinc-600 dark:text-zinc-500">{a.notSet}</span>
                 )}
               </div>
-              {!row.fromEnv && (
-                <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => open(row.site, 'edit')}
+                  disabled={busy}
+                  className={buttonClass({ size: 'sm' })}
+                >
+                  {row.username ? a.change : a.add}
+                </button>
+                {stored && (
                   <button
                     type="button"
-                    onClick={() => open(row.site, 'edit')}
-                    disabled={busy}
-                    className={buttonClass({ size: 'sm' })}
+                    onClick={() => open(row.site, 'remove')}
+                    disabled={busy || setSites < 2}
+                    title={setSites < 2 ? a.lastSite : undefined}
+                    className={buttonClass({ size: 'sm', variant: 'danger' })}
                   >
-                    {row.username ? a.change : a.add}
+                    {a.remove}
                   </button>
-                  {stored && (
-                    <button
-                      type="button"
-                      onClick={() => open(row.site, 'remove')}
-                      disabled={busy || setSites < 2}
-                      title={setSites < 2 ? a.lastSite : undefined}
-                      className={buttonClass({ size: 'sm', variant: 'danger' })}
-                    >
-                      {a.remove}
-                    </button>
-                  )}
-                </div>
-              )}
+                )}
+              </div>
             </div>
-            {row.fromEnv && (
-              <p className={HINT_CLASS}>
-                {a.envManaged(row.site === 'lichess' ? 'LICHESS_USERNAME' : 'CHESSCOM_USERNAME')}
-              </p>
-            )}
             {stored && (
               <p className={HINT_CLASS}>
                 {row.syncFrom ? a.syncedSince(formatArchiveMonth(row.syncFrom)) : a.allSynced}

@@ -342,7 +342,6 @@ export async function getAccountSettings(): Promise<AccountSettingsRow[]> {
       return {
         site,
         username: account?.username ?? null,
-        fromEnv: account?.fromEnv ?? false,
         syncFrom: account?.syncFrom ?? null,
       }
     }),
@@ -361,7 +360,7 @@ type AccountChangeStep =
 type ReplacedAccount = { username: string; playerId: number | null }
 
 /** The account a change on `site` replaces: the stored one, or the name in the site's synced
- *  games when they came from a since-removed env var. */
+ *  games when they were synced before accounts were stored. */
 async function accountBeingReplaced(
   site: GameSite,
   current: SiteAccount | undefined,
@@ -396,7 +395,6 @@ async function planAccountChange(site: unknown, name: unknown): Promise<AccountC
   }
   const repo = getRepository()
   const current = await readSiteAccount(site)
-  if (current?.fromEnv) return { ok: false, error: s.envManagedError(envVarName(site)) }
   const old = await accountBeingReplaced(site, current)
   const [deletes, manual] = await Promise.all([
     repo.countSiteSyncedGameData(site),
@@ -429,10 +427,6 @@ async function planAccountChange(site: unknown, name: unknown): Promise<AccountC
     old,
     playerId: found.playerId,
   }
-}
-
-function envVarName(site: GameSite): string {
-  return site === 'lichess' ? 'LICHESS_USERNAME' : 'CHESSCOM_USERNAME'
 }
 
 /** Checks a new name (or a removal, `name` null) and says what changing to it would do. */
@@ -474,7 +468,7 @@ export async function applyAccountChange(
         site: site,
         username: preview.username,
         playerId: step.playerId ?? old.playerId,
-        // A site synced from an env var before has its whole history already.
+        // A site synced before accounts were stored has its whole history already.
         syncFrom: stored?.syncFrom ?? null,
         addedAt: stored?.addedAt ?? now.toISOString(),
       })
@@ -509,7 +503,7 @@ export async function extendSyncFrom(site: GameSite, range: SyncRange): Promise<
   }
   const repo = getRepository()
   const stored = await repo.getAccount(site)
-  if (!stored || (await readSiteAccount(site))?.fromEnv) return { ok: false, error }
+  if (!stored) return { ok: false, error }
   const syncFrom = syncFromForRange(range, new Date())
   if (!isEarlierSyncFrom(stored.syncFrom, syncFrom)) return { ok: false, error }
   await repo.saveAccount({ ...stored, syncFrom })
@@ -649,7 +643,7 @@ export async function saveOnboardingAccounts(
         site,
         username: found.username,
         playerId: found.playerId,
-        // Kept games came from an env var, which synced the whole history.
+        // Kept games were synced before accounts were stored, over the whole history.
         syncFrom: keep ? null : syncFromMonths(now, ACCOUNT_SYNC_MONTHS),
         addedAt: now.toISOString(),
       },

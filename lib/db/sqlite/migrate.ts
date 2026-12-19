@@ -78,7 +78,7 @@ async function runMigrations(db: Kysely<DbSchema>): Promise<void> {
     WHERE archive_ym LIKE 'lichess:%' AND synced_at < '2026-11-06T15:11:11.000Z'
   `.execute(db)
 
-  // Usernames set in the app; a site set by env var has no row (lib/config.ts).
+  // Usernames set in onboarding or Settings → Accounts, the only place they're read from.
   await sql`
     CREATE TABLE IF NOT EXISTS accounts (
       site TEXT PRIMARY KEY,

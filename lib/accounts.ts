@@ -96,7 +96,6 @@ export function detectAccountChange(
 export interface AccountSettingsRow {
   site: GameSite
   username: string | null
-  fromEnv: boolean
   syncFrom: string | null
 }
 
@@ -104,7 +103,7 @@ export interface AccountSettingsRow {
  *  `different` does; `add` is a site with no row and no synced games. */
 export type AccountChangePlan = 'add' | AccountChangeKind | 'remove'
 
-/** Onboarding's word on a site whose games an earlier account synced (its env var since removed):
+/** Onboarding's word on a site whose games an earlier account synced, from before accounts were stored:
  *  whether the typed account is that one, and how many synced games ride on it. */
 export interface OnboardingExisting {
   username: string

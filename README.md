@@ -90,16 +90,17 @@ look, and a first sync of your last six months of games, with progress per site 
 month can be retried, and the rest keep going). Leaving midway resumes where you left off. Later syncs
 only fetch incomplete months, and run on their own when you open Blitzr an hour after the last one.
 
-Settings can also come from the environment: copy `.env.example` to `.env.local`, which documents
+Other settings come from the environment: copy `.env.example` to `.env.local`, which documents
 them (`NEXT_PUBLIC_LOCALE=es` for Spanish, `BLITZR_DATA_DIR`, `BLITZR_AUTO_SYNC_MINUTES`,
-`BLITZR_PGN_INBOX`, `BLITZR_BACKUPS_KEEP`). `CHESSCOM_USERNAME` / `LICHESS_USERNAME` there take
-precedence over the app's accounts, and a setup with either skips the first-run steps. Remove them
-later and the first-run steps ask again: the account that synced your games keeps them, and another
-one replaces them, after a backup, as in Settings.
+`BLITZR_PGN_INBOX`, `BLITZR_BACKUPS_KEEP`).
+
+**Upgrading from env usernames:** `CHESSCOM_USERNAME` / `LICHESS_USERNAME` are no longer read, so an
+install that used them opens the first-run steps once. Enter the same usernames: the account that
+synced your games keeps them, with the whole history (another one replaces them, after a backup, as
+in Settings). Then delete the two variables.
 
 **Settings → Accounts** adds the other site, changes or removes one, and syncs older games (a new
-account syncs its last six months). A site set by its env var is shown read-only there:
-remove the variable to manage it in the app. A changed username that's the same account renamed keeps
+account syncs its last six months). A changed username that's the same account renamed keeps
 your games; another account replaces that site's synced games (after a backup, with the counts shown
 first). Pasted games stay until you remove them in Settings → Data.
 

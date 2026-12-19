@@ -183,7 +183,7 @@ export async function syncArchive(key: string): Promise<number> {
     const rawGames = await fetchArchiveMonth(username, year, month)
     games = rawGames.map((raw) => normalizeGame(raw, username, archiveYm))
     fetched = rawGames.length
-    if (!account.fromEnv && account.playerId === null) await backfillPlayerId(username)
+    if (account.playerId === null) await backfillPlayerId(username)
   }
 
   // Variants aren't supported: Stockfish and every opening feature assume standard chess.

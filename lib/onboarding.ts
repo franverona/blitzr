@@ -13,8 +13,7 @@ export function isStoredOnboardingStep(v: unknown): v is StoredOnboardingStep {
 }
 
 /**
- * The step to show, or null for the app. No username starts at Welcome; an install whose accounts
- * came from env vars has no stored step, so it never sees onboarding.
+ * The step to show, or null for the app. No username starts at Welcome.
  */
 export function onboardingView(
   hasUsername: boolean,

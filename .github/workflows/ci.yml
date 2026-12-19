@@ -62,10 +62,16 @@ jobs:
           log="$RUNNER_TEMP/server.log"
           # A failed check exits before the ⨯ grep below, so print the log there too: it holds the error.
           trap '[ $? -eq 0 ] || { echo "::group::server log"; cat "$log"; echo "::endgroup::"; }' EXIT
-          # Without either username every page is the setup screen. Lichess, since it fetches no avatar
-          # (and every seeded game is a Lichess one, so no page under test calls api.chess.com).
-          LICHESS_USERNAME=smoke pnpm start -p 9878 > "$log" 2>&1 &
-          curl -fsS -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:9878/
+          pnpm start -p 9878 > "$log" 2>&1 &
+          # Onboarding, which creates the schema: without an account every page is that.
+          curl -fsS -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:9878/games
+          # Lichess, since it fetches no avatar (and every seeded game is a Lichess one, so no page
+          # under test calls api.chess.com). With no onboarding step stored, the layout shows the app.
+          node <<'JS'
+          const db = new (require('better-sqlite3'))('data/blitzr.db')
+          db.prepare(`INSERT INTO accounts (site, username, player_id, sync_from, added_at)
+            VALUES ('lichess', 'smoke', NULL, NULL, '1970-01-01T00:00:00.000Z')`).run()
+          JS
           routes='/ /today /games /openings /learn /settings /repertoire /repertoire?mode=quiz /drill /blunders /puzzles /puzzles/1 /vision /vision/stats /symbols /symbols/stats'
           # Run against the empty database here, and again once the seeded data is in.
           get_routes() {
@@ -266,14 +272,14 @@ jobs:
             [ -n "$scripts" ] && ! grep -vF "nonce=\"$nonce\"" <<< "$scripts" || { echo "::error::$route has a script without the CSP nonce"; exit 1; }
           done
           # With no username at all, any page is onboarding and nothing else.
-          CHESSCOM_USERNAME= LICHESS_USERNAME= pnpm start -p 9879 >> "$log" 2>&1 &
+          BLITZR_DATA_DIR="$RUNNER_TEMP/no-account" pnpm start -p 9879 >> "$log" 2>&1 &
           setup=$(curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:9879/games)
           grep -q 'Welcome to Blitzr' <<< "$setup" || { echo "::error::no onboarding without a username"; exit 1; }
           if grep -q 'href="/settings"' <<< "$setup"; then echo "::error::onboarding shows the sidebar"; exit 1; fi
           # An account stored in the database, in a data dir of its own: each onboarding step after
           # Accounts, then Settings → Accounts once it's done. Lichess, so nothing calls api.chess.com.
           stored="$RUNNER_TEMP/stored-account"
-          BLITZR_DATA_DIR="$stored" CHESSCOM_USERNAME= LICHESS_USERNAME= pnpm start -p 9880 >> "$log" 2>&1 &
+          BLITZR_DATA_DIR="$stored" pnpm start -p 9880 >> "$log" 2>&1 &
           curl -fsS -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:9880/games
           set_step() {
             node - "$stored/blitzr.db" "$1" <<'JS'

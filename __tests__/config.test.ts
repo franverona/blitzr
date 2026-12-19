@@ -23,38 +23,28 @@ afterEach(() => {
 })
 
 describe('siteAccount', () => {
-  it('reads a site set only in the database', async () => {
-    vi.stubEnv('LICHESS_USERNAME', '')
+  it('reads the stored account', async () => {
     stored.accounts = [lichessAccount]
-    expect(await siteAccount('lichess')).toMatchObject({
+    expect(await siteAccount('lichess')).toEqual({
       username: 'FromDb',
+      playerId: null,
       syncFrom: '2026-06',
-      fromEnv: false,
     })
   })
 
-  it('lets the env var win, with the whole history', async () => {
-    vi.stubEnv('LICHESS_USERNAME', ' fromEnv ')
+  it('ignores the old username env vars', async () => {
+    vi.stubEnv('LICHESS_USERNAME', 'fromEnv')
+    expect(await siteAccount('lichess')).toBeUndefined()
     stored.accounts = [lichessAccount]
-    expect(await siteAccount('lichess')).toEqual({
-      username: 'fromEnv',
-      playerId: null,
-      syncFrom: null,
-      fromEnv: true,
-    })
+    expect(await siteUsername('lichess')).toBe('FromDb')
   })
 })
 
 describe('hasAnyUsername', () => {
-  it('is true for either source, false for neither', async () => {
-    vi.stubEnv('CHESSCOM_USERNAME', '')
-    vi.stubEnv('LICHESS_USERNAME', '')
+  it('is true once either site is stored', async () => {
     expect(await hasAnyUsername()).toBe(false)
     stored.accounts = [lichessAccount]
     expect(await hasAnyUsername()).toBe(true)
     expect(await siteUsername('chesscom')).toBeUndefined()
-    stored.accounts = []
-    vi.stubEnv('CHESSCOM_USERNAME', 'me')
-    expect(await hasAnyUsername()).toBe(true)
   })
 })
