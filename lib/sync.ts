@@ -1,6 +1,6 @@
 import { fetchArchiveMonth, fetchArchives, fetchPlayer } from './chesscom/client'
 import { normalizeGame } from './chesscom/normalize'
-import { siteAccount } from './config'
+import { readSiteAccount, siteAccount } from './config'
 import { getRepository } from './db'
 import { fetchLichessCreatedAt, fetchLichessGames } from './lichess/client'
 import { isOngoing, normalizeLichessGame } from './lichess/normalize'
@@ -161,10 +161,12 @@ export async function syncArchive(key: string): Promise<number> {
   let isOpen = archiveYm >= oldestOpenArchiveYm()
   const [year, month] = archiveYm.split('-')
 
+  const site: GameSite = lichess ? 'lichess' : 'chesscom'
+  let username: string
   let games: Game[]
   let fetched: number
   if (lichess) {
-    const { username } = await requireAccount('lichess')
+    username = (await requireAccount('lichess')).username
     // Lichess filters by when a game started, so a month stays open while one of its
     // (correspondence) games is still being played, or that game would never be fetched.
     const since = Date.UTC(Number(year), Number(month) - 1, 1)
@@ -177,7 +179,7 @@ export async function syncArchive(key: string): Promise<number> {
     fetched = raw.length
   } else {
     const account = await requireAccount('chesscom')
-    const { username } = account
+    username = account.username
     const rawGames = await fetchArchiveMonth(username, year, month)
     games = rawGames.map((raw) => normalizeGame(raw, username, archiveYm))
     fetched = rawGames.length
@@ -191,6 +193,11 @@ export async function syncArchive(key: string): Promise<number> {
   const manual = await repo.listManualGames()
   const fresh = manual.length ? games.filter((g) => !findDuplicateGame(g, manual)) : games
 
+  // The account may have changed or gone while this month was fetched: its games must not land
+  // after the old account's were deleted. Uncached, as siteAccount() is memoized per request.
+  if ((await readSiteAccount(site))?.username !== username) {
+    throw new Error(`The ${site} account changed during the sync`)
+  }
   const upserted = await repo.upsertGames(fresh)
   await repo.markArchiveSynced(key, isOpen ? 'partial' : 'complete', fetched)
   return upserted

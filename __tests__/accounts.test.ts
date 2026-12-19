@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { lookupAccount } from '@/lib/accounts'
+import {
+  detectAccountChange,
+  isEarlierSyncFrom,
+  lookupAccount,
+  syncFromForRange,
+  syncFromMonths,
+} from '@/lib/accounts'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -66,5 +72,49 @@ describe('lookupAccount', () => {
       }),
     )
     expect(await lookupAccount('chesscom', 'someone')).toEqual({ ok: false, reason: 'network' })
+  })
+})
+
+describe('detectAccountChange', () => {
+  const named = (username: string, playerId: number | null = null) => ({ username, playerId })
+
+  it('treats the same name in another casing as the same account, on both sites', () => {
+    expect(detectAccountChange('lichess', named('Fran'), named('fran'))).toBe('same')
+    expect(detectAccountChange('chesscom', named('Fran'), named('FRAN'))).toBe('same')
+  })
+
+  it('calls any other Lichess name a different account', () => {
+    expect(detectAccountChange('lichess', named('fran'), named('frank'))).toBe('different')
+  })
+
+  it("goes by Chess.com's player id", () => {
+    expect(detectAccountChange('chesscom', named('old', 1), named('new', 1))).toBe('same')
+    expect(detectAccountChange('chesscom', named('old', 1), named('new', 2))).toBe('different')
+  })
+
+  it('leaves it to the user when an id is missing, rather than guess', () => {
+    expect(detectAccountChange('chesscom', named('old'), named('new', 2))).toBe('unknown')
+    expect(detectAccountChange('chesscom', named('old', 1), named('new'))).toBe('unknown')
+  })
+})
+
+describe('sync ranges', () => {
+  const now = new Date('2026-12-18T12:00:00Z')
+
+  it('counts months back from the UTC month, across years', () => {
+    expect(syncFromMonths(now, 6)).toBe('2026-06')
+    expect(syncFromMonths(now, 12)).toBe('2025-12')
+    expect(syncFromMonths(new Date('2027-01-01T00:30:00Z'), 1)).toBe('2026-12')
+    expect(syncFromForRange('twoYears', now)).toBe('2024-12')
+    expect(syncFromForRange('all', now)).toBeNull()
+  })
+
+  it('only ever moves back', () => {
+    expect(isEarlierSyncFrom('2026-06', '2025-12')).toBe(true)
+    expect(isEarlierSyncFrom('2026-06', null)).toBe(true)
+    expect(isEarlierSyncFrom('2026-06', '2026-06')).toBe(false)
+    expect(isEarlierSyncFrom('2026-06', '2026-09')).toBe(false)
+    expect(isEarlierSyncFrom(null, '2020-01')).toBe(false)
+    expect(isEarlierSyncFrom(null, null)).toBe(false)
   })
 })
