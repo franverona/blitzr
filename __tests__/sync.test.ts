@@ -237,6 +237,18 @@ describe('syncArchive', () => {
     expect(repo.markArchiveSynced).not.toHaveBeenCalled()
   })
 
+  it("skips a month before the account's sync_from, as one listed for a replaced account", async () => {
+    stored.syncFrom.chesscom = '2026-09'
+    try {
+      expect(await syncArchive('2026-08')).toBe(0)
+      expect(fetchArchiveMonth).not.toHaveBeenCalled()
+      expect(repo.markArchiveSynced).not.toHaveBeenCalled()
+      expect(await syncArchive('2026-09')).toBe(1)
+    } finally {
+      stored.syncFrom.chesscom = null
+    }
+  })
+
   describe('player id backfill', () => {
     afterEach(() => {
       stored.playerId = undefined

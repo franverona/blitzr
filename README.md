@@ -93,7 +93,9 @@ only fetch incomplete months, and run on their own when you open Blitzr an hour 
 Settings can also come from the environment: copy `.env.example` to `.env.local`, which documents
 them (`NEXT_PUBLIC_LOCALE=es` for Spanish, `BLITZR_DATA_DIR`, `BLITZR_AUTO_SYNC_MINUTES`,
 `BLITZR_PGN_INBOX`, `BLITZR_BACKUPS_KEEP`). `CHESSCOM_USERNAME` / `LICHESS_USERNAME` there take
-precedence over the app's accounts, and a setup with either skips the first-run steps.
+precedence over the app's accounts, and a setup with either skips the first-run steps. Remove them
+later and the first-run steps ask again: the account that synced your games keeps them, and another
+one replaces them, after a backup, as in Settings.
 
 **Settings → Accounts** adds the other site, changes or removes one, and syncs older games (a new
 account syncs its last six months). A site set by its env var is shown read-only there:

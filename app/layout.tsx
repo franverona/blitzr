@@ -11,12 +11,12 @@ import { Sidebar, type SidebarAccount } from '@/components/Sidebar'
 import { Toaster } from '@/components/Toast'
 import { SyncProvider } from '@/components/SyncProvider'
 import { fetchPlayerAvatar } from '@/lib/chesscom/client'
-import { hasAnyUsername, siteUsername } from '@/lib/config'
+import { siteUsername } from '@/lib/config'
 import { getRepository } from '@/lib/db'
 import { getSessionSize } from '@/lib/drill'
 import { getLocale } from '@/lib/i18n/locale'
 import { getStrings } from '@/lib/i18n/strings'
-import { ONBOARDING_STEP_KEY, onboardingView } from '@/lib/onboarding'
+import { ONBOARDING_STEP_KEY, onboardingView, type OnboardingStep } from '@/lib/onboarding'
 import { profileUrl } from '@/lib/share'
 import { parseSidebarLayout } from '@/lib/sidebar'
 import { autoSyncMinutes, isSyncStale } from '@/lib/sync'
@@ -50,11 +50,23 @@ export const viewport: Viewport = {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [username, lichessUsername, anyUsername] = await Promise.all([
-    siteUsername('chesscom'),
-    siteUsername('lichess'),
-    hasAnyUsername(),
-  ])
+  let username: string | undefined
+  let lichessUsername: string | undefined
+  // Null shows the app. Read only with an account: without one, onboarding starts at Welcome.
+  let onboardingStep: OnboardingStep | null = null
+  try {
+    ;[username, lichessUsername] = await Promise.all([
+      siteUsername('chesscom'),
+      siteUsername('lichess'),
+    ])
+    const anyUsername = Boolean(username || lichessUsername)
+    onboardingStep = onboardingView(
+      anyUsername,
+      anyUsername ? await getRepository().getAppState(ONBOARDING_STEP_KEY) : undefined,
+    )
+  } catch {
+    // A database error belongs to the page's error boundary, so the app shell renders around it.
+  }
   const accounts: SidebarAccount[] = [
     ...(username
       ? [
@@ -78,11 +90,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         ]
       : []),
   ]
-  // Null shows the app. Read only with an account: without one, onboarding starts at Welcome.
-  const onboardingStep = onboardingView(
-    anyUsername,
-    anyUsername ? await getRepository().getAppState(ONBOARDING_STEP_KEY) : undefined,
-  )
   let autoSync = false
   if (!onboardingStep && autoSyncMinutes() > 0) {
     try {

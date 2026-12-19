@@ -154,6 +154,42 @@ function siteSyncStateKeys(site: GameSite) {
     : sql`archive_ym GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'`
 }
 
+/** Onboarding's account for a site, and what it does to the games an earlier account synced
+ *  there: kept and renamed (`keep`), or deleted. */
+export interface OnboardingAccountChange {
+  account: Account
+  previous: { username: string; keep: boolean } | null
+}
+
+async function replaceInSite(
+  trx: Kysely<DbSchema>,
+  site: GameSite,
+  account: Account | null,
+): Promise<void> {
+  await sql`DELETE FROM games WHERE ${siteSyncedGames(site)}`.execute(trx)
+  await sql`DELETE FROM sync_state WHERE ${siteSyncStateKeys(site)}`.execute(trx)
+  if (account) await upsertAccount(trx, account)
+  else await trx.deleteFrom('accounts').where('site', '=', site).execute()
+}
+
+async function renameInSite(
+  trx: Kysely<DbSchema>,
+  site: GameSite,
+  oldUsername: string,
+  account: Account,
+): Promise<void> {
+  const old = oldUsername.toLowerCase()
+  await upsertAccount(trx, account)
+  for (const column of ['white_username', 'black_username'] as const) {
+    await trx
+      .updateTable('games')
+      .set({ [column]: account.username })
+      .where('site', '=', site)
+      .where(sql`lower(${sql.ref(column)})`, '=', old)
+      .execute()
+  }
+}
+
 async function countGameData(
   db: Kysely<DbSchema>,
   where: ReturnType<typeof sql>,
@@ -528,11 +564,29 @@ export class SqliteGameRepository {
     await upsertAccount(await this.ready(), account)
   }
 
-  /** Onboarding: every account at once, so a failure saves none. */
-  async saveAccounts(accounts: Account[]): Promise<void> {
+  /**
+   * Onboarding: every account at once, so a failure saves none, with the step that follows, unless
+   * one is stored already (a finished onboarding stays `done`). False, saving nothing, if an
+   * account was saved meanwhile.
+   */
+  async saveOnboardingAccounts(
+    changes: OnboardingAccountChange[],
+    step: { key: string; value: string },
+  ): Promise<boolean> {
     const db = await this.ready()
-    await db.transaction().execute(async (trx) => {
-      for (const account of accounts) await upsertAccount(trx, account)
+    return db.transaction().execute(async (trx) => {
+      if (await trx.selectFrom('accounts').select('site').executeTakeFirst()) return false
+      for (const { account, previous } of changes) {
+        if (!previous) await upsertAccount(trx, account)
+        else if (previous.keep) await renameInSite(trx, account.site, previous.username, account)
+        else await replaceInSite(trx, account.site, account)
+      }
+      await trx
+        .insertInto('app_state')
+        .values({ key: step.key, value: step.value })
+        .onConflict((oc) => oc.column('key').doNothing())
+        .execute()
+      return true
     })
   }
 
@@ -571,29 +625,13 @@ export class SqliteGameRepository {
    */
   async replaceSiteAccount(site: GameSite, account: Account | null): Promise<void> {
     const db = await this.ready()
-    await db.transaction().execute(async (trx) => {
-      await sql`DELETE FROM games WHERE ${siteSyncedGames(site)}`.execute(trx)
-      await sql`DELETE FROM sync_state WHERE ${siteSyncStateKeys(site)}`.execute(trx)
-      if (account) await upsertAccount(trx, account)
-      else await trx.deleteFrom('accounts').where('site', '=', site).execute()
-    })
+    await db.transaction().execute((trx) => replaceInSite(trx, site, account))
   }
 
   /** The same account under a new name: every game of the site keeps it, renamed. */
   async renameSiteAccount(site: GameSite, oldUsername: string, account: Account): Promise<void> {
     const db = await this.ready()
-    const old = oldUsername.toLowerCase()
-    await db.transaction().execute(async (trx) => {
-      await upsertAccount(trx, account)
-      for (const column of ['white_username', 'black_username'] as const) {
-        await trx
-          .updateTable('games')
-          .set({ [column]: account.username })
-          .where('site', '=', site)
-          .where(sql`lower(${sql.ref(column)})`, '=', old)
-          .execute()
-      }
-    })
+    await db.transaction().execute((trx) => renameInSite(trx, site, oldUsername, account))
   }
 
   /** Returns how many were deleted; their analyses, drill cards and practice games cascade. */

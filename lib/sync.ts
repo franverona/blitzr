@@ -162,11 +162,13 @@ export async function syncArchive(key: string): Promise<number> {
   const [year, month] = archiveYm.split('-')
 
   const site: GameSite = lichess ? 'lichess' : 'chesscom'
-  let username: string
+  const account = await requireAccount(site)
+  // Listed for an account since replaced by one that syncs from a later month.
+  if (account.syncFrom && archiveYm < account.syncFrom) return 0
+  const username = account.username
   let games: Game[]
   let fetched: number
   if (lichess) {
-    username = (await requireAccount('lichess')).username
     // Lichess filters by when a game started, so a month stays open while one of its
     // (correspondence) games is still being played, or that game would never be fetched.
     const since = Date.UTC(Number(year), Number(month) - 1, 1)
@@ -178,8 +180,6 @@ export async function syncArchive(key: string): Promise<number> {
       .filter((g): g is Game => g !== null)
     fetched = raw.length
   } else {
-    const account = await requireAccount('chesscom')
-    username = account.username
     const rawGames = await fetchArchiveMonth(username, year, month)
     games = rawGames.map((raw) => normalizeGame(raw, username, archiveYm))
     fetched = rawGames.length

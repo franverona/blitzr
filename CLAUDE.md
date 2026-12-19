@@ -133,28 +133,34 @@ format (`isValidUsername()`) and that the account exists, returning the site's o
 
 - **Settings → Accounts** (`AccountSettings`, `AccountChangeDialog`) adds, changes or removes a
   stored site; an env-set one is read-only. `planAccountChange()` (`app/actions.ts`) runs for the
-  preview and again for the change, never trusting the client. `detectAccountChange()`: the same
-  name in any casing, or Chess.com's same `player_id`, is a **rename** (`renameSiteAccount()`
-  rewrites the name in the site's games, which stay); anything else, or a removal, deletes the
-  site's synced games and `sync_state` in one transaction after a backup (`replaceSiteAccount()`;
-  analyses, drill cards and practice games cascade). Without both ids it's `unknown` and the user
-  picks, defaulting to "different". A site with synced games but no row (its env var since removed)
-  takes the old name from its newest game (`latestSyncedUsername()`). New or replaced accounts sync
-  six months back; "Sync older games" only moves `sync_from` back. Pasted games are never touched:
-  Settings → Data removes them (`removeManualGames()`).
+  preview and again for the change, never trusting the client; the change refuses if its plan
+  differs from the one the dialog showed (`seen`), as a lookup failing only the second time would
+  turn "same" into a silent wipe. `detectAccountChange()`: the same name in any casing, or
+  Chess.com's same `player_id`, is a **rename** (`renameSiteAccount()` rewrites the name in the
+  site's games, which stay); anything else, or a removal, deletes the site's synced games and
+  `sync_state` in one transaction after a backup (`replaceSiteAccount()`; analyses, drill cards and
+  practice games cascade). Without both ids it's `unknown` and the user picks, defaulting to
+  "different". A site with synced games but no row (its env var since removed) takes the old name
+  from its newest game (`latestSyncedUsername()`). New or replaced accounts sync six months back;
+  "Sync older games" only moves `sync_from` back. Pasted games are never touched: Settings → Data
+  removes them (`removeManualGames()`).
 - **Onboarding** (`components/Onboarding.tsx`) replaces the app shell, on any route and with no
   sidebar or auto-sync, while no site has a username (from Welcome) or `app_state.onboarding_step`
   is set and not `done` (resuming there; `onboardingView()`). Env-only installs never get the key.
   `app/layout.tsx` mounts the providers around both, so a sync started there keeps running in
   `SyncProvider` once the app takes over. Steps: welcome, accounts (`checkOnboardingAccount()` as
   typed, with avatar and ratings; `saveOnboardingAccounts()` saves all or none and is refused once
-  any site has a username, as later changes belong to Settings → Accounts), preferences
-  (`AppearanceControls`, shared with Settings), first sync (`SyncProgress`), what's next.
-  `setOnboardingStep()` only moves forward. Server Actions run one at a time, so finishing can wait
-  for a sync month in flight.
+  any site has a username, re-checked in its transaction, as later changes belong to Settings →
+  Accounts). A site whose games a since-removed env var synced gets Settings' rename-or-replace,
+  shown under the field (`existing`, with the same `unknown` choice) and checked against `seen`. The
+  save stores `preferences` only if no step is stored, so a finished onboarding stays `done`. Then
+  preferences (`AppearanceControls`, shared with Settings), first sync (`SyncProgress`), what's
+  next. `setOnboardingStep()` only moves forward. Server Actions run one at a time, so finishing can
+  wait for a sync month in flight.
 - **The sync lock:** Accounts' buttons are disabled while a sync or "Analyze all" runs, and
   `syncArchive()` re-reads the account uncached (`readSiteAccount()`) before saving, so a month
-  fetched for the old account can't land after the wipe.
+  fetched for the old account can't land after the wipe; a month before the account's `sync_from`
+  (listed in another tab before a replace) is skipped.
 
 - Sync is client-driven, month by month, serially (`listArchivesToSync()`, then
   `syncArchiveMonth()`). A failed month doesn't stop the rest: `SyncProvider` keeps each month's

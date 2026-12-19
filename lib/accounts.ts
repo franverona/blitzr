@@ -104,6 +104,22 @@ export interface AccountSettingsRow {
  *  `different` does; `add` is a site with no row and no synced games. */
 export type AccountChangePlan = 'add' | AccountChangeKind | 'remove'
 
+/** Onboarding's word on a site whose games an earlier account synced (its env var since removed):
+ *  whether the typed account is that one, and how many synced games ride on it. */
+export interface OnboardingExisting {
+  username: string
+  games: number
+  kind: AccountChangeKind
+}
+
+/** What onboarding saves for a site: the name, the plan its check showed, and the user's answer
+ *  when that plan is `unknown`. */
+export interface OnboardingChoice {
+  name: string
+  seen: 'add' | AccountChangeKind
+  same: boolean
+}
+
 export interface AccountChangePreview {
   kind: AccountChangePlan
   /** The new name as the site cases it; null for `remove`. */

@@ -289,6 +289,7 @@ const en = {
       removed: 'Account removed.',
       envManagedError: (envVar: string) => `This account is set by ${envVar}.`,
       lastSite: 'Keep at least one account.',
+      planChanged: 'The site answered differently this time. Check the account again.',
       failed: 'Couldn’t change the account.',
       syncOlderFailed: 'Couldn’t change how far back to sync.',
     },
@@ -731,6 +732,12 @@ const en = {
     noRatings: 'No rating yet',
     needOne: 'Enter at least one username.',
     alreadySet: 'An account is already set. Change it in Settings → Accounts.',
+    existingKept: (games: number, name: string) =>
+      `The same account as ${name}, whose ${games} synced game${games === 1 ? '' : 's'} Blitzr keeps.`,
+    existingReplaced: (games: number, name: string) =>
+      `Blitzr has ${games} synced game${games === 1 ? '' : 's'} from ${name}, another account: ${games === 1 ? 'it’s' : 'they’re'} deleted, after a backup.`,
+    existingUnknown: (games: number, name: string) =>
+      `Blitzr has ${games} synced game${games === 1 ? '' : 's'} from ${name}, and can’t tell whether this is that account under a new name.`,
     failed: 'Couldn’t save the accounts. Try again.',
     back: 'Back',
     continue: 'Continue',
@@ -1648,6 +1655,7 @@ const es: Strings = {
       removed: 'Cuenta quitada.',
       envManagedError: (envVar: string) => `Esta cuenta la fija ${envVar}.`,
       lastSite: 'Deja al menos una cuenta.',
+      planChanged: 'El sitio ha respondido distinto esta vez. Vuelve a comprobar la cuenta.',
       failed: 'No se pudo cambiar la cuenta.',
       syncOlderFailed: 'No se pudo cambiar desde cuándo sincronizar.',
     },
@@ -2100,6 +2108,12 @@ const es: Strings = {
     noRatings: 'Sin puntuación aún',
     needOne: 'Escribe al menos un usuario.',
     alreadySet: 'Ya hay una cuenta configurada. Cámbiala en Ajustes → Cuentas.',
+    existingKept: (games: number, name: string) =>
+      `La misma cuenta que ${name}, cuyas ${games} partida${games === 1 ? '' : 's'} sincronizada${games === 1 ? '' : 's'} Blitzr conserva.`,
+    existingReplaced: (games: number, name: string) =>
+      `Blitzr tiene ${games} partida${games === 1 ? '' : 's'} sincronizada${games === 1 ? '' : 's'} de ${name}, otra cuenta: se borra${games === 1 ? '' : 'n'}, tras una copia de seguridad.`,
+    existingUnknown: (games: number, name: string) =>
+      `Blitzr tiene ${games} partida${games === 1 ? '' : 's'} sincronizada${games === 1 ? '' : 's'} de ${name}, y no sabe si esta es esa cuenta con otro nombre.`,
     failed: 'No se pudieron guardar las cuentas. Inténtalo de nuevo.',
     back: 'Atrás',
     continue: 'Continuar',

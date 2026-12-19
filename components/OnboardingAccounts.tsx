@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from 'react'
 import { checkOnboardingAccount, saveOnboardingAccounts } from '@/app/actions'
+import type { OnboardingExisting } from '@/lib/accounts'
 import { getStrings } from '@/lib/i18n/strings'
 import { RATED_CLASSES, type AccountRatings, type GameSite } from '@/lib/types'
 import { ErrorText } from './ErrorText'
@@ -11,10 +12,17 @@ import { buttonClass, INPUT_CLASS } from './styles'
 
 const SITES: GameSite[] = ['chesscom', 'lichess']
 const LOOKUP_DEBOUNCE_MS = 500
+const HINT_CLASS = 'text-xs text-zinc-600 dark:text-zinc-400'
 
 type Check =
   | { status: 'idle' | 'checking' }
-  | { status: 'ok'; username: string; avatarUrl: string | null; ratings: AccountRatings }
+  | {
+      status: 'ok'
+      username: string
+      avatarUrl: string | null
+      ratings: AccountRatings
+      existing: OnboardingExisting | null
+    }
   | { status: 'error'; error: string }
 
 /** Onboarding's accounts step: a field per site, each checked as it's typed. */
@@ -32,6 +40,8 @@ export function OnboardingAccounts({
     chesscom: { status: 'idle' },
     lichess: { status: 'idle' },
   })
+  // Only asked when Blitzr can't tell whether the account is the one whose games it has.
+  const [same, setSame] = useState<Record<GameSite, boolean>>({ chesscom: false, lichess: false })
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
@@ -43,10 +53,18 @@ export function OnboardingAccounts({
     if (!canContinue) return
     setError(null)
     startTransition(async () => {
-      const result = await saveOnboardingAccounts({
-        chesscom: names.chesscom,
-        lichess: names.lichess,
-      }).catch(() => ({ ok: false as const, error: o.failed }))
+      const choices = Object.fromEntries(
+        filled.flatMap((site) => {
+          const check = checks[site]
+          if (check.status !== 'ok') return []
+          const seen = check.existing?.kind ?? 'add'
+          return [[site, { name: names[site], seen, same: same[site] }]]
+        }),
+      )
+      const result = await saveOnboardingAccounts(choices).catch(() => ({
+        ok: false as const,
+        error: o.failed,
+      }))
       if (!result.ok) {
         setError(result.error)
         return
@@ -73,7 +91,12 @@ export function OnboardingAccounts({
           site={site}
           name={names[site]}
           check={checks[site]}
-          onName={(name) => setNames((all) => ({ ...all, [site]: name }))}
+          same={same[site]}
+          onSame={(value) => setSame((all) => ({ ...all, [site]: value }))}
+          onName={(name) => {
+            setNames((all) => ({ ...all, [site]: name }))
+            setSame((all) => ({ ...all, [site]: false }))
+          }}
           onCheck={(check) => setChecks((all) => ({ ...all, [site]: check }))}
         />
       ))}
@@ -98,12 +121,16 @@ function AccountField({
   site,
   name,
   check,
+  same,
+  onSame,
   onName,
   onCheck,
 }: {
   site: GameSite
   name: string
   check: Check
+  same: boolean
+  onSame: (same: boolean) => void
   onName: (name: string) => void
   onCheck: (check: Check) => void
 }) {
@@ -173,6 +200,45 @@ function AccountField({
           </div>
         </div>
       )}
+      {check.status === 'ok' && check.existing && (
+        <ExistingGames existing={check.existing} same={same} onSame={onSame} />
+      )}
     </div>
+  )
+}
+
+/** What onboarding does to games an earlier account synced on the site. */
+function ExistingGames({
+  existing,
+  same,
+  onSame,
+}: {
+  existing: OnboardingExisting
+  same: boolean
+  onSame: (same: boolean) => void
+}) {
+  const s = getStrings()
+  const o = s.onboarding
+  const group = useId()
+  const { games, username, kind } = existing
+  if (kind === 'same') return <p className={HINT_CLASS}>{o.existingKept(games, username)}</p>
+  if (kind === 'different')
+    return <p className={HINT_CLASS}>{o.existingReplaced(games, username)}</p>
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className={`${HINT_CLASS} mb-1.5`}>{o.existingUnknown(games, username)}</legend>
+      {([false, true] as const).map((option) => (
+        <label key={String(option)} className="flex items-center gap-2 text-sm">
+          <input
+            type="radio"
+            name={group}
+            checked={same === option}
+            onChange={() => onSame(option)}
+          />
+          {option ? s.settings.accounts.answerSame : s.settings.accounts.answerDifferent}
+        </label>
+      ))}
+      {!same && <p className={HINT_CLASS}>{o.existingReplaced(games, username)}</p>}
+    </fieldset>
   )
 }
