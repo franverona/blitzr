@@ -1,15 +1,12 @@
 import Database from 'better-sqlite3'
-import { Kysely, SqliteDialect } from 'kysely'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SqliteGameRepository } from '@/lib/db/sqlite/repository'
-import type { DbSchema } from '@/lib/db/types'
 import type { Game, PositionEval } from '@/lib/types'
+import { onLibsql, testDb } from './helpers/testDb'
 
-// In-memory SQLite: exercises the real SQL, never touches data/blitzr.db.
-const sqlite = new Database(':memory:')
-const repo = new SqliteGameRepository(
-  new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: sqlite }) }),
-)
+// In-memory SQLite (or CI's libSQL server): exercises the real SQL, never touches data/blitzr.db.
+// On libSQL every testDb() empties this one too, so suites using it come before those that don't.
+const repo = new SqliteGameRepository(await testDb())
 
 function game(id: string, white: string, black: string, myColor: Game['myColor']): Game {
   return {
@@ -254,7 +251,8 @@ describe('SqliteGameRepository notes', () => {
 
 describe('SqliteGameRepository puzzle reveals', () => {
   it('lists reveals oldest first, keeping a puzzle in place when revealed again', async () => {
-    vi.useFakeTimers()
+    // Date only: faking every timer would hang the libSQL client's fetch.
+    vi.useFakeTimers({ toFake: ['Date'] })
     try {
       vi.setSystemTime(new Date('2026-10-20T10:00:00Z'))
       await repo.markPuzzleRevealed(7)
@@ -314,7 +312,7 @@ describe('SqliteGameRepository drill review days', () => {
 })
 
 // VACUUM INTO writes a temp file: slow on a busy CI runner's disk (see migrate.test.ts).
-describe('SqliteGameRepository.exportBackup', { timeout: 60_000 }, () => {
+describe.skipIf(onLibsql)('SqliteGameRepository.exportBackup', { timeout: 60_000 }, () => {
   it('returns a SQLite file holding the same data', async () => {
     const data = await repo.exportBackup()
     expect(Buffer.from(data.subarray(0, 15)).toString()).toBe('SQLite format 3')
@@ -339,9 +337,6 @@ describe('SqliteGameRepository practice games', () => {
   let totalBefore = 0
 
   beforeAll(async () => {
-    // As connection.ts sets it, for the cascade. ensureSchema() runs once per module, so this
-    // shares the file's database.
-    sqlite.pragma('foreign_keys = ON')
     await repo.upsertGames([{ ...game('src', 'fverona', 'alice', 'white'), archiveYm: 'manual' }])
     totalBefore = (await repo.listGames()).total
     await repo.upsertGames([practice])
@@ -639,17 +634,22 @@ describe('SqliteGameRepository accounts', () => {
   })
 })
 
+describe('SqliteGameRepository app state', () => {
+  it('reads back what was set, and replaces it', async () => {
+    expect(await repo.getAppState('onboarding_step')).toBeUndefined()
+    await repo.setAppState('onboarding_step', 'sync')
+    await repo.setAppState('onboarding_step', 'next')
+    expect(await repo.getAppState('onboarding_step')).toBe('next')
+  })
+})
+
 describe('SqliteGameRepository account changes', () => {
   // Its own database, with the foreign keys the app turns on, so deletes cascade as they do there.
   // A fresh module too: ensureSchema() runs once per module, for whichever database came first.
   async function freshRepo() {
     vi.resetModules()
     const { SqliteGameRepository } = await import('@/lib/db/sqlite/repository')
-    const db = new Database(':memory:')
-    db.pragma('foreign_keys = ON')
-    return new SqliteGameRepository(
-      new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: db }) }),
-    )
+    return new SqliteGameRepository(await testDb())
   }
   const card = (gameId: string) => ({
     gameId,
@@ -826,15 +826,6 @@ describe('SqliteGameRepository account changes', () => {
   })
 })
 
-describe('SqliteGameRepository app state', () => {
-  it('reads back what was set, and replaces it', async () => {
-    expect(await repo.getAppState('onboarding_step')).toBeUndefined()
-    await repo.setAppState('onboarding_step', 'sync')
-    await repo.setAppState('onboarding_step', 'next')
-    expect(await repo.getAppState('onboarding_step')).toBe('next')
-  })
-})
-
 describe('SqliteGameRepository.saveOnboardingAccounts', () => {
   const base = { playerId: null, syncFrom: '2026-06', addedAt: 'x' }
   const step = { key: 'onboarding_step', value: 'preferences' }
@@ -844,10 +835,7 @@ describe('SqliteGameRepository.saveOnboardingAccounts', () => {
     // A fresh module too: the schema is created once per module.
     vi.resetModules()
     const { SqliteGameRepository } = await import('@/lib/db/sqlite/repository')
-    const db = new Database(':memory:')
-    repo = new SqliteGameRepository(
-      new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: db }) }),
-    )
+    repo = new SqliteGameRepository(await testDb())
   })
 
   it('saves every account and the step, or nothing when one fails', async () => {

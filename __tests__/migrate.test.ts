@@ -2,9 +2,10 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import Database from 'better-sqlite3'
-import { Kysely, SqliteDialect } from 'kysely'
+import { Kysely, SqliteDialect, sql } from 'kysely'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import type { DbSchema } from '@/lib/db/types'
+import { onLibsql, testDb } from './helpers/testDb'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blitzr-migrate-'))
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
@@ -15,9 +16,36 @@ async function freshEnsureSchema() {
   return (await import('@/lib/db/sqlite/migrate')).ensureSchema
 }
 
-// These write real files (VACUUM INTO). They usually take ~50ms, but on a busy CI runner the disk
-// has stalled them past 30s, so the timeout only guards against a real hang.
-describe('ensureSchema', { timeout: 60_000 }, () => {
+// Both backends: a Turso database is created by importing a current one, so this, not the upgrades
+// below, is what runs there.
+describe('ensureSchema on an empty database', () => {
+  it('creates a schema that cascades and runs again as a no-op; backups skip libSQL', async () => {
+    const db = await testDb()
+    await (
+      await freshEnsureSchema()
+    )(db)
+    await (
+      await freshEnsureSchema()
+    )(db)
+    await sql`INSERT INTO repertoire_moves (id, color, parent_id, ply, move_san, fen, created_at)
+      VALUES ('r1', 'white', NULL, 1, 'e4', 'x', 'x'), ('r2', 'white', 'r1', 2, 'e5', 'x', 'x')`.execute(
+      db,
+    )
+    await sql`DELETE FROM repertoire_moves WHERE id = 'r1'`.execute(db)
+    const { rows } = await sql<{ n: number }>`SELECT count(*) AS n FROM repertoire_moves`.execute(
+      db,
+    )
+    expect(Number(rows[0].n)).toBe(0)
+    // On libSQL, VACUUM INTO would be refused: Turso's point-in-time restore stands in.
+    const { backupDatabase } = await import('@/lib/db/sqlite/backup')
+    await expect(backupDatabase(db, 'pre-migration')).resolves.toBeUndefined()
+  })
+})
+
+// Upgrades from old schemas, built with raw better-sqlite3. These write real files (VACUUM INTO).
+// They usually take ~50ms, but on a busy CI runner the disk has stalled them past 30s, so the
+// timeout only guards against a real hang.
+describe.skipIf(onLibsql)('ensureSchema', { timeout: 60_000 }, () => {
   it('copies an existing database before altering it', async () => {
     const raw = new Database(path.join(dir, 'blitzr.db'))
     // A games table from before is_mine (only the columns the indexes and updates need).

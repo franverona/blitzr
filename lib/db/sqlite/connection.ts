@@ -1,17 +1,20 @@
-import Database from 'better-sqlite3'
+import type Database from 'better-sqlite3'
 import path from 'path'
 import fs from 'fs'
 import { Kysely, SqliteDialect } from 'kysely'
 import type { DbSchema } from '../types'
 import { dataDir as getDataDir } from '../../dataDir'
+import { createLibsqlDb } from './libsql'
 
 const globalForDb = globalThis as typeof globalThis & {
   sqliteRaw?: Database.Database
   sqliteDb?: Kysely<DbSchema>
 }
 
-function getSqliteRaw(): Database.Database {
+async function getSqliteRaw(): Promise<Database.Database> {
   if (!globalForDb.sqliteRaw) {
+    // Imported here, not at the top, so a Turso deploy never loads the native module.
+    const { default: Database } = await import('better-sqlite3')
     const dataDir = getDataDir()
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true })
@@ -28,11 +31,13 @@ function getSqliteRaw(): Database.Database {
   return globalForDb.sqliteRaw
 }
 
-export function getSqliteDb(): Kysely<DbSchema> {
+/** libSQL (Turso) when `TURSO_DATABASE_URL` is set, else `data/blitzr.db`. */
+export function getDb(): Kysely<DbSchema> {
   if (!globalForDb.sqliteDb) {
-    globalForDb.sqliteDb = new Kysely<DbSchema>({
-      dialect: new SqliteDialect({ database: getSqliteRaw() }),
-    })
+    const url = process.env.TURSO_DATABASE_URL
+    globalForDb.sqliteDb = url
+      ? createLibsqlDb({ url, authToken: process.env.TURSO_AUTH_TOKEN || undefined })
+      : new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: getSqliteRaw }) })
   }
 
   return globalForDb.sqliteDb
