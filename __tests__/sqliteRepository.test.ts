@@ -666,7 +666,7 @@ describe('SqliteGameRepository account changes', () => {
     addedAt: 'x',
   }
 
-  // Without its account row, the site's games are an env var's since removed.
+  // Without its account row, the site's games were synced before accounts were stored.
   async function seed({ withAccount = true } = {}) {
     const r = await freshRepo()
     const practice = (id: string, source: string) => ({

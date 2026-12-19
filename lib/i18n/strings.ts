@@ -240,8 +240,6 @@ const en = {
     sidebarReset: 'Reset to default',
     accounts: {
       intro: 'The accounts Blitzr syncs your games from. At least one is needed.',
-      envManaged: (envVar: string) =>
-        `Set by ${envVar}. Remove it from the environment to manage it here.`,
       notSet: 'Not set',
       syncedSince: (month: string) => `Synced since ${month}`,
       allSynced: 'All games synced',
@@ -287,7 +285,6 @@ const en = {
       cancel: 'Cancel',
       saved: 'Account saved. Syncing…',
       removed: 'Account removed.',
-      envManagedError: (envVar: string) => `This account is set by ${envVar}.`,
       lastSite: 'Keep at least one account.',
       planChanged: 'The site answered differently this time. Check the account again.',
       failed: 'Couldn’t change the account.',
@@ -1602,8 +1599,6 @@ const es: Strings = {
     sidebarReset: 'Restablecer',
     accounts: {
       intro: 'Las cuentas de las que Blitzr sincroniza tus partidas. Hace falta al menos una.',
-      envManaged: (envVar: string) =>
-        `Fijada por ${envVar}. Quítala del entorno para gestionarla aquí.`,
       notSet: 'Sin configurar',
       syncedSince: (month: string) => `Sincronizada desde ${month}`,
       allSynced: 'Todas las partidas sincronizadas',
@@ -1653,7 +1648,6 @@ const es: Strings = {
       cancel: 'Cancelar',
       saved: 'Cuenta guardada. Sincronizando…',
       removed: 'Cuenta quitada.',
-      envManagedError: (envVar: string) => `Esta cuenta la fija ${envVar}.`,
       lastSite: 'Deja al menos una cuenta.',
       planChanged: 'El sitio ha respondido distinto esta vez. Vuelve a comprobar la cuenta.',
       failed: 'No se pudo cambiar la cuenta.',

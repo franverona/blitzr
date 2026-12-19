@@ -124,36 +124,36 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
 ## Sites and ingestion
 
 Every game has a `site` (`chesscom` | `lichess`). `siteAccount(site)` / `siteUsername(site)`
-(`lib/config.ts`, async, `cache()`d per request) read `CHESSCOM_USERNAME` / `LICHESS_USERNAME`,
-then the `accounts` table; **the env var wins**, and an env-only site has no row (whole history, no
-`player_id`). **At least one site is required**, else every route renders only onboarding. An
-account's `sync_from` (`YYYY-MM`) keeps `listPendingArchives()` off earlier months; a stored
-Chess.com account missing `player_id` gets it on its next sync. `lookupAccount()` checks a name's
-format (`isValidUsername()`) and that the account exists, returning the site's own casing (#569).
+(`lib/config.ts`, async, `cache()`d per request) read the `accounts` table, the only source:
+`CHESSCOM_USERNAME` / `LICHESS_USERNAME` are no longer read. **At least one site is required**, else
+every route renders only onboarding. An account's `sync_from` (`YYYY-MM`) keeps
+`listPendingArchives()` off earlier months; a stored Chess.com account missing `player_id` gets it
+on its next sync. `lookupAccount()` checks a name's format (`isValidUsername()`) and that the
+account exists, returning the site's own casing (#569).
 
 - **Settings → Accounts** (`AccountSettings`, `AccountChangeDialog`) adds, changes or removes a
-  stored site; an env-set one is read-only. `planAccountChange()` (`app/actions.ts`) runs for the
-  preview and again for the change, never trusting the client; the change refuses if its plan
-  differs from the one the dialog showed (`seen`), as a lookup failing only the second time would
-  turn "same" into a silent wipe. `detectAccountChange()`: the same name in any casing, or
-  Chess.com's same `player_id`, is a **rename** (`renameSiteAccount()` rewrites the name in the
-  site's games, which stay); anything else, or a removal, deletes the site's synced games and
-  `sync_state` in one transaction after a backup (`replaceSiteAccount()`; analyses, drill cards and
-  practice games cascade). Without both ids it's `unknown` and the user picks, defaulting to
-  "different". A site with synced games but no row (its env var since removed) takes the old name
-  from its newest game (`latestSyncedUsername()`). New or replaced accounts sync six months back;
-  "Sync older games" only moves `sync_from` back. Pasted games are never touched: Settings → Data
-  removes them (`removeManualGames()`).
+  site. `planAccountChange()` (`app/actions.ts`) runs for the preview and again for the change,
+  never trusting the client; the change refuses if its plan differs from the one the dialog showed
+  (`seen`), as a lookup failing only the second time would turn "same" into a silent wipe.
+  `detectAccountChange()`: the same name in any casing, or Chess.com's same `player_id`, is a
+  **rename** (`renameSiteAccount()` rewrites the name in the site's games, which stay); anything
+  else, or a removal, deletes the site's synced games and `sync_state` in one transaction after a
+  backup (`replaceSiteAccount()`; analyses, drill cards and practice games cascade). Without both
+  ids it's `unknown` and the user picks, defaulting to "different". A site with synced games but no
+  row (synced from an env var, before accounts were stored) takes the old name from its newest game
+  (`latestSyncedUsername()`). New or replaced accounts sync six months back; "Sync older games" only
+  moves `sync_from` back. Pasted games are never touched: Settings → Data removes them
+  (`removeManualGames()`).
 - **Onboarding** (`components/Onboarding.tsx`) replaces the app shell, on any route and with no
   sidebar or auto-sync, while no site has a username (from Welcome) or `app_state.onboarding_step`
-  is set and not `done` (resuming there; `onboardingView()`). Env-only installs never get the key.
-  `app/layout.tsx` mounts the providers around both, so a sync started there keeps running in
-  `SyncProvider` once the app takes over. Steps: welcome, accounts (`checkOnboardingAccount()` as
-  typed, with avatar and ratings; `saveOnboardingAccounts()` saves all or none and is refused once
-  any site has a username, re-checked in its transaction, as later changes belong to Settings →
-  Accounts). A site whose games a since-removed env var synced gets Settings' rename-or-replace,
-  shown under the field (`existing`, with the same `unknown` choice) and checked against `seen`. The
-  save stores `preferences` only if no step is stored, so a finished onboarding stays `done`. Then
+  is set and not `done` (resuming there; `onboardingView()`). `app/layout.tsx` mounts the providers
+  around both, so a sync started there keeps running in `SyncProvider` once the app takes over.
+  Steps: welcome, accounts (`checkOnboardingAccount()` as typed, with avatar and ratings;
+  `saveOnboardingAccounts()` saves all or none and is refused once any site has a username,
+  re-checked in its transaction, as later changes belong to Settings → Accounts). A site whose games
+  were synced before accounts were stored (the upgrade path) gets Settings' rename-or-replace, shown
+  under the field (`existing`, with the same `unknown` choice) and checked against `seen`. The save
+  stores `preferences` only if no step is stored, so a finished onboarding stays `done`. Then
   preferences (`AppearanceControls`, shared with Settings), first sync (`SyncProgress`), what's
   next. `setOnboardingStep()` only moves forward. Server Actions run one at a time, so finishing can
   wait for a sync month in flight.

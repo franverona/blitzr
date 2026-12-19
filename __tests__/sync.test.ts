@@ -25,18 +25,17 @@ const usernames = vi.hoisted(() => ({
   chesscom: 'me' as string | undefined,
   lichess: undefined as string | undefined,
 }))
-// What the database adds to a username; unset, a site behaves as set by env var.
+// What the database adds to a username.
 const stored = vi.hoisted(() => ({
   syncFrom: { chesscom: null, lichess: null } as Record<'chesscom' | 'lichess', string | null>,
-  playerId: undefined as number | null | undefined,
+  playerId: 42 as number | null,
 }))
 vi.mock('@/lib/config', () => {
   const siteAccount = async (site: 'chesscom' | 'lichess') =>
     usernames[site] && {
       username: usernames[site],
       syncFrom: stored.syncFrom[site],
-      playerId: stored.playerId ?? null,
-      fromEnv: stored.playerId === undefined,
+      playerId: stored.playerId,
     }
   return { siteAccount, readSiteAccount: vi.fn(siteAccount) }
 })
@@ -230,7 +229,6 @@ describe('syncArchive', () => {
       username: 'someone-else',
       playerId: null,
       syncFrom: null,
-      fromEnv: false,
     })
     await expect(syncArchive('2026-08')).rejects.toThrow('changed during the sync')
     expect(repo.upsertGames).not.toHaveBeenCalled()
@@ -251,7 +249,7 @@ describe('syncArchive', () => {
 
   describe('player id backfill', () => {
     afterEach(() => {
-      stored.playerId = undefined
+      stored.playerId = 42
     })
 
     it("fetches a stored account's missing id", async () => {
@@ -270,10 +268,7 @@ describe('syncArchive', () => {
       expect(repo.setAccountPlayerId).not.toHaveBeenCalled()
     })
 
-    it('leaves a known id, and env-only sites, alone', async () => {
-      stored.playerId = 42
-      await syncArchive('2026-08')
-      stored.playerId = undefined
+    it('leaves a known id alone', async () => {
       await syncArchive('2026-08')
       expect(fetchPlayer).not.toHaveBeenCalled()
     })
