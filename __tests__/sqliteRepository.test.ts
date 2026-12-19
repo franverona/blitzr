@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3'
 import { Kysely, SqliteDialect } from 'kysely'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerSqlFunctions } from '@/lib/db/sqlite/connection'
 import { SqliteGameRepository } from '@/lib/db/sqlite/repository'
 import type { DbSchema } from '@/lib/db/types'
@@ -666,7 +666,8 @@ describe('SqliteGameRepository account changes', () => {
     addedAt: 'x',
   }
 
-  async function seed() {
+  // Without its account row, the site's games are an env var's since removed.
+  async function seed({ withAccount = true } = {}) {
     const r = await freshRepo()
     const practice = (id: string, source: string) => ({
       ...game(id, 'old', 'bot', 'white'),
@@ -697,7 +698,7 @@ describe('SqliteGameRepository account changes', () => {
     })
     await r.markArchiveSynced('2026-09', 'complete', 2)
     await r.markArchiveSynced('lichess:2026-09', 'complete', 1)
-    await r.saveAccount(account)
+    if (withAccount) await r.saveAccount(account)
     return r
   }
 
@@ -771,6 +772,43 @@ describe('SqliteGameRepository account changes', () => {
     expect(await r.getGame('synced')).toBeDefined()
   })
 
+  const step = { key: 'onboarding_step', value: 'preferences' }
+
+  it("onboarding keeps and renames the site's games for the same account", async () => {
+    const r = await seed({ withAccount: false })
+    const renamed = { ...account, username: 'Renamed' }
+    expect(
+      await r.saveOnboardingAccounts(
+        [{ account: renamed, previous: { username: 'old', keep: true } }],
+        step,
+      ),
+    ).toBe(true)
+    expect((await r.getGame('synced'))?.whiteUsername).toBe('Renamed')
+    expect((await r.getArchiveSyncStatus()).map((s) => s.archiveYm)).toContain('2026-09')
+    expect(await r.getAccount('chesscom')).toEqual(renamed)
+    expect(await r.getAppState('onboarding_step')).toBe('preferences')
+  })
+
+  it("onboarding deletes the site's synced games and sync state for another account", async () => {
+    const r = await seed({ withAccount: false })
+    const other = { ...account, username: 'Other', syncFrom: '2026-06' }
+    await r.saveOnboardingAccounts(
+      [{ account: other, previous: { username: 'old', keep: false } }],
+      step,
+    )
+    expect((await r.listAllGames()).map((g) => g.id).sort()).toEqual(['lichess', 'pasted'])
+    expect((await r.getArchiveSyncStatus()).map((s) => s.archiveYm)).toEqual(['lichess:2026-09'])
+    expect(await r.getAccount('chesscom')).toEqual(other)
+  })
+
+  it('onboarding saves nothing once an account is set', async () => {
+    const r = await seed()
+    const other = { ...account, site: 'lichess' as const, username: 'other' }
+    expect(await r.saveOnboardingAccounts([{ account: other, previous: null }], step)).toBe(false)
+    expect(await r.getAccount('lichess')).toBeUndefined()
+    expect(await r.getAppState('onboarding_step')).toBeUndefined()
+  })
+
   it("finds the user's name in the site's newest synced game", async () => {
     const r = await seed()
     await r.upsertGames([{ ...game('newest', 'x', 'Latest', 'black'), endTime: 99 }])
@@ -788,21 +826,57 @@ describe('SqliteGameRepository app state', () => {
   })
 })
 
-describe('SqliteGameRepository.saveAccounts', () => {
-  it('saves every account, or none when one fails', async () => {
-    const base = { playerId: null, syncFrom: '2026-06', addedAt: 'x' }
-    await repo.saveAccounts([
-      { ...base, site: 'chesscom', username: 'both-c' },
-      { ...base, site: 'lichess', username: 'both-l' },
-    ])
-    expect((await repo.getAccount('lichess'))?.username).toBe('both-l')
+describe('SqliteGameRepository.saveOnboardingAccounts', () => {
+  const base = { playerId: null, syncFrom: '2026-06', addedAt: 'x' }
+  const step = { key: 'onboarding_step', value: 'preferences' }
+  // Its own database: other tests here set accounts and the step on the shared one.
+  let repo: SqliteGameRepository
+  beforeEach(async () => {
+    // A fresh module too: the schema is created once per module.
+    vi.resetModules()
+    const { SqliteGameRepository } = await import('@/lib/db/sqlite/repository')
+    const db = new Database(':memory:')
+    registerSqlFunctions(db)
+    repo = new SqliteGameRepository(
+      new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: db }) }),
+    )
+  })
+
+  it('saves every account and the step, or nothing when one fails', async () => {
     await expect(
-      repo.saveAccounts([
-        { ...base, site: 'chesscom', username: 'half' },
-        // NOT NULL username: the second insert fails, so the first rolls back.
-        { ...base, site: 'lichess', username: null as unknown as string },
-      ]),
+      repo.saveOnboardingAccounts(
+        [
+          { account: { ...base, site: 'chesscom', username: 'half' }, previous: null },
+          // NOT NULL username: the second insert fails, so the first rolls back.
+          {
+            account: { ...base, site: 'lichess', username: null as unknown as string },
+            previous: null,
+          },
+        ],
+        step,
+      ),
     ).rejects.toThrow()
-    expect((await repo.getAccount('chesscom'))?.username).toBe('both-c')
+    expect(await repo.getAccount('chesscom')).toBeUndefined()
+    expect(await repo.getAppState('onboarding_step')).toBeUndefined()
+    expect(
+      await repo.saveOnboardingAccounts(
+        [
+          { account: { ...base, site: 'chesscom', username: 'both-c' }, previous: null },
+          { account: { ...base, site: 'lichess', username: 'both-l' }, previous: null },
+        ],
+        step,
+      ),
+    ).toBe(true)
+    expect((await repo.getAccount('lichess'))?.username).toBe('both-l')
+    expect(await repo.getAppState('onboarding_step')).toBe('preferences')
+  })
+
+  it('leaves a stored step alone, so a finished onboarding stays done', async () => {
+    await repo.setAppState('onboarding_step', 'done')
+    await repo.saveOnboardingAccounts(
+      [{ account: { ...base, site: 'chesscom', username: 'again' }, previous: null }],
+      step,
+    )
+    expect(await repo.getAppState('onboarding_step')).toBe('done')
   })
 })

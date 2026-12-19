@@ -129,12 +129,13 @@ export function AccountChangeDialog({
     preview !== null && !busy && !isPending && (!mustType || confirmTyped(confirmWord, typed))
 
   function confirm() {
-    if (!canConfirm) return
+    if (!canConfirm || !preview) return
     setError(null)
     startTransition(async () => {
       const result = await applyAccountChange(
         site,
         mode === 'remove' ? null : name,
+        preview.kind,
         answer === 'same',
       ).catch(() => ({ ok: false as const, error: a.failed }))
       if (!result.ok) {
