@@ -23,7 +23,8 @@ describe('ensureSchema', { timeout: 60_000 }, () => {
     // A games table from before is_mine (only the columns the indexes and updates need).
     raw.exec(`
       CREATE TABLE games (id TEXT PRIMARY KEY, end_time INTEGER, eco_code TEXT, archive_ym TEXT, pgn TEXT,
-        time_control TEXT, time_class TEXT, rules TEXT NOT NULL DEFAULT 'chess');
+        time_control TEXT, time_class TEXT, rules TEXT NOT NULL DEFAULT 'chess',
+        white_username TEXT NOT NULL DEFAULT '', black_username TEXT NOT NULL DEFAULT '');
       INSERT INTO games (id) VALUES ('g1');
     `)
     const ensureSchema = await freshEnsureSchema()
@@ -69,7 +70,8 @@ describe('ensureSchema', { timeout: 60_000 }, () => {
     raw.exec(`
       CREATE TABLE games (id TEXT PRIMARY KEY, end_time INTEGER, eco_code TEXT, archive_ym TEXT, pgn TEXT,
         time_control TEXT, time_class TEXT, site TEXT NOT NULL DEFAULT 'chesscom',
-        rules TEXT NOT NULL DEFAULT 'chess');
+        rules TEXT NOT NULL DEFAULT 'chess',
+        white_username TEXT NOT NULL DEFAULT '', black_username TEXT NOT NULL DEFAULT '');
       INSERT INTO games (id, time_control, time_class, site) VALUES
         ('lichess:ultra', '15+0', 'bullet', 'lichess'),
         ('pasted-ultra', '15+0', 'bullet', 'lichess'),
@@ -92,7 +94,8 @@ describe('ensureSchema', { timeout: 60_000 }, () => {
     raw.exec(`
       CREATE TABLE games (id TEXT PRIMARY KEY, end_time INTEGER, eco_code TEXT, archive_ym TEXT, pgn TEXT,
         time_control TEXT, time_class TEXT, site TEXT NOT NULL DEFAULT 'chesscom',
-        rules TEXT NOT NULL DEFAULT 'chess');
+        rules TEXT NOT NULL DEFAULT 'chess',
+        white_username TEXT NOT NULL DEFAULT '', black_username TEXT NOT NULL DEFAULT '');
       INSERT INTO games (id, pgn, time_class) VALUES
         ('synced', '[Event "Play vs Coach"]', 'daily'),
         ('pasted', '[Event "Play vs Coach"]', 'unknown'),
@@ -108,12 +111,35 @@ describe('ensureSchema', { timeout: 60_000 }, () => {
     raw.close()
   })
 
+  it("backfills the search's folded columns from names and notes", async () => {
+    const raw = new Database(':memory:')
+    raw.exec(`
+      CREATE TABLE games (id TEXT PRIMARY KEY, end_time INTEGER, eco_code TEXT, archive_ym TEXT, pgn TEXT,
+        time_control TEXT, time_class TEXT, rules TEXT NOT NULL DEFAULT 'chess',
+        white_username TEXT NOT NULL, black_username TEXT NOT NULL, note TEXT);
+      INSERT INTO games (id, white_username, black_username, note)
+        VALUES ('a', 'Ömer', 'FVerona', 'Árbol de ÉXITO'), ('b', 'x', 'Y', NULL);
+    `)
+    const ensureSchema = await freshEnsureSchema()
+    await ensureSchema(new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: raw }) }))
+    expect(
+      raw
+        .prepare('SELECT id, white_folded, black_folded, note_folded FROM games ORDER BY id')
+        .all(),
+    ).toEqual([
+      { id: 'a', white_folded: 'ömer', black_folded: 'fverona', note_folded: 'árbol de éxito' },
+      { id: 'b', white_folded: 'x', black_folded: 'y', note_folded: null },
+    ])
+    raw.close()
+  })
+
   it('deletes variant games, their analysis cascading', async () => {
     const raw = new Database(':memory:')
     raw.pragma('foreign_keys = ON')
     raw.exec(`
       CREATE TABLE games (id TEXT PRIMARY KEY, end_time INTEGER, eco_code TEXT, archive_ym TEXT, pgn TEXT,
-        time_control TEXT, time_class TEXT, rules TEXT NOT NULL);
+        time_control TEXT, time_class TEXT, rules TEXT NOT NULL,
+        white_username TEXT NOT NULL DEFAULT '', black_username TEXT NOT NULL DEFAULT '');
       CREATE TABLE game_analysis (game_id TEXT PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
         evals TEXT NOT NULL, analyzed_at TEXT NOT NULL);
       INSERT INTO games (id, rules) VALUES ('std', 'chess'), ('koth', 'kingofthehill');
@@ -195,7 +221,8 @@ describe('ensureSchema', { timeout: 60_000 }, () => {
     // A view can't take ADD COLUMN, so the movetime_ms step fails on every run.
     raw.exec(`
       CREATE TABLE games (id TEXT PRIMARY KEY, end_time INTEGER, eco_code TEXT, archive_ym TEXT, pgn TEXT,
-        time_control TEXT, time_class TEXT, rules TEXT NOT NULL DEFAULT 'chess');
+        time_control TEXT, time_class TEXT, rules TEXT NOT NULL DEFAULT 'chess',
+        white_username TEXT NOT NULL DEFAULT '', black_username TEXT NOT NULL DEFAULT '');
       CREATE VIEW game_analysis AS SELECT id AS game_id FROM games;
     `)
     const db = new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: raw }) })

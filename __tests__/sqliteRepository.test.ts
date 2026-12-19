@@ -1,14 +1,12 @@
 import Database from 'better-sqlite3'
 import { Kysely, SqliteDialect } from 'kysely'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { registerSqlFunctions } from '@/lib/db/sqlite/connection'
 import { SqliteGameRepository } from '@/lib/db/sqlite/repository'
 import type { DbSchema } from '@/lib/db/types'
 import type { Game, PositionEval } from '@/lib/types'
 
 // In-memory SQLite: exercises the real SQL, never touches data/blitzr.db.
 const sqlite = new Database(':memory:')
-registerSqlFunctions(sqlite)
 const repo = new SqliteGameRepository(
   new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: sqlite }) }),
 )
@@ -74,6 +72,12 @@ describe('SqliteGameRepository.listGames search', () => {
 
   it('stays case-insensitive', async () => {
     expect((await repo.listGames({ search: 'under_score' })).games.map((g) => g.id)).toEqual(['4'])
+  })
+
+  it('folds non-ASCII letters too', async () => {
+    await repo.upsertGames([game('ö', 'fverona', 'Ömer', 'white')])
+    expect((await repo.listGames({ search: 'öMER' })).games.map((g) => g.id)).toEqual(['ö'])
+    await repo.deleteGame('ö')
   })
 })
 
@@ -237,6 +241,7 @@ describe('SqliteGameRepository notes', () => {
     expect((await repo.listGames({ search: 'árbol' })).games.map((g) => g.id)).toEqual(['4'])
     expect((await repo.listGames({ search: 'ÉxItO' })).games.map((g) => g.id)).toEqual(['4'])
     await repo.setGameNote('4', 'Flagged')
+    expect((await repo.listGames({ search: 'árbol' })).total).toBe(0)
     const ids = (await repo.listGames({ hasNote: true })).games.map((g) => g.id)
     expect(ids.sort()).toEqual(['2', '4'])
     expect((await repo.listGames({ hasNote: true, search: 'bob' })).games.map((g) => g.id)).toEqual(
@@ -642,7 +647,6 @@ describe('SqliteGameRepository account changes', () => {
     const { SqliteGameRepository } = await import('@/lib/db/sqlite/repository')
     const db = new Database(':memory:')
     db.pragma('foreign_keys = ON')
-    registerSqlFunctions(db)
     return new SqliteGameRepository(
       new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: db }) }),
     )
@@ -750,7 +754,12 @@ describe('SqliteGameRepository account changes', () => {
 
   it('renames the user in every game of the site, whatever the casing', async () => {
     const r = await seed()
+    await r.upsertGames([
+      { ...game('nm-r', 'Old', 'z', 'white'), isMine: false, archiveYm: 'manual' },
+    ])
     await r.renameSiteAccount('chesscom', 'Old', { ...account, username: 'Renamed' })
+    expect((await r.listGames({ search: 'RENAMED' })).games.map((g) => g.id)).toEqual(['nm-r'])
+    expect((await r.listGames({ search: 'old' })).total).toBe(0)
     expect((await r.getGame('synced'))?.whiteUsername).toBe('Renamed')
     expect((await r.getGame('synced2'))?.blackUsername).toBe('Renamed')
     expect((await r.getGame('pasted'))?.whiteUsername).toBe('Renamed')
@@ -836,7 +845,6 @@ describe('SqliteGameRepository.saveOnboardingAccounts', () => {
     vi.resetModules()
     const { SqliteGameRepository } = await import('@/lib/db/sqlite/repository')
     const db = new Database(':memory:')
-    registerSqlFunctions(db)
     repo = new SqliteGameRepository(
       new Kysely<DbSchema>({ dialect: new SqliteDialect({ database: db }) }),
     )

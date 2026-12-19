@@ -49,6 +49,7 @@ import {
   type PuzzlePointsEntry,
 } from '../../puzzlePoints'
 import { backupDatabase } from './backup'
+import { foldForSearch } from './fold'
 import { ensureSchema } from './migrate'
 
 async function puzzlePointsTotal(db: Kysely<DbSchema>): Promise<number> {
@@ -172,6 +173,8 @@ async function replaceInSite(
   else await trx.deleteFrom('accounts').where('site', '=', site).execute()
 }
 
+const FOLDED = { white_username: 'white_folded', black_username: 'black_folded' } as const
+
 async function renameInSite(
   trx: Kysely<DbSchema>,
   site: GameSite,
@@ -183,7 +186,7 @@ async function renameInSite(
   for (const column of ['white_username', 'black_username'] as const) {
     await trx
       .updateTable('games')
-      .set({ [column]: account.username })
+      .set({ [column]: account.username, [FOLDED[column]]: foldForSearch(account.username) })
       .where('site', '=', site)
       .where(sql`lower(${sql.ref(column)})`, '=', old)
       .execute()
@@ -243,6 +246,9 @@ function gameToRow(game: Game): GamesTable {
     site: game.site,
     source_game_id: game.practiceOf?.gameId ?? null,
     source_ply: game.practiceOf?.ply ?? null,
+    white_folded: foldForSearch(game.whiteUsername),
+    black_folded: foldForSearch(game.blackUsername),
+    note_folded: game.note == null ? null : foldForSearch(game.note),
   }
 }
 
@@ -324,10 +330,10 @@ export interface ListGamesParams {
 
 function gameFilter(params: ListGamesParams) {
   const search = params.search?.trim()
-  // instr(), not LIKE, so `%`/`_` aren't wildcards. ulower(): see registerSqlFunctions().
-  const needle = search?.toLowerCase()
-  const contains = (column: 'white_username' | 'black_username' | 'note') =>
-    sql<boolean>`instr(ulower(${sql.ref(column)}), ${needle}) > 0`
+  // instr(), not LIKE, so `%`/`_` aren't wildcards.
+  const needle = search && foldForSearch(search)
+  const contains = (column: 'white_folded' | 'black_folded' | 'note_folded') =>
+    sql<boolean>`instr(${sql.ref(column)}, ${needle}) > 0`
 
   return (eb: ExpressionBuilder<DbSchema, 'games'>) => {
     // Practice games only show up when asked for; see listAllGames().
@@ -337,13 +343,13 @@ function gameFilter(params: ListGamesParams) {
       // A "not me" game has no user side, so either player matches.
       conditions.push(
         eb.or([
-          contains('note'),
+          contains('note_folded'),
           eb.and([
             eb('is_mine', '=', 0),
-            eb.or([contains('white_username'), contains('black_username')]),
+            eb.or([contains('white_folded'), contains('black_folded')]),
           ]),
-          eb.and([eb('my_color', '=', 'black'), contains('white_username')]),
-          eb.and([eb('my_color', '=', 'white'), contains('black_username')]),
+          eb.and([eb('my_color', '=', 'black'), contains('white_folded')]),
+          eb.and([eb('my_color', '=', 'white'), contains('black_folded')]),
         ]),
       )
     }
@@ -513,7 +519,11 @@ export class SqliteGameRepository {
   /** Null clears it. */
   async setGameNote(id: string, note: string | null): Promise<void> {
     const db = await this.ready()
-    await db.updateTable('games').set({ note }).where('id', '=', id).execute()
+    await db
+      .updateTable('games')
+      .set({ note, note_folded: note === null ? null : foldForSearch(note) })
+      .where('id', '=', id)
+      .execute()
   }
 
   async listManualGames(): Promise<Game[]> {
