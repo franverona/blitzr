@@ -778,3 +778,31 @@ describe('SqliteGameRepository account changes', () => {
     expect(await (await freshRepo()).latestSyncedUsername('chesscom')).toBeUndefined()
   })
 })
+
+describe('SqliteGameRepository app state', () => {
+  it('reads back what was set, and replaces it', async () => {
+    expect(await repo.getAppState('onboarding_step')).toBeUndefined()
+    await repo.setAppState('onboarding_step', 'sync')
+    await repo.setAppState('onboarding_step', 'next')
+    expect(await repo.getAppState('onboarding_step')).toBe('next')
+  })
+})
+
+describe('SqliteGameRepository.saveAccounts', () => {
+  it('saves every account, or none when one fails', async () => {
+    const base = { playerId: null, syncFrom: '2026-06', addedAt: 'x' }
+    await repo.saveAccounts([
+      { ...base, site: 'chesscom', username: 'both-c' },
+      { ...base, site: 'lichess', username: 'both-l' },
+    ])
+    expect((await repo.getAccount('lichess'))?.username).toBe('both-l')
+    await expect(
+      repo.saveAccounts([
+        { ...base, site: 'chesscom', username: 'half' },
+        // NOT NULL username: the second insert fails, so the first rolls back.
+        { ...base, site: 'lichess', username: null as unknown as string },
+      ]),
+    ).rejects.toThrow()
+    expect((await repo.getAccount('chesscom'))?.username).toBe('both-c')
+  })
+})

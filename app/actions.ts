@@ -25,6 +25,12 @@ import {
 } from '@/lib/accounts'
 import { fetchPlayer } from '@/lib/chesscom/client'
 import { hasAnyUsername, readSiteAccount, siteUsername } from '@/lib/config'
+import {
+  isLaterStep,
+  isStoredOnboardingStep,
+  ONBOARDING_STEP_KEY,
+  type StoredOnboardingStep,
+} from '@/lib/onboarding'
 import { getRepository } from '@/lib/db'
 import { getLocale } from '@/lib/i18n/locale'
 import { getStrings } from '@/lib/i18n/strings'
@@ -140,6 +146,7 @@ import type {
   Game,
   GameSite,
   GameAccuracy,
+  AccountRatings,
   GameDataCounts,
   GameAnalysis,
   LessonEndgameGames,
@@ -383,14 +390,7 @@ async function planAccountChange(site: unknown, name: unknown): Promise<AccountC
   }
 
   const found = await lookupAccount(site, name)
-  if (!found.ok) {
-    const error = {
-      invalid: s.invalidUsername,
-      notFound: s.notFound(name.trim()),
-      network: s.lookupFailed,
-    }[found.reason]
-    return { ok: false, error }
-  }
+  if (!found.ok) return { ok: false, error: lookupError(found.reason, name) }
   let kind: AccountChangePreview['kind'] = 'add'
   if (old) {
     let oldPlayerId = old.playerId
@@ -526,6 +526,92 @@ export async function removeManualGames(sites: GameSite[]): Promise<ActionResult
   }
   revalidatePath('/', 'layout')
   return { ok: true }
+}
+
+/** Uncached: onboarding's actions must see an account saved earlier in the same session. */
+async function anyAccountSet(): Promise<boolean> {
+  const accounts = await Promise.all(GAME_SITES.map((site) => readSiteAccount(site)))
+  return accounts.some(Boolean)
+}
+
+function lookupError(reason: 'invalid' | 'notFound' | 'network', name: string): string {
+  const s = getStrings().settings.accounts
+  return { invalid: s.invalidUsername, notFound: s.notFound(name.trim()), network: s.lookupFailed }[
+    reason
+  ]
+}
+
+/** Onboarding's as-you-type check: the account as the site names it, with what shows it's yours. */
+export async function checkOnboardingAccount(
+  site: GameSite,
+  name: string,
+): Promise<
+  | { ok: true; username: string; avatarUrl: string | null; ratings: AccountRatings }
+  | { ok: false; error: string }
+> {
+  const s = getStrings().onboarding
+  if (!isGameSite(site) || typeof name !== 'string') return { ok: false, error: s.failed }
+  if (await anyAccountSet()) return { ok: false, error: s.alreadySet }
+  const found = await lookupAccount(site, name)
+  if (!found.ok) return { ok: false, error: lookupError(found.reason, name) }
+  return { ok: true, username: found.username, avatarUrl: found.avatarUrl, ratings: found.ratings }
+}
+
+/**
+ * Onboarding's accounts, all saved or none, each syncing six months back. Refused once any site has
+ * a username (env or database): this is a plain POST endpoint, and every later change goes through
+ * Settings → Accounts, with its counts, backup and cleanup.
+ */
+export async function saveOnboardingAccounts(
+  names: Partial<Record<GameSite, string>>,
+): Promise<ActionResult> {
+  const s = getStrings().onboarding
+  if (typeof names !== 'object' || names === null) return { ok: false, error: s.failed }
+  const entries = GAME_SITES.flatMap((site) => {
+    const name = names[site]
+    return typeof name === 'string' && name.trim() ? [[site, name] as const] : []
+  })
+  if (entries.length === 0) return { ok: false, error: s.needOne }
+  if (await anyAccountSet()) return { ok: false, error: s.alreadySet }
+  const now = new Date()
+  const accounts = []
+  for (const [site, name] of entries) {
+    const found = await lookupAccount(site, name)
+    if (!found.ok) {
+      return {
+        ok: false,
+        error: `${getStrings().common.site[site]}: ${lookupError(found.reason, name)}`,
+      }
+    }
+    accounts.push({
+      site,
+      username: found.username,
+      playerId: found.playerId,
+      syncFrom: syncFromMonths(now, ACCOUNT_SYNC_MONTHS),
+      addedAt: now.toISOString(),
+    })
+  }
+  const repo = getRepository()
+  try {
+    await repo.saveAccounts(accounts)
+    await repo.setAppState(ONBOARDING_STEP_KEY, 'preferences')
+  } catch (err) {
+    console.error(err)
+    return { ok: false, error: s.failed }
+  }
+  revalidatePath('/', 'layout')
+  return { ok: true }
+}
+
+/** Remembers how far onboarding got, so leaving resumes there. Only forward, and only while it's
+ *  unfinished; `done` shows the app. */
+export async function setOnboardingStep(step: StoredOnboardingStep): Promise<void> {
+  if (!isStoredOnboardingStep(step)) return
+  const repo = getRepository()
+  const current = await repo.getAppState(ONBOARDING_STEP_KEY)
+  if (!isStoredOnboardingStep(current) || !isLaterStep(current, step)) return
+  await repo.setAppState(ONBOARDING_STEP_KEY, step)
+  if (step === 'done') revalidatePath('/', 'layout')
 }
 
 /** Gets a fresh id, so a later sync can never overwrite it. */

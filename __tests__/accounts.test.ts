@@ -19,18 +19,27 @@ function stubFetch(handler: (url: string) => Response) {
 }
 
 describe('lookupAccount', () => {
-  it("returns Chess.com's casing, from the profile URL, and the player id", async () => {
-    const fetchMock = stubFetch(() =>
-      Response.json({
-        username: 'hikaru',
-        url: 'https://www.chess.com/member/Hikaru',
-        player_id: 15448422,
-      }),
+  it("returns Chess.com's casing (from the profile URL), player id, avatar and ratings", async () => {
+    const fetchMock = stubFetch((url) =>
+      url.endsWith('/stats')
+        ? Response.json({
+            chess_blitz: { last: { rating: 3300 } },
+            chess_rapid: { last: { rating: 2900 } },
+            chess_daily: { last: { rating: 2000 } },
+          })
+        : Response.json({
+            username: 'hikaru',
+            url: 'https://www.chess.com/member/Hikaru',
+            player_id: 15448422,
+            avatar: 'https://img/h.png',
+          }),
     )
     expect(await lookupAccount('chesscom', ' HIKARU ')).toEqual({
       ok: true,
       username: 'Hikaru',
       playerId: 15448422,
+      avatarUrl: 'https://img/h.png',
+      ratings: { blitz: 3300, rapid: 2900 },
     })
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.chess.com/pub/player/hikaru',
@@ -38,12 +47,37 @@ describe('lookupAccount', () => {
     )
   })
 
-  it("returns Lichess's casing, with no player id", async () => {
-    stubFetch(() => Response.json({ id: 'drnykterstein', username: 'DrNykterstein' }))
+  it('still finds the account when its ratings fail', async () => {
+    stubFetch((url) =>
+      url.endsWith('/stats')
+        ? new Response('', { status: 500 })
+        : Response.json({ username: 'erik', player_id: 41 }),
+    )
+    expect(await lookupAccount('chesscom', 'erik')).toMatchObject({
+      ok: true,
+      username: 'erik',
+      ratings: {},
+    })
+  })
+
+  it("returns Lichess's casing and established ratings, with no player id or avatar", async () => {
+    stubFetch(() =>
+      Response.json({
+        id: 'drnykterstein',
+        username: 'DrNykterstein',
+        perfs: {
+          bullet: { rating: 3200 },
+          blitz: { rating: 3100, prov: true },
+          classical: { rating: 2500 },
+        },
+      }),
+    )
     expect(await lookupAccount('lichess', 'drnykterstein')).toEqual({
       ok: true,
       username: 'DrNykterstein',
       playerId: null,
+      avatarUrl: null,
+      ratings: { bullet: 3200 },
     })
   })
 

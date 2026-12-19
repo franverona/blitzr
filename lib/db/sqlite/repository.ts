@@ -528,6 +528,33 @@ export class SqliteGameRepository {
     await upsertAccount(await this.ready(), account)
   }
 
+  /** Onboarding: every account at once, so a failure saves none. */
+  async saveAccounts(accounts: Account[]): Promise<void> {
+    const db = await this.ready()
+    await db.transaction().execute(async (trx) => {
+      for (const account of accounts) await upsertAccount(trx, account)
+    })
+  }
+
+  async getAppState(key: string): Promise<string | undefined> {
+    const db = await this.ready()
+    const row = await db
+      .selectFrom('app_state')
+      .select('value')
+      .where('key', '=', key)
+      .executeTakeFirst()
+    return row?.value
+  }
+
+  async setAppState(key: string, value: string): Promise<void> {
+    const db = await this.ready()
+    await db
+      .insertInto('app_state')
+      .values({ key, value })
+      .onConflict((oc) => oc.column('key').doUpdateSet({ value }))
+      .execute()
+  }
+
   /** What replacing or removing `site`'s account would delete. */
   async countSiteSyncedGameData(site: GameSite): Promise<GameDataCounts> {
     return countGameData(await this.ready(), siteSyncedGames(site))

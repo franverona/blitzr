@@ -90,6 +90,10 @@ async function runMigrations(db: Kysely<DbSchema>): Promise<void> {
   `.execute(db)
 
   await sql`
+    CREATE TABLE IF NOT EXISTS app_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)
+  `.execute(db)
+
+  await sql`
     CREATE TABLE IF NOT EXISTS repertoire_moves (
       id TEXT PRIMARY KEY,
       color TEXT NOT NULL,

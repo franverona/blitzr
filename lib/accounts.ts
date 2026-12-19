@@ -1,15 +1,23 @@
-import { fetchPlayer } from './chesscom/client'
-import { fetchLichessUsername } from './lichess/client'
-import type { GameDataCounts, GameSite } from './types'
+import { fetchPlayer, fetchPlayerRatings } from './chesscom/client'
+import { fetchLichessUser } from './lichess/client'
+import type { AccountRatings, GameDataCounts, GameSite } from './types'
 import { isValidUsername } from './validate'
 
 export type AccountLookup =
-  | { ok: true; username: string; playerId: number | null }
+  | {
+      ok: true
+      username: string
+      playerId: number | null
+      /** Chess.com only: Lichess has no profile pictures. */
+      avatarUrl: string | null
+      ratings: AccountRatings
+    }
   | { ok: false; reason: 'invalid' | 'notFound' | 'network' }
 
 /**
  * Checks that `name` is an account on `site` before it's saved, so a typo can't start a sync that
- * fails every month. Returns the site's own casing, and Chess.com's player id.
+ * fails every month. Returns the site's own casing, Chess.com's player id, and enough (avatar,
+ * ratings) for the user to see it's the right account.
  */
 export async function lookupAccount(site: GameSite, name: string): Promise<AccountLookup> {
   const trimmed = name.trim()
@@ -17,12 +25,25 @@ export async function lookupAccount(site: GameSite, name: string): Promise<Accou
   try {
     if (site === 'chesscom') {
       const player = await fetchPlayer(trimmed)
-      return player
-        ? { ok: true, username: player.username, playerId: player.playerId }
-        : { ok: false, reason: 'notFound' }
+      if (!player) return { ok: false, reason: 'notFound' }
+      return {
+        ok: true,
+        username: player.username,
+        playerId: player.playerId,
+        avatarUrl: player.avatarUrl,
+        ratings: await fetchPlayerRatings(player.username),
+      }
     }
-    const username = await fetchLichessUsername(trimmed)
-    return username ? { ok: true, username, playerId: null } : { ok: false, reason: 'notFound' }
+    const user = await fetchLichessUser(trimmed)
+    return user
+      ? {
+          ok: true,
+          username: user.username,
+          playerId: null,
+          avatarUrl: null,
+          ratings: user.ratings,
+        }
+      : { ok: false, reason: 'notFound' }
   } catch (err) {
     console.error(err)
     return { ok: false, reason: 'network' }
