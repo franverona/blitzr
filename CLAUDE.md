@@ -12,7 +12,11 @@ Built incrementally, one feature or fix at a time — don't scaffold speculative
 
 - **Next.js** App Router with Server Actions (`'use server'`)
   — newer than model training data; check `node_modules/next/dist/docs/` before using an API
-- **SQLite** (Kysely + `better-sqlite3`) behind `getRepository()` (`lib/db/`)
+- **SQLite** (Kysely + `better-sqlite3`) behind `getRepository()` (`lib/db/`); **libSQL** (Turso)
+  instead when `TURSO_DATABASE_URL` is set (`TURSO_AUTH_TOKEN` too, for a hosted one), through our
+  own dialect over `@libsql/client/web` (`lib/db/sqlite/libsql.ts`; `@libsql/kysely-libsql` pins a
+  stale client and its native module). `better-sqlite3` is imported lazily, so a Turso deploy
+  never loads it. Same SQL on both: nothing in it may call a JS function (`db.function()`).
 - **Tailwind CSS v4**, **TypeScript**
 - **chess.js** for PGN/move validation, **react-chessboard** (v5, `options` prop API) for boards
 - **react-hot-toast** for toasts, rendered with our own classes by `components/Toast.tsx`
@@ -73,7 +77,10 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   the repository maps between them. Never leak snake_case past it.
 - **Migrations** run idempotently in `ensureSchema()` (`lib/db/sqlite/migrate.ts`) — no version
   table. New columns go through `alter()` after a `PRAGMA table_info` check; it backs up the
-  database first (once per server process). `getRepository()` keeps its instance on `globalThis`
+  database first (once per server process), except on libSQL (`isRemoteDb()`), where `VACUUM INTO`
+  is refused and Turso's 24-hour point-in-time restore stands in: **before merging a schema
+  change, run `pnpm backup` by hand** (hosted, the migration runs on the first request after the
+  deploy; `pnpm backup` reads Turso from #568's phase 5). `getRepository()` keeps its instance on `globalThis`
   but replaces one from an older class, so hot reloads of the repository take effect.
 - **Backups are pruned** per kind by `pruneBackups()` (`lib/backups.ts`): after writing one, the
   migration, `pnpm backup` and an account change or pasted-game removal keep the newest
@@ -318,7 +325,12 @@ User-facing errors come from the dictionary, and Server Actions **return** them
 
 **Vitest** (`pnpm test`), in `__tests__/`, one file per `lib/` module, against fixtures — no DB,
 network or browser, except the SQLite repository and migration tests. Worker-driven code isn't
-unit-tested; its pure parsers are.
+unit-tested; its pure parsers are. Those two files get their database from `testDb()`
+(`__tests__/helpers/testDb.ts`; `testRawDb()` adds raw SQL, to build the old schemas an upgrade
+starts from): CI's `libsql` job reruns them against a libsql-server container
+(`BLITZR_TEST_LIBSQL_URL`), where every `testDb()` empties the one database, so suites on the
+shared `repo` come before those opening a fresh one. Fake only `Date` there: faking every timer
+hangs the libSQL client's `fetch`.
 
 ## Before considering a feature or fix done
 

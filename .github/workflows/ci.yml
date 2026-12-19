@@ -402,3 +402,32 @@ jobs:
 
       - name: Script imports
         run: *script-imports
+
+  # The repository and migration tests again, against a libSQL server (as Turso runs, #568): the
+  # `ci` job only ever uses better-sqlite3. A local container, so no account, secrets or quota.
+  libsql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      sqld:
+        image: ghcr.io/tursodatabase/libsql-server:v0.24.31
+        ports:
+          - 8080:8080
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6.1.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health
+
+      # One file at a time: the server holds a single database, which each fresh one empties.
+      - run: pnpm exec vitest run __tests__/sqliteRepository.test.ts __tests__/migrate.test.ts --no-file-parallelism
+        env:
+          BLITZR_TEST_LIBSQL_URL: http://127.0.0.1:8080

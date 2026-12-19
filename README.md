@@ -232,6 +232,10 @@ curl -s https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc |
     `printf %s 'your-password' | shasum -a 256`.
   - `BLITZR_SESSION_SECRET`: at least 32 characters, e.g. `openssl rand -base64 32`. Changing it
     logs every session out; a session otherwise lasts 30 days.
+- **Database**: `data/blitzr.db` by default. With `TURSO_DATABASE_URL` (and `TURSO_AUTH_TOKEN`)
+  set, Blitzr uses that libSQL/Turso database instead, for hosting (#568). There, schema changes
+  make no `pre-migration-*` copy (Turso keeps 24 hours of point-in-time restore), and neither
+  `pnpm backup` nor Settings → Data → **Download backup** can copy it yet (#568, phase 5).
 
 ## Contributing
 
