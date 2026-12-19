@@ -225,7 +225,13 @@ curl -s https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc |
   - Puzzles: ←/→ step through the moves played. Playing a position out: ←/→ and Home/End.
   - Symbols: `1`–`N` pick an answer, Enter/→ goes to the next question.
 - **Security**: Blitzr answers only requests to `localhost`, `127.0.0.1` or `[::1]` (against DNS
-  rebinding), runs only its own scripts (CSP), and can't be framed.
+  rebinding), runs only its own scripts (CSP), and can't be framed. To serve it under another
+  hostname (hosting, #568), list it in `BLITZR_ALLOWED_HOSTS` (comma-separated); requests to it
+  then need a login, and without both auth variables every one is refused:
+  - `BLITZR_AUTH_PASSWORD_HASH`: the SHA-256 of a long random password, from
+    `printf %s 'your-password' | shasum -a 256`.
+  - `BLITZR_SESSION_SECRET`: at least 32 characters, e.g. `openssl rand -base64 32`. Changing it
+    logs every session out; a session otherwise lasts 30 days.
 
 ## Contributing
 

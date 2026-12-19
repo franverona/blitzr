@@ -7,7 +7,7 @@ import {
   getGameTimeClasses,
   listGameIds,
   listGames,
-} from '../actions'
+} from '@/app/actions'
 import { AddPgnButton } from '@/components/AddPgnButton'
 import { BulkAnalyzeButton } from '@/components/BulkAnalyzeButton'
 import { GameList } from '@/components/GameList'

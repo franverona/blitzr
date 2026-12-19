@@ -5,7 +5,7 @@ import {
   hasPuzzlePointsHistory,
   getRevealedPuzzleIds,
   getSolvedPuzzleIds,
-} from '../actions'
+} from '@/app/actions'
 import { MiniBoard } from '@/components/MiniBoard'
 import { SideToMove } from '@/components/SideToMove'
 import {

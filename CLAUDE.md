@@ -34,8 +34,11 @@ on exactly 22.18.0, since `.nvmrc` tracks the newest 22.x. Bump all of them toge
   `lib/chesscom/`, `lib/lichess/` (API clients), `lib/stockfish/` (UCI wrapper), `lib/db/`.
 - `components/` — `styles.ts` holds shared class helpers (no `'use client'`, so Server Components
   can import it).
-- `proxy.ts` — 403 unless `Host` is loopback; per-request CSP nonce; redirects `/` to the first
-  sidebar section.
+- `proxy.ts` — 403 unless `Host` is loopback or in `BLITZR_ALLOWED_HOSTS`; the login for the
+  latter; per-request CSP nonce; redirects `/` to the first sidebar section.
+- `app/layout.tsx` holds only `<html>`/`<body>`, fonts and the theme; the app shell (providers,
+  sidebar, onboarding) is `app/(app)/layout.tsx`, over every page but `/login`. Unmatched URLs hit
+  `app/(app)/[...missing]` so their 404 keeps the shell.
 - `instrumentation.ts` — runs once at server start: warms the Chess.com avatar
   (`lib/chesscom/CLAUDE.md`).
 - `scripts/` — postinstall, `pnpm backup`, the puzzle importers, `check-defenses.mjs`,
@@ -51,9 +54,17 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   a gotcha), never restating the code.
 - **Server Actions** for all DB reads/writes and triggers — no API routes. They're plain POST
   endpoints, so an action storing a client-built payload checks it first (`lib/validate.ts`), and
-  replays moves server-side rather than trusting client SAN/FEN. With no auth, they rely on both
-  servers binding `127.0.0.1` and on `proxy.ts` rejecting any other `Host` (DNS rebinding sends a
-  matching `Origin`, which Next's CSRF check accepts). Hosting it anywhere (#168) means changing both.
+  replays moves server-side rather than trusting client SAN/FEN. Locally they have no auth: they
+  rely on both servers binding `127.0.0.1` and on `proxy.ts` rejecting any other `Host` (DNS
+  rebinding sends a matching `Origin`, which Next's CSRF check accepts).
+- **Hosted (#568):** a `BLITZR_ALLOWED_HOSTS` host needs the `__Host-blitzr-session` cookie
+  (`lib/auth.ts`: HMAC-signed expiry, 30 days, `BLITZR_SESSION_SECRET`) on every request but
+  `GET /login`, `/_next/static/*` and `/icon.svg`; else a page redirects to `/login` and anything
+  else (a `Next-Action` POST) gets 401. Missing or malformed auth vars refuse every request there
+  (fail closed). Login and logout are plain form POSTs **handled in `proxy.ts`**, never Server
+  Actions: an action POST can carry any action's id to any path, so none can be exempted. The
+  password is checked as SHA-256 against `BLITZR_AUTH_PASSWORD_HASH` (a slow hash would spend
+  Vercel's CPU quota on every guess). CI's "Smoke test (hosted)" covers all of it.
 - **No page can be framed** (`X-Frame-Options: DENY`, `frame-ancestors 'none'`): a framed page's
   clicks would reach Server Actions with Blitzr's own `Origin`.
 - **CSP** is set per request in `proxy.ts`; scripts need its nonce. A new external sound, script or
@@ -94,11 +105,11 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   light text is no fainter than `text-zinc-500`. A light class with no `dark:` partner applies in
   both themes, so changing one means adding the old value as its `dark:` class.
 - **Per-viewer settings** live in `SettingsProvider`, each in a `blitzr-*` cookie read in
-  `app/layout.tsx` — cookies, not localStorage, because react-chessboard's square colors are
+  `app/(app)/layout.tsx` — cookies, not localStorage, because react-chessboard's square colors are
   inline-style props and must be right on first render. **Cookie names are duplicated as literals**
   in `layout.tsx` and the client modules — a constant exported from a `'use client'` module reads as
   `undefined` in a Server Component. One lives outside it: the drill's auto-advance checkbox
-  writes `blitzr-drill-auto-advance` itself (`DrillSession.tsx`), read in `app/drill/page.tsx`.
+  writes `blitzr-drill-auto-advance` itself (`DrillSession.tsx`), read in `app/(app)/drill/page.tsx`.
 - **Sidebar sections** come from `NAV_KEYS` (`lib/sidebar.ts`) in the order and visibility saved in
   `blitzr-sidebar` (Settings → Sidebar, dragged with dnd-kit); hidden ones sit under "More", which
   opens on a hidden page. A new page needs `NAV_KEYS` and `NAV_HREFS` entries and a `NAV_ICONS` one
@@ -146,7 +157,7 @@ account exists, returning the site's own casing (#569).
   (`removeManualGames()`).
 - **Onboarding** (`components/Onboarding.tsx`) replaces the app shell, on any route and with no
   sidebar or auto-sync, while no site has a username (from Welcome) or `app_state.onboarding_step`
-  is set and not `done` (resuming there; `onboardingView()`). `app/layout.tsx` mounts the providers
+  is set and not `done` (resuming there; `onboardingView()`). `app/(app)/layout.tsx` mounts the providers
   around both, so a sync started there keeps running in `SyncProvider` once the app takes over.
   Steps: welcome, accounts (`checkOnboardingAccount()` as typed, with avatar and ratings;
   `saveOnboardingAccounts()` saves all or none and is refused once any site has a username,

@@ -1,4 +1,4 @@
-import { listOpenings } from '../actions'
+import { listOpenings } from '@/app/actions'
 import { OpeningsTable } from '@/components/OpeningsTable'
 import { getStrings } from '@/lib/i18n/strings'
 import { PageHeader } from '@/components/PageHeader'

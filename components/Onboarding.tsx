@@ -18,7 +18,7 @@ const TITLE_CLASS = 'text-xl font-semibold'
 const BODY_CLASS = 'text-sm text-zinc-600 dark:text-zinc-400'
 
 /**
- * First run, in place of the app (`app/layout.tsx`): welcome, accounts, preferences, the first sync
+ * First run, in place of the app (`app/(app)/layout.tsx`): welcome, accounts, preferences, the first sync
  * and what's next. Steps after Accounts are remembered, so leaving resumes there.
  */
 export function Onboarding({ initialStep }: { initialStep: OnboardingStep }) {
