@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { buildAccuracyTrend, recentAccuracy } from '@/lib/accuracyTrend'
-import { buildBlunderStats } from '@/lib/blunders'
+import { buildBlunderStats, type BlunderFactsMemo } from '@/lib/blunders'
 import { ChesscomApiError } from '@/lib/chesscom/client'
 import { avatarAccount, fetchAccountAvatar } from '@/lib/gameAvatars'
 import { LichessApiError } from '@/lib/lichess/client'
@@ -246,6 +246,9 @@ export async function getLessonGameStats(moves: string[]): Promise<LessonGameSta
 // so entries stay valid for the server's lifetime.
 const endgameGamesMemo = new Map<string, Map<string, number>>()
 
+// Each game's blunder reasons, phases and positions, keyed by its analysis; see BlunderFactsMemo.
+const blunderFactsMemo: BlunderFactsMemo = new Map()
+
 /** Own games that reached an endgame or position lesson's pieces; null for any other slug. */
 export async function getLessonEndgameGames(slug: string): Promise<LessonEndgameGames | null> {
   const lesson =
@@ -270,7 +273,7 @@ export async function getBlunderStats(filters?: {
   const games = filterByDateRange(allGames, filters)
   const analysesByGameId = new Map(analyses.map((a) => [a.gameId, a]))
   return {
-    ...buildBlunderStats(games, analysesByGameId, undefined, familyLabels),
+    ...buildBlunderStats(games, analysesByGameId, undefined, familyLabels, blunderFactsMemo),
     trend: buildAccuracyTrend(games, analysesByGameId),
     thrownWins: findThrownWins(games, analysesByGameId),
   }
@@ -1327,7 +1330,13 @@ export async function getTodaySummary(): Promise<{
   const recentGames = newestFirst.filter((g) => g.endTime >= since)
 
   const familyLabels = await cachedFamilyLabels()
-  const recentStats = buildBlunderStats(recentGames, analysesByGameId, undefined, familyLabels)
+  const recentStats = buildBlunderStats(
+    recentGames,
+    analysesByGameId,
+    undefined,
+    familyLabels,
+    blunderFactsMemo,
+  )
   const worstOpening = recentStats.byOpening[0]
   const worst = recentStats.worst[0]
   const lessonProgress = await repo.listLessonProgress()

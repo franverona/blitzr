@@ -29,6 +29,50 @@ import type {
 
 const WORST_LIST_SIZE = 10
 
+/** What a blunder's reason, phase and worst-list entry need, found by replaying its game. */
+interface BlunderFacts {
+  fenBefore: string
+  fenAfter: string
+  reason: BlunderReason | null
+  phase: GamePhase
+}
+
+/**
+ * Per game, its blunders' facts, valid while `key` (analysis, color, move count) matches: replaying
+ * every game is most of /blunders' CPU. One entry per game, so it's bounded by the game count.
+ */
+export type BlunderFactsMemo = Map<string, { key: string; facts: Map<number, BlunderFacts> }>
+
+function gameBlunderFacts(
+  game: Game,
+  movesSan: string[],
+  analysis: GameAnalysis,
+  plies: number[],
+  memo: BlunderFactsMemo | undefined,
+): Map<number, BlunderFacts> {
+  const key = `${analysis.analyzedAt}|${game.myColor}|${movesSan.length}`
+  const cached = memo?.get(game.id)
+  if (cached?.key === key) return cached.facts
+  const positions = buildPositions(game.initialFen, movesSan)
+  const facts = new Map(
+    plies.map((ply) => {
+      const fenBefore = positions[ply - 1]
+      const fenAfter = positions[ply]
+      return [
+        ply,
+        {
+          fenBefore,
+          fenAfter,
+          reason: detectBlunderReason(fenBefore, fenAfter, game.myColor),
+          phase: gamePhase(fenBefore),
+        },
+      ]
+    }),
+  )
+  memo?.set(game.id, { key, facts })
+  return facts
+}
+
 /** Descriptions are only computed for the entries that make the worst list. */
 type BlunderCandidate = Omit<WorstBlunder, 'moveDescription' | 'reason' | 'fenBefore'>
 
@@ -134,6 +178,8 @@ export function buildBlunderStats(
   locale: Locale = getLocale(),
   /** `openingFamilyLabels()` of every game, so a date range can't rename an opening. */
   familyLabels: Map<string, string> = openingFamilyLabels(games),
+  /** Kept across calls by the caller; without it every game is replayed. */
+  memo?: BlunderFactsMemo,
 ): Omit<BlunderStats, 'trend' | 'thrownWins'> {
   const byOpening = new Map<string, GroupAcc>()
   const byPiece = new Map<string, GroupAcc>()
@@ -154,6 +200,7 @@ export function buildBlunderStats(
   let analyzedGames = 0
   let totalBlunders = 0
   const punish = { chances: 0, punished: 0 }
+  const factsByGame = new Map<string, Map<number, BlunderFacts>>()
 
   for (const game of games) {
     const colorRate = rateFor(byColor, game.myColor)
@@ -173,14 +220,20 @@ export function buildBlunderStats(
 
     const opponent = game.myColor === 'white' ? game.blackUsername : game.whiteUsername
     const gameLabel = getStrings().common.vsOpponent(opponent, formatDate(game.endTime))
-    let positions: string[] | undefined
+    const blunders = findBlunders(analysis.evals, game.movesSan, game.initialFen)
+    const isMine = (ply: number) => whiteToMove(ply, game.initialFen) === (game.myColor === 'white')
+    const myPlies = blunders.filter((b) => isMine(b.ply)).map((b) => b.ply)
+    const facts =
+      myPlies.length > 0
+        ? gameBlunderFacts(game, game.movesSan, analysis, myPlies, memo)
+        : new Map<number, BlunderFacts>()
+    factsByGame.set(game.id, facts)
     const initialClock = initialClockSeconds(game.timeControl)
     const clocks = initialClock ? plyClocks(game.pgn, game.movesSan.length) : null
     const increment = clockIncrementSeconds(game.timeControl)
 
-    for (const blunder of findBlunders(analysis.evals, game.movesSan, game.initialFen)) {
-      const isMine = whiteToMove(blunder.ply, game.initialFen) === (game.myColor === 'white')
-      if (!isMine) {
+    for (const blunder of blunders) {
+      if (!isMine(blunder.ply)) {
         // Same bar as a punish card (findPunishCandidates()); a blunder that ended the game had no reply.
         const replyEval = analysis.evals[blunder.ply + 1]
         if (blunder.ply < game.movesSan.length && replyEval) {
@@ -204,13 +257,11 @@ export function buildBlunderStats(
       const { key, label } = pieceKey(blunder.moveSan, locale)
       accumulate(byPiece, key, label, blunder.swingCp, isMateSwing)
 
-      positions ??= buildPositions(game.initialFen, game.movesSan)
-      const reasonKind =
-        detectBlunderReason(positions[blunder.ply - 1], positions[blunder.ply], game.myColor)
-          ?.kind ?? 'none'
+      const fact = facts.get(blunder.ply)!
+      const reasonKind = fact.reason?.kind ?? 'none'
       const reasonLabel = REASON_LABELS[locale][reasonKind]
       accumulate(byReason, reasonKind, reasonLabel, blunder.swingCp, isMateSwing)
-      const phase = gamePhase(positions[blunder.ply - 1])
+      const phase = fact.phase
       accumulate(byPhase, phase, PHASE_LABELS[locale][phase], blunder.swingCp, isMateSwing)
       if (clocks && initialClock) {
         const bucket = clockBucket(clockShareBeforePly(clocks, blunder.ply, initialClock))
@@ -236,21 +287,14 @@ export function buildBlunderStats(
 
   worst.sort((a, b) => b.winDrop - a.winDrop)
 
-  const gamesById = new Map(games.map((g) => [g.id, g]))
   const topWorst: WorstBlunder[] = worst.slice(0, WORST_LIST_SIZE).map((entry) => {
-    const game = gamesById.get(entry.gameId)
-    const positions = game?.movesSan ? buildPositions(game.initialFen, game.movesSan) : null
+    // `worst` only holds the user's own moves, so each has its facts.
+    const fact = factsByGame.get(entry.gameId)?.get(entry.ply)
     return {
       ...entry,
-      moveDescription: positions
-        ? describeMove(positions[entry.ply - 1], entry.moveSan, locale)
-        : entry.moveSan,
-      // `worst` only holds the user's own moves.
-      reason:
-        positions && game
-          ? detectBlunderReason(positions[entry.ply - 1], positions[entry.ply], game.myColor)
-          : null,
-      fenBefore: positions ? positions[entry.ply - 1] : null,
+      moveDescription: fact ? describeMove(fact.fenBefore, entry.moveSan, locale) : entry.moveSan,
+      reason: fact?.reason ?? null,
+      fenBefore: fact ? fact.fenBefore : null,
     }
   })
 
