@@ -10,13 +10,6 @@ const globalForDb = globalThis as typeof globalThis & {
   sqliteDb?: Kysely<DbSchema>
 }
 
-/** SQLite's lower() folds ASCII only; the games search needs `Á` to match `á`. */
-export function registerSqlFunctions(db: Database.Database): void {
-  db.function('ulower', { deterministic: true }, (value: unknown) =>
-    typeof value === 'string' ? value.toLowerCase() : value,
-  )
-}
-
 function getSqliteRaw(): Database.Database {
   if (!globalForDb.sqliteRaw) {
     const dataDir = getDataDir()
@@ -36,8 +29,6 @@ function getSqliteRaw(): Database.Database {
 }
 
 export function getSqliteDb(): Kysely<DbSchema> {
-  // On every call, not just the first: a hot reload keeps the old connection.
-  registerSqlFunctions(getSqliteRaw())
   if (!globalForDb.sqliteDb) {
     globalForDb.sqliteDb = new Kysely<DbSchema>({
       dialect: new SqliteDialect({ database: getSqliteRaw() }),

@@ -196,9 +196,10 @@ account exists, returning the site's own casing (#569).
   by `isValidGameNote()`, `GAME_NOTE_MAX_LENGTH`), kept by a sync, none on practice games. Drill
   cards show it only once answered, since a note on what went wrong can give the move away. The
   games list's `?q=` search matches note text as well as the opponent, and `?note=1` keeps games
-  with one. It folds case with `ulower()`, a JS function `registerSqlFunctions()` puts on the
-  connection, since SQLite's `lower()` is ASCII-only (it doesn't strip accents); a raw
-  `better-sqlite3` connection used with the repository (tests) must call it too.
+  with one. It searches `white_folded`, `black_folded` and `note_folded`, copies the repository
+  folds (`foldForSearch()`) whenever it writes their source column, since SQLite's `lower()` is
+  ASCII-only and a remote libSQL connection can't call our JS. A new write of a username or the
+  note must set its copy too; raw SQL seeds (CI's smoke test) fill them with `lower()`.
 
 ## Engine analysis
 
