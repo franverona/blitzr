@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers'
-import { getDrillDeck } from '../actions'
+import { getDrillDeck } from '@/app/actions'
 import { DrillSession } from '@/components/DrillSession'
 import type { DrillSourceType } from '@/lib/types'
 

@@ -815,6 +815,14 @@ const en = {
       black: 'Black',
       notMine: 'Not me (keep out of my stats)',
     },
+    orFile: 'Or import a PGN file with one game or many, like Chess.com’s export:',
+    fileLabel: 'PGN file',
+    importing: (done: number, total: number) => `Importing ${done} of ${total}…`,
+    fileEmpty: 'This file holds no games.',
+    fileUnreadable: 'Could not read this file.',
+    fileResult: (total: number, added: number, duplicates: number, failed: number) =>
+      `${total} game${total === 1 ? '' : 's'}: ${added} added, ${duplicates} already in Blitzr` +
+      (failed ? `, ${failed} not imported` : ''),
   },
   drill: {
     hint: 'Hint',
@@ -1152,6 +1160,14 @@ const en = {
     notFoundBody: "This page doesn't exist, or the game was deleted.",
     backToGames: 'Back to games',
     loading: 'Loading…',
+  },
+  auth: {
+    title: 'Log in',
+    subtitle: 'This Blitzr is private.',
+    password: 'Password',
+    submit: 'Log in',
+    wrongPassword: 'Wrong password.',
+    logOut: 'Log out',
   },
   vision: {
     title: 'Board vision',
@@ -2194,6 +2210,15 @@ const es: Strings = {
       black: 'Negras',
       notMine: 'No soy yo (fuera de mis estadísticas)',
     },
+    orFile: 'O importa un archivo PGN con una partida o varias, como la exportación de Chess.com:',
+    fileLabel: 'Archivo PGN',
+    importing: (done: number, total: number) => `Importando ${done} de ${total}…`,
+    fileEmpty: 'Este archivo no contiene partidas.',
+    fileUnreadable: 'No se pudo leer este archivo.',
+    fileResult: (total: number, added: number, duplicates: number, failed: number) =>
+      `${total} partida${total === 1 ? '' : 's'}: ${added} añadida${added === 1 ? '' : 's'}, ` +
+      `${duplicates} ya en Blitzr` +
+      (failed ? `, ${failed} sin importar` : ''),
   },
   drill: {
     hint: 'Pista',
@@ -2539,6 +2564,14 @@ const es: Strings = {
     notFoundBody: 'Esta página no existe, o la partida se eliminó.',
     backToGames: 'Volver a las partidas',
     loading: 'Cargando…',
+  },
+  auth: {
+    title: 'Iniciar sesión',
+    subtitle: 'Este Blitzr es privado.',
+    password: 'Contraseña',
+    submit: 'Entrar',
+    wrongPassword: 'Contraseña incorrecta.',
+    logOut: 'Cerrar sesión',
   },
   vision: {
     title: 'Visión del tablero',

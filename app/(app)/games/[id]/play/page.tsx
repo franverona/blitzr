@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { decodeGameIdParam } from '@/lib/validate'
-import { getGame } from '../../../actions'
+import { getGame } from '@/app/actions'
 import { BotPlayout } from '@/components/BotPlayout'
 import { LINK_CLASS } from '@/components/styles'
 import { isBotElo, nearestBotElo } from '@/lib/botStrength'

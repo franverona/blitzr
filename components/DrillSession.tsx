@@ -331,6 +331,7 @@ function DrillDeck({
           </button>
           {moreDue > 0 && (
             // Plain <a>: a full reload is needed so the snapshotted session resets.
+            // eslint-disable-next-line @next/next/no-html-link-for-pages
             <a href="/drill" className={`text-sm ${LINK_CLASS}`}>
               {s.drill.moreDue(moreDue)}
             </a>

@@ -1,0 +1,6 @@
+{
+  "regions": ["dub1"],
+  "git": {
+    "deploymentEnabled": { "**": false, "main": true }
+  }
+}

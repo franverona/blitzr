@@ -1,6 +1,7 @@
 import { Kysely, sql } from 'kysely'
 import type { DbSchema } from '../types'
 import { backupDatabase } from './backup'
+import { foldForSearch } from './fold'
 
 // Caches the in-flight promise so concurrent first calls share one run;
 // cleared on failure so the next call retries.
@@ -158,6 +159,30 @@ async function runMigrations(db: Kysely<DbSchema>): Promise<void> {
       sql`ALTER TABLE games ADD COLUMN source_game_id TEXT REFERENCES games(id) ON DELETE CASCADE`,
     )
     await alter(sql`ALTER TABLE games ADD COLUMN source_ply INTEGER`)
+  }
+
+  // The search's folded copies, filled in by the app since a remote libSQL can't call our JS.
+  if (!gameColumns.rows.some((c) => c.name === 'white_folded')) {
+    await alter(sql`ALTER TABLE games ADD COLUMN white_folded TEXT NOT NULL DEFAULT ''`)
+    await alter(sql`ALTER TABLE games ADD COLUMN black_folded TEXT NOT NULL DEFAULT ''`)
+    await alter(sql`ALTER TABLE games ADD COLUMN note_folded TEXT`)
+    await db.transaction().execute(async (trx) => {
+      const rows = await trx
+        .selectFrom('games')
+        .select(['id', 'white_username', 'black_username', 'note'])
+        .execute()
+      for (const row of rows) {
+        await trx
+          .updateTable('games')
+          .set({
+            white_folded: foldForSearch(row.white_username),
+            black_folded: foldForSearch(row.black_username),
+            note_folded: row.note === null ? null : foldForSearch(row.note),
+          })
+          .where('id', '=', row.id)
+          .execute()
+      }
+    })
   }
   await sql`CREATE INDEX IF NOT EXISTS games_source_game_id_idx ON games (source_game_id)`.execute(
     db,

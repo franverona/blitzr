@@ -2,11 +2,13 @@
 
 import fs from 'node:fs/promises'
 import { basename } from 'node:path'
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
 import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { buildAccuracyTrend, recentAccuracy } from '@/lib/accuracyTrend'
-import { buildBlunderStats } from '@/lib/blunders'
+import { buildBlunderStats, type BlunderFactsMemo } from '@/lib/blunders'
 import { ChesscomApiError } from '@/lib/chesscom/client'
 import { avatarAccount, fetchAccountAvatar } from '@/lib/gameAvatars'
 import { LichessApiError } from '@/lib/lichess/client'
@@ -53,9 +55,15 @@ import {
 } from '@/lib/drill'
 import type { DrillCandidate } from '@/lib/drill'
 import { isBotElo, type BotElo } from '@/lib/botStrength'
-import { findDuplicateGame, parseManualGame, pgnSite, type ManualGameSide } from '@/lib/manualGame'
+import {
+  findDuplicateGame,
+  parseManualGame,
+  pgnSite,
+  splitPgnGames,
+  type ManualGameSide,
+} from '@/lib/manualGame'
 import { summarizeMoveQuality } from '@/lib/moveQuality'
-import { listInboxFiles, splitPgnGames } from '@/lib/pgnInbox'
+import { listInboxFiles } from '@/lib/pgnInbox'
 import { buildOpeningFamilies, openingFamilyLabel, openingFamilyLabels } from '@/lib/openings'
 import { nextPuzzle } from '@/lib/mateProblems'
 import { allMateProblems, getMateProblem } from '@/lib/puzzleSet'
@@ -110,6 +118,7 @@ import {
   isValidDrillUndo,
   isValidGameNote,
   isValidManualGame,
+  isValidPgnBatch,
   isValidPracticePayload,
   normalizeRepertoireNode,
   isValidVisionRun,
@@ -246,6 +255,9 @@ export async function getLessonGameStats(moves: string[]): Promise<LessonGameSta
 // so entries stay valid for the server's lifetime.
 const endgameGamesMemo = new Map<string, Map<string, number>>()
 
+// Each game's blunder reasons, phases and positions, keyed by its analysis; see BlunderFactsMemo.
+const blunderFactsMemo: BlunderFactsMemo = new Map()
+
 /** Own games that reached an endgame or position lesson's pieces; null for any other slug. */
 export async function getLessonEndgameGames(slug: string): Promise<LessonEndgameGames | null> {
   const lesson =
@@ -270,7 +282,7 @@ export async function getBlunderStats(filters?: {
   const games = filterByDateRange(allGames, filters)
   const analysesByGameId = new Map(analyses.map((a) => [a.gameId, a]))
   return {
-    ...buildBlunderStats(games, analysesByGameId, undefined, familyLabels),
+    ...buildBlunderStats(games, analysesByGameId, undefined, familyLabels, blunderFactsMemo),
     trend: buildAccuracyTrend(games, analysesByGameId),
     thrownWins: findThrownWins(games, analysesByGameId),
   }
@@ -752,14 +764,7 @@ export async function importPgnInbox(): Promise<
       error = s.inboxBadFile(basename(file), err instanceof Error ? err.message : '')
       continue
     }
-    const fresh: Game[] = []
-    for (const game of games) {
-      if (!findDuplicateGame(game, existing)) {
-        fresh.push(game)
-        existing.push(game)
-      }
-    }
-    await getRepository().upsertGames(fresh)
+    const fresh = await saveNewGames(games, existing)
     imported.push(...fresh)
     skipped += games.length - fresh.length
     // A wrongly skipped game would otherwise be gone: Coach and Bot games exist only in the file.
@@ -770,6 +775,64 @@ export async function importPgnInbox(): Promise<
   // Newest first, like the games list.
   imported.sort((a, b) => b.endTime - a.endTime)
   return { ok: true, imported, skipped, ...(error ? { error } : {}) }
+}
+
+/** Stores the games not already in `existing` (stored games and earlier ones of this import),
+ *  adding them to it, and returns them. */
+async function saveNewGames(games: Game[], existing: Game[]): Promise<Game[]> {
+  const fresh: Game[] = []
+  for (const game of games) {
+    if (!findDuplicateGame(game, existing)) {
+      fresh.push(game)
+      existing.push(game)
+    }
+  }
+  await getRepository().upsertGames(fresh)
+  return fresh
+}
+
+/**
+ * One batch of a PGN file imported from "Add game by PGN": the hosted stand-in for
+ * `importPgnInbox()`, which needs a local folder. Each game is parsed on its own, against the
+ * username of its PGN's site, so one bad game doesn't stop the rest.
+ */
+export async function importPgnBatch(
+  pgns: string[],
+): Promise<
+  | { ok: true; imported: number; duplicates: number; failed: number; error?: string }
+  | { ok: false; error: string }
+> {
+  const s = getStrings()
+  if (!isValidPgnBatch(pgns)) return { ok: false, error: s.addPgn.genericError }
+  const games: Game[] = []
+  let failed = 0
+  let error: string | undefined
+  for (const pgn of pgns) {
+    const site = pgnSite(pgn)
+    const username = site
+      ? await siteUsername(site)
+      : ((await siteUsername('chesscom')) ?? (await siteUsername('lichess')))
+    try {
+      const game = parseManualGame(pgn, username ?? '')
+      if (!isStandardChess(game)) throw new Error(s.manualGame.variant)
+      games.push(game)
+    } catch (err) {
+      failed++
+      error ??= err instanceof Error ? err.message : s.addPgn.genericError
+    }
+  }
+  const fresh = await saveNewGames(games, [...(await cachedListAllGames())])
+  if (fresh.length) {
+    for (const path of ['/today', '/games', '/openings', '/blunders', '/drill'])
+      revalidatePath(path)
+  }
+  return {
+    ok: true,
+    imported: fresh.length,
+    duplicates: games.length - fresh.length,
+    failed,
+    ...(error ? { error } : {}),
+  }
 }
 
 /** Synced games aren't deletable: the next sync would bring them back. Practice games are. */
@@ -872,11 +935,13 @@ export async function savePracticeGame(
   return { ok: true, gameId: game.id }
 }
 
+/** Gzipped: hosted, Vercel refuses a response over 4.5 MB, and the database is already larger. */
 export async function exportDatabaseBackup(): Promise<
-  { ok: true; data: Uint8Array<ArrayBuffer> } | { ok: false; error: string }
+  { ok: true; gzipped: Uint8Array<ArrayBuffer> } | { ok: false; error: string }
 > {
   try {
-    return { ok: true, data: await getRepository().exportBackup() }
+    const gzipped = await promisify(gzip)(await getRepository().exportBackup())
+    return { ok: true, gzipped: new Uint8Array(gzipped) }
   } catch (err) {
     console.error(err)
     return { ok: false, error: getStrings().settings.backupFailed }
@@ -1327,7 +1392,13 @@ export async function getTodaySummary(): Promise<{
   const recentGames = newestFirst.filter((g) => g.endTime >= since)
 
   const familyLabels = await cachedFamilyLabels()
-  const recentStats = buildBlunderStats(recentGames, analysesByGameId, undefined, familyLabels)
+  const recentStats = buildBlunderStats(
+    recentGames,
+    analysesByGameId,
+    undefined,
+    familyLabels,
+    blunderFactsMemo,
+  )
   const worstOpening = recentStats.byOpening[0]
   const worst = recentStats.worst[0]
   const lessonProgress = await repo.listLessonProgress()

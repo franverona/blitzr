@@ -1,0 +1,49 @@
+name: post-deploy
+
+# Vercel reports each deployment to GitHub. Once production is live, check it fails closed for a
+# logged-out visitor: CI's "Smoke test (hosted)" covers a local server, this the live site.
+on: deployment_status
+
+permissions: {}
+
+jobs:
+  logged-out:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://blitzr.franverona.com
+      DEPLOYMENT_URL: ${{ github.event.deployment_status.environment_url }}
+    steps:
+      - name: Logged-out checks
+        run: |
+          # Prints "<status> <Location>"; 000 when the request doesn't complete.
+          hit() { curl -sS -o /dev/null --max-time 20 -w '%{http_code} %header{location}' "$@" || true; }
+          expect() {
+            got=$(hit "${@:2}")
+            [ "$got" = "$1" ] || { echo "::error::${*:2}: expected '$1', got '$got'"; exit 1; }
+          }
+          expect '303 /login' "$SITE/games"
+          expect '401 ' -X POST -H 'Next-Action: x' "$SITE/games"
+          expect '200 ' "$SITE/login"
+
+          # The deployment's own *.vercel.app URL: Vercel's deployment protection sends it to its
+          # SSO login.
+          got=$(hit "$DEPLOYMENT_URL/games")
+          case "$got" in
+            '302 https://vercel.com/sso-api?'* | '401 '* | '403 '*) ;;
+            *) echo "::error::$DEPLOYMENT_URL answered '$got'"; exit 1 ;;
+          esac
+
+          # Loopback skips the login, so a spoofed loopback Host must never reach the app: Vercel
+          # answers those itself (404, or a redirect to vercel.com), never a 200 or our own
+          # relative redirect.
+          ip=$(getent ahostsv4 blitzr.franverona.com | awk 'NR == 1 { print $1 }')
+          for args in "-H Host:localhost $SITE/games" "-H Host:127.0.0.1 $SITE/games" \
+            "-k --resolve localhost:443:$ip https://localhost/games"; do
+            got=$(hit $args)
+            case "$got" in
+              '200 '* | *' /'*) echo "::error::spoofed Host ($args) answered '$got'"; exit 1 ;;
+              *) echo "spoofed Host ($args): $got" ;;
+            esac
+          done

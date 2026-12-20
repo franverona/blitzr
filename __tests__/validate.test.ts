@@ -5,11 +5,14 @@ import { VISION_MAX_MISSED_SQUARES } from '@/lib/vision'
 import {
   decodeGameIdParam,
   GAME_NOTE_MAX_LENGTH,
+  PGN_BATCH_MAX_GAMES,
+  PGN_MAX_LENGTH,
   isValidAnalysis,
   isValidDrillAnswer,
   isValidDrillUndo,
   isValidGameNote,
   isValidManualGame,
+  isValidPgnBatch,
   isValidPracticePayload,
   isValidSymbolRun,
   isValidUsername,
@@ -205,6 +208,18 @@ describe('isValidManualGame', () => {
     expect(isValidManualGame('1. e4 *', 'notMine')).toBe(true)
     expect(isValidManualGame('1. e4 *', 'x')).toBe(false)
     expect(isValidManualGame(42, 'white')).toBe(false)
+  })
+})
+
+describe('isValidPgnBatch', () => {
+  it('takes 1 to PGN_BATCH_MAX_GAMES strings, each up to PGN_MAX_LENGTH', () => {
+    expect(isValidPgnBatch(['1. e4 *'])).toBe(true)
+    expect(isValidPgnBatch(Array(PGN_BATCH_MAX_GAMES).fill('x'.repeat(PGN_MAX_LENGTH)))).toBe(true)
+    expect(isValidPgnBatch([])).toBe(false)
+    expect(isValidPgnBatch(Array(PGN_BATCH_MAX_GAMES + 1).fill('1. e4 *'))).toBe(false)
+    expect(isValidPgnBatch(['x'.repeat(PGN_MAX_LENGTH + 1)])).toBe(false)
+    expect(isValidPgnBatch(['1. e4 *', 42])).toBe(false)
+    expect(isValidPgnBatch('1. e4 *')).toBe(false)
   })
 })
 

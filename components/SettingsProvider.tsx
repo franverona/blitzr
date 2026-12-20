@@ -19,7 +19,7 @@ import {
   type TrainingOrientation,
 } from '@/lib/theme'
 
-// Duplicated in app/layout.tsx on purpose: a constant exported from a
+// Duplicated in app/layout.tsx and app/(app)/layout.tsx on purpose: a constant exported from a
 // 'use client' module reads as undefined in a Server Component.
 const THEME_COOKIE = 'blitzr-theme'
 const BOARD_COLOR_COOKIE = 'blitzr-board-color'
@@ -83,7 +83,7 @@ export function useSettings(): SettingsContextValue {
   return ctx
 }
 
-// Seeded from cookies read server-side in app/layout.tsx, so board colors
+// Seeded from cookies read server-side in app/(app)/layout.tsx, so board colors
 // (inline-style props on react-chessboard) are right on first paint.
 export function SettingsProvider({
   initialTheme,

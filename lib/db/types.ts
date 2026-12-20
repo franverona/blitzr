@@ -31,6 +31,10 @@ export interface GamesTable {
   site: string
   source_game_id: string | null
   source_ply: number | null
+  // foldForSearch() of white_username, black_username, note; written with them.
+  white_folded: string
+  black_folded: string
+  note_folded: string | null
 }
 
 export interface SyncStateTable {

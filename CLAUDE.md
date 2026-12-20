@@ -2,9 +2,10 @@
 
 ## What this is
 
-A local, single-user chess repertoire trainer built from the owner's own Chess.com and Lichess games. Public
-and open-source, but scoped for one person on their own machine: no accounts, no hosted version,
-no multi-user support.
+A single-user chess repertoire trainer built from the owner's own Chess.com and Lichess games. Public
+and open-source, but scoped for one person: local by default, or hosted for that one person on
+Vercel + Turso behind a password (#568, README "Hosting"). No accounts, no multi-user support.
+Local stays the default: nothing hosted changes behaviour unless its env vars are set.
 
 Built incrementally, one feature or fix at a time — don't scaffold speculative future work.
 
@@ -12,7 +13,11 @@ Built incrementally, one feature or fix at a time — don't scaffold speculative
 
 - **Next.js** App Router with Server Actions (`'use server'`)
   — newer than model training data; check `node_modules/next/dist/docs/` before using an API
-- **SQLite** (Kysely + `better-sqlite3`) behind `getRepository()` (`lib/db/`)
+- **SQLite** (Kysely + `better-sqlite3`) behind `getRepository()` (`lib/db/`); **libSQL** (Turso)
+  instead when `TURSO_DATABASE_URL` is set (`TURSO_AUTH_TOKEN` too, for a hosted one), through our
+  own dialect over `@libsql/client/web` (`lib/db/sqlite/libsql.ts`; `@libsql/kysely-libsql` pins a
+  stale client and its native module). `better-sqlite3` is imported lazily, so a Turso deploy
+  never loads it. Same SQL on both: nothing in it may call a JS function (`db.function()`).
 - **Tailwind CSS v4**, **TypeScript**
 - **chess.js** for PGN/move validation, **react-chessboard** (v5, `options` prop API) for boards
 - **react-hot-toast** for toasts, rendered with our own classes by `components/Toast.tsx`
@@ -23,7 +28,8 @@ Built incrementally, one feature or fix at a time — don't scaffold speculative
 binary, and building it would need node-gyp for nothing. `public/stockfish/` comes from our own
 `postinstall` (`scripts/setup-stockfish.mjs`). A new dependency that builds on install needs adding.
 
-Node is 22.18+ (`.nvmrc`, `engines`, the `preinstall` guard). `@types/node` stays on the same
+Node is 22.18+ (`.nvmrc`, `engines`, the `preinstall` guard). `engines` is `^22.18.0`, not `>=`, or
+Vercel would follow it to the next major. `@types/node` stays on the same
 major, so tsc rejects APIs Node 22 lacks; Dependabot ignores its majors. CI's `node-floor` job runs
 on exactly 22.18.0, since `.nvmrc` tracks the newest 22.x. Bump all of them together.
 
@@ -34,8 +40,12 @@ on exactly 22.18.0, since `.nvmrc` tracks the newest 22.x. Bump all of them toge
   `lib/chesscom/`, `lib/lichess/` (API clients), `lib/stockfish/` (UCI wrapper), `lib/db/`.
 - `components/` — `styles.ts` holds shared class helpers (no `'use client'`, so Server Components
   can import it).
-- `proxy.ts` — 403 unless `Host` is loopback; per-request CSP nonce; redirects `/` to the first
-  sidebar section.
+- `proxy.ts` — 403 unless `Host` is loopback or in `BLITZR_ALLOWED_HOSTS`; the login for the
+  latter; per-request CSP nonce; redirects `/` to the first sidebar section.
+- `app/layout.tsx` holds only `<html>`/`<body>`, fonts and the theme; the app shell (providers,
+  sidebar, onboarding) is `app/(app)/layout.tsx`, over every page but `/login`. It's
+  `force-dynamic`, so `next build` never renders a page against the database (hosted, Turso). Unmatched URLs hit
+  `app/(app)/[...missing]` so their 404 keeps the shell.
 - `instrumentation.ts` — runs once at server start: warms the Chess.com avatar
   (`lib/chesscom/CLAUDE.md`).
 - `scripts/` — postinstall, `pnpm backup`, the puzzle importers, `check-defenses.mjs`,
@@ -51,9 +61,17 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   a gotcha), never restating the code.
 - **Server Actions** for all DB reads/writes and triggers — no API routes. They're plain POST
   endpoints, so an action storing a client-built payload checks it first (`lib/validate.ts`), and
-  replays moves server-side rather than trusting client SAN/FEN. With no auth, they rely on both
-  servers binding `127.0.0.1` and on `proxy.ts` rejecting any other `Host` (DNS rebinding sends a
-  matching `Origin`, which Next's CSRF check accepts). Hosting it anywhere (#168) means changing both.
+  replays moves server-side rather than trusting client SAN/FEN. Locally they have no auth: they
+  rely on both servers binding `127.0.0.1` and on `proxy.ts` rejecting any other `Host` (DNS
+  rebinding sends a matching `Origin`, which Next's CSRF check accepts).
+- **Hosted (#568):** a `BLITZR_ALLOWED_HOSTS` host needs the `__Host-blitzr-session` cookie
+  (`lib/auth.ts`: HMAC-signed expiry, 30 days, `BLITZR_SESSION_SECRET`) on every request but
+  `GET /login`, `/_next/static/*` and `/icon.svg`; else a page redirects to `/login` and anything
+  else (a `Next-Action` POST) gets 401. Missing or malformed auth vars refuse every request there
+  (fail closed). Login and logout are plain form POSTs **handled in `proxy.ts`**, never Server
+  Actions: an action POST can carry any action's id to any path, so none can be exempted. The
+  password is checked as SHA-256 against `BLITZR_AUTH_PASSWORD_HASH` (a slow hash would spend
+  Vercel's CPU quota on every guess). CI's "Smoke test (hosted)" covers all of it.
 - **No page can be framed** (`X-Frame-Options: DENY`, `frame-ancestors 'none'`): a framed page's
   clicks would reach Server Actions with Blitzr's own `Origin`.
 - **CSP** is set per request in `proxy.ts`; scripts need its nonce. A new external sound, script or
@@ -62,8 +80,18 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   the repository maps between them. Never leak snake_case past it.
 - **Migrations** run idempotently in `ensureSchema()` (`lib/db/sqlite/migrate.ts`) — no version
   table. New columns go through `alter()` after a `PRAGMA table_info` check; it backs up the
-  database first (once per server process). `getRepository()` keeps its instance on `globalThis`
+  database first (once per server process), except on libSQL (`isRemoteDb()`), where `VACUUM INTO`
+  is refused and Turso's 24-hour point-in-time restore stands in: **before merging a schema
+  change, run `pnpm backup` by hand** (hosted, the migration runs on the first request after the
+  deploy; `pnpm backup` reads Turso when `TURSO_DATABASE_URL` is set). `getRepository()` keeps its instance on `globalThis`
   but replaces one from an older class, so hot reloads of the repository take effect.
+- **Backups on libSQL** (Settings → Data's export, `pnpm backup` with `TURSO_DATABASE_URL`) go
+  through `copyLibsqlDatabase()` (`lib/db/sqlite/libsqlCopy.ts`): one read transaction (so a
+  read-only token works), rows paged under sqld's 10 MB response cap, written with `node:sqlite`
+  (`better-sqlite3` is never loaded hosted) from an `intMode: 'bigint'` client, since
+  `node:sqlite` binds every JS number as REAL. The export is gzipped (Vercel's 4.5 MB response
+  cap) and un-gzipped by `BackupButton`. The Mac's daily pull reads a read-only token from
+  `.env.backup`, never `.env.local` (README, Backups).
 - **Backups are pruned** per kind by `pruneBackups()` (`lib/backups.ts`): after writing one, the
   migration, `pnpm backup` and an account change or pasted-game removal keep the newest
   `BLITZR_BACKUPS_KEEP` (default 10, `0` keeps all) of `pre-migration-*`, `blitzr-*` and
@@ -94,11 +122,11 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   light text is no fainter than `text-zinc-500`. A light class with no `dark:` partner applies in
   both themes, so changing one means adding the old value as its `dark:` class.
 - **Per-viewer settings** live in `SettingsProvider`, each in a `blitzr-*` cookie read in
-  `app/layout.tsx` — cookies, not localStorage, because react-chessboard's square colors are
+  `app/(app)/layout.tsx` — cookies, not localStorage, because react-chessboard's square colors are
   inline-style props and must be right on first render. **Cookie names are duplicated as literals**
   in `layout.tsx` and the client modules — a constant exported from a `'use client'` module reads as
   `undefined` in a Server Component. One lives outside it: the drill's auto-advance checkbox
-  writes `blitzr-drill-auto-advance` itself (`DrillSession.tsx`), read in `app/drill/page.tsx`.
+  writes `blitzr-drill-auto-advance` itself (`DrillSession.tsx`), read in `app/(app)/drill/page.tsx`.
 - **Sidebar sections** come from `NAV_KEYS` (`lib/sidebar.ts`) in the order and visibility saved in
   `blitzr-sidebar` (Settings → Sidebar, dragged with dnd-kit); hidden ones sit under "More", which
   opens on a hidden page. A new page needs `NAV_KEYS` and `NAV_HREFS` entries and a `NAV_ICONS` one
@@ -146,7 +174,7 @@ account exists, returning the site's own casing (#569).
   (`removeManualGames()`).
 - **Onboarding** (`components/Onboarding.tsx`) replaces the app shell, on any route and with no
   sidebar or auto-sync, while no site has a username (from Welcome) or `app_state.onboarding_step`
-  is set and not `done` (resuming there; `onboardingView()`). `app/layout.tsx` mounts the providers
+  is set and not `done` (resuming there; `onboardingView()`). `app/(app)/layout.tsx` mounts the providers
   around both, so a sync started there keeps running in `SyncProvider` once the app takes over.
   Steps: welcome, accounts (`checkOnboardingAccount()` as typed, with avatar and ratings;
   `saveOnboardingAccounts()` saves all or none and is refused once any site has a username,
@@ -173,6 +201,10 @@ account exists, returning the site's own casing (#569).
   (`chess_com_games_*.pgn`) in `BLITZR_PGN_INBOX` are imported as pasted games, deduped by
   `findDuplicateGame()` (they have no `Link`, so it compares `EndDate`/`EndTime`), and each file is
   deleted once imported, or renamed to `*.imported` if any game was skipped as a duplicate.
+  Hosted there's no folder: "Add game by PGN" imports the same file (`importPgnBatch()`), split in
+  the browser (`splitPgnGames()`) and sent `PGN_BATCH_MAX_GAMES` games per call, each at most
+  `PGN_MAX_LENGTH`, to stay under a Server Action's 1 MB body; both paths share `saveNewGames()`.
+  Polgár mates (`data/polgar-mates.json`) are local only too: hosted has no set.
 - **Variants aren't supported:** `syncArchive()` drops any game that isn't `isStandardChess()`
   (Chess960 included), "Add game by PGN" refuses one, and `ensureSchema()` deletes any left from
   before. Daily games are kept. Opening features also need `startsFromStandardPosition()` (a
@@ -196,9 +228,10 @@ account exists, returning the site's own casing (#569).
   by `isValidGameNote()`, `GAME_NOTE_MAX_LENGTH`), kept by a sync, none on practice games. Drill
   cards show it only once answered, since a note on what went wrong can give the move away. The
   games list's `?q=` search matches note text as well as the opponent, and `?note=1` keeps games
-  with one. It folds case with `ulower()`, a JS function `registerSqlFunctions()` puts on the
-  connection, since SQLite's `lower()` is ASCII-only (it doesn't strip accents); a raw
-  `better-sqlite3` connection used with the repository (tests) must call it too.
+  with one. It searches `white_folded`, `black_folded` and `note_folded`, copies the repository
+  folds (`foldForSearch()`) whenever it writes their source column, since SQLite's `lower()` is
+  ASCII-only and a remote libSQL connection can't call our JS. A new write of a username or the
+  note must set its copy too; raw SQL seeds (CI's smoke test) fill them with `lower()`.
 
 ## Engine analysis
 
@@ -227,7 +260,11 @@ account exists, returning the site's own casing (#569).
 - Building positions replays the game, so per-phase stats run only in the game page, not
   across every game on `/blunders` (#304). An endgame lesson's "your games" line and Today's endgame
   suggestion do replay games, so `findGamesReachingMaterial()` prunes by final material and
-  `app/actions.ts` memoizes each game's `piecesReached()` for the server's lifetime.
+  `app/actions.ts` memoizes each game's `piecesReached()` for the server's lifetime. Likewise
+  `buildBlunderStats()` takes a `BlunderFactsMemo` (`blunderFactsMemo` there): each of your
+  blunders' positions, reason and phase, per game, recomputed when its `analyzedAt`, color or move
+  count changes. Replaying was 5 s of all-time `/blunders`' 5.2 s (#568); a cold server still pays
+  it once. A change to what a fact holds needs no invalidation: a deploy restarts the server.
 - `/blunders` opens on the last week, since all time recomputes every stat over every game and
   made a bare visit slow. All time is `?range=all`. Today's weak spot covers the same week, so
   its link agrees.
@@ -306,7 +343,12 @@ User-facing errors come from the dictionary, and Server Actions **return** them
 
 **Vitest** (`pnpm test`), in `__tests__/`, one file per `lib/` module, against fixtures — no DB,
 network or browser, except the SQLite repository and migration tests. Worker-driven code isn't
-unit-tested; its pure parsers are.
+unit-tested; its pure parsers are. Those two files get their database from `testDb()`
+(`__tests__/helpers/testDb.ts`; `testRawDb()` adds raw SQL, to build the old schemas an upgrade
+starts from): CI's `libsql` job reruns them against a libsql-server container
+(`BLITZR_TEST_LIBSQL_URL`), where every `testDb()` empties the one database, so suites on the
+shared `repo` come before those opening a fresh one. Fake only `Date` there: faking every timer
+hangs the libSQL client's `fetch`.
 
 ## Before considering a feature or fix done
 
