@@ -26,7 +26,9 @@ Built incrementally, one feature or fix at a time — don't scaffold speculative
 `pnpm-workspace.yaml`'s `allowBuilds` lists the only dependencies pnpm may run install scripts for:
 `unrs-resolver` (behind `eslint-config-next`). `better-sqlite3` is `false`: it ships a prebuilt
 binary, and building it would need node-gyp for nothing. `public/stockfish/` comes from our own
-`postinstall` (`scripts/setup-stockfish.mjs`). A new dependency that builds on install needs adding.
+`postinstall` (`scripts/setup-stockfish.mjs`), and `pnpm build` runs it again: Vercel restores a
+cached `node_modules`, so its install skips `postinstall` and the deploy would have no engine. A new
+dependency that builds on install needs adding.
 
 Node is 22.18+ (`.nvmrc`, `engines`, the `preinstall` guard). `engines` is `^22.18.0`, not `>=`, or
 Vercel would follow it to the next major. `@types/node` stays on the same
