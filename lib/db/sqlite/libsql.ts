@@ -94,16 +94,25 @@ class LibsqlDialect implements Dialect {
 }
 
 // On globalThis, like the connection it marks, so a dev hot reload doesn't forget it.
-const globalForRemote = globalThis as typeof globalThis & { remoteDbs?: WeakSet<object> }
-const remote = (globalForRemote.remoteDbs ??= new WeakSet())
+export type LibsqlConfig = { url: string; authToken?: string }
 
-export function createLibsqlDb(config: { url: string; authToken?: string }): Kysely<DbSchema> {
+const globalForRemote = globalThis as typeof globalThis & {
+  remoteDbConfigs?: WeakMap<object, LibsqlConfig>
+}
+const remote = (globalForRemote.remoteDbConfigs ??= new WeakMap())
+
+export function createLibsqlDb(config: LibsqlConfig): Kysely<DbSchema> {
   const db = new Kysely<DbSchema>({ dialect: new LibsqlDialect(createClient(config)) })
-  remote.add(db)
+  remote.set(db, config)
   return db
 }
 
 /** A libSQL server's database: no file here to copy, so no VACUUM INTO backups. */
 export function isRemoteDb(db: Kysely<DbSchema>): boolean {
   return remote.has(db)
+}
+
+/** A remote database's connection, for `copyLibsqlDatabase()`. */
+export function libsqlConfig(db: Kysely<DbSchema>): LibsqlConfig | undefined {
+  return remote.get(db)
 }

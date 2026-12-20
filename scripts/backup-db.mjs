@@ -1,12 +1,14 @@
-// `pnpm backup`: copies blitzr.db into backups/ in the data dir (BLITZR_DATA_DIR, else data/)
-// with SQLite's online backup API, so it's consistent even while Blitzr is running, then keeps
-// only the newest BLITZR_BACKUPS_KEEP (default 10) of them.
+// `pnpm backup`: copies the database into backups/ in the data dir (BLITZR_DATA_DIR, else data/),
+// then keeps only the newest BLITZR_BACKUPS_KEEP (default 10) of them. That's blitzr.db, with
+// SQLite's online backup API, so it's consistent even while Blitzr is running; or, with
+// TURSO_DATABASE_URL set, the libSQL database there (one read transaction, so a read-only token
+// does).
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import Database from 'better-sqlite3'
 import { backupStamp, pruneBackups } from '../lib/backups.ts'
 import { dataDir as getDataDir } from '../lib/dataDir.ts'
+import { copyLibsqlDatabase } from '../lib/db/sqlite/libsqlCopy.ts'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 // Next reads .env.local, then .env, for the app; a plain node script has to load them itself
@@ -15,8 +17,9 @@ for (const file of ['.env.local', '.env']) {
   if (fs.existsSync(path.join(root, file))) process.loadEnvFile(path.join(root, file))
 }
 const dataDir = getDataDir(root)
+const remoteUrl = process.env.TURSO_DATABASE_URL
 const src = path.join(dataDir, 'blitzr.db')
-if (!fs.existsSync(src)) {
+if (!remoteUrl && !fs.existsSync(src)) {
   console.error(`No database at ${src}, nothing to back up.`)
   process.exit(1)
 }
@@ -26,9 +29,23 @@ fs.mkdirSync(destDir, { recursive: true })
 const name = `blitzr-${backupStamp(new Date())}.db`
 const dest = path.join(destDir, name)
 
-const db = new Database(src, { readonly: true, fileMustExist: true })
-await db.backup(dest)
-db.close()
+if (remoteUrl) {
+  try {
+    await copyLibsqlDatabase(
+      { url: remoteUrl, authToken: process.env.TURSO_AUTH_TOKEN || undefined },
+      dest,
+    )
+  } catch (err) {
+    // A half-written copy would otherwise count as the newest backup when pruning.
+    fs.rmSync(dest, { force: true })
+    throw err
+  }
+} else {
+  const { default: Database } = await import('better-sqlite3')
+  const db = new Database(src, { readonly: true, fileMustExist: true })
+  await db.backup(dest)
+  db.close()
+}
 const relative = path.relative(process.cwd(), dest)
 console.log(`Backed up to ${relative.startsWith('..') ? dest : relative}`)
 const pruned = pruneBackups(destDir, 'manual', name)

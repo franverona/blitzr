@@ -50,7 +50,8 @@ import {
 } from '../../puzzlePoints'
 import { backupDatabase } from './backup'
 import { foldForSearch } from './fold'
-import { isRemoteDb } from './libsql'
+import { libsqlConfig } from './libsql'
+import { copyLibsqlDatabase } from './libsqlCopy'
 import { ensureSchema } from './migrate'
 
 async function puzzlePointsTotal(db: Kysely<DbSchema>): Promise<number> {
@@ -1115,11 +1116,12 @@ export class SqliteGameRepository {
   /** A consistent snapshot of the whole database. */
   async exportBackup(): Promise<Uint8Array<ArrayBuffer>> {
     const db = await this.ready()
-    if (isRemoteDb(db)) throw new Error('exportBackup: not available on libSQL yet (#568 phase 5)')
-    // VACUUM INTO writes a consistent copy that includes the WAL.
     const file = path.join(os.tmpdir(), `blitzr-backup-${randomUUID()}.db`)
+    const remote = libsqlConfig(db)
     try {
-      await sql`VACUUM INTO ${file}`.execute(db)
+      // VACUUM INTO writes a consistent copy that includes the WAL; libSQL refuses it.
+      if (remote) await copyLibsqlDatabase(remote, file)
+      else await sql`VACUUM INTO ${file}`.execute(db)
       return new Uint8Array(await fs.readFile(file))
     } finally {
       await fs.rm(file, { force: true })

@@ -1,12 +1,14 @@
 import Database from 'better-sqlite3'
+import { sql } from 'kysely'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SqliteGameRepository } from '@/lib/db/sqlite/repository'
 import type { Game, PositionEval } from '@/lib/types'
-import { onLibsql, testDb } from './helpers/testDb'
+import { testDb } from './helpers/testDb'
 
 // In-memory SQLite (or CI's libSQL server): exercises the real SQL, never touches data/blitzr.db.
 // On libSQL every testDb() empties this one too, so suites using it come before those that don't.
-const repo = new SqliteGameRepository(await testDb())
+const db = await testDb()
+const repo = new SqliteGameRepository(db)
 
 function game(id: string, white: string, black: string, myColor: Game['myColor']): Game {
   return {
@@ -311,18 +313,32 @@ describe('SqliteGameRepository drill review days', () => {
   })
 })
 
-// VACUUM INTO writes a temp file: slow on a busy CI runner's disk (see migrate.test.ts).
-describe.skipIf(onLibsql)('SqliteGameRepository.exportBackup', { timeout: 60_000 }, () => {
-  it('returns a SQLite file holding the same data', async () => {
+// VACUUM INTO writes a temp file: slow on a busy CI runner's disk (see migrate.test.ts). On libSQL
+// it's copyLibsqlDatabase() instead.
+describe('SqliteGameRepository.exportBackup', { timeout: 60_000 }, () => {
+  it('returns a SQLite file holding the same schema and data', async () => {
     const data = await repo.exportBackup()
     expect(Buffer.from(data.subarray(0, 15)).toString()).toBe('SQLite format 3')
 
-    const restored = new Database(Buffer.from(data))
-    const { count } = restored.prepare('SELECT count(*) AS count FROM games').get() as {
-      count: number
+    const restored = new Database(Buffer.from(data), { readonly: true })
+    const query = <T>(text: string) => restored.prepare(text).all() as T[]
+    const { rows: schema } = await sql<{ type: string; name: string; sql: string }>`
+      SELECT type, name, sql FROM sqlite_master WHERE name NOT GLOB 'libsql_*'
+      ORDER BY type, name
+    `.execute(db)
+    expect(query('SELECT type, name, sql FROM sqlite_master ORDER BY type, name')).toEqual(schema)
+
+    for (const { name } of schema.filter((s) => s.type === 'table')) {
+      const { rows } = await sql<{ n: number }>`SELECT count(*) AS n FROM ${sql.id(name)}`.execute(
+        db,
+      )
+      expect(query<{ n: number }>(`SELECT count(*) AS n FROM "${name}"`), name).toEqual(rows)
     }
-    expect(count).toBeGreaterThan(0)
-    expect(count).toBe((await repo.listAllGames()).length)
+    expect(query<{ n: number }>('SELECT count(*) AS n FROM games')[0].n).toBeGreaterThan(0)
+    const { rows: sequence } =
+      await sql`SELECT name, seq FROM sqlite_sequence ORDER BY name`.execute(db)
+    expect(query('SELECT name, seq FROM sqlite_sequence ORDER BY name')).toEqual(sequence)
+    expect(query('PRAGMA foreign_key_check')).toEqual([])
     restored.close()
   })
 })
