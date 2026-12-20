@@ -12,7 +12,7 @@ import { getStrings } from '@/lib/i18n/strings'
 export function Dialog({
   title,
   titleClassName = 'text-sm',
-  className = 'max-w-sm',
+  className,
   bodyClassName = 'gap-3 p-5',
   placement = 'center',
   onSubmit,
@@ -25,6 +25,8 @@ export function Dialog({
   bodyClassName?: string
   onSubmit?: (e: React.FormEvent<HTMLFormElement>) => void
 }) {
+  // Only a centered dialog gets a default width cap; sheets and panels span their edge.
+  className ??= placement === 'center' ? 'max-w-sm' : ''
   const titleId = useId()
   const s = getStrings()
   // The panel's body fills its height: a click on empty space below it would hit the dialog
@@ -58,7 +60,8 @@ export function Dialog({
       }}
       className={`fixed m-0 border-zinc-300 bg-white p-0 text-left text-zinc-900 backdrop:bg-black/60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 ${
         placement === 'center'
-          ? 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-lg border'
+          ? // Not left-1/2 + translate: a fit-content box would only get the right half of a phone.
+            'inset-x-4 inset-y-0 m-auto h-fit max-h-[calc(100dvh-2rem)] rounded-lg border'
           : // Slides in and out: `starting:` is where it enters from, and the discrete transition
             // keeps it displayed until it has slid out.
             `transition-[translate,display,overlay] transition-discrete duration-200 ease-out backdrop:opacity-0 backdrop:transition-[opacity,display,overlay] backdrop:transition-discrete backdrop:duration-200 open:backdrop:opacity-100 motion-reduce:transition-none motion-reduce:backdrop:transition-none starting:open:backdrop:opacity-0 ${

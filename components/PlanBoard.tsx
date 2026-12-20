@@ -9,7 +9,8 @@ import { moveBetween } from '@/lib/legalMoves'
 import { buildPositions } from '@/lib/positions'
 import { BOARD_ANIMATION_DURATION_MS, LAST_MOVE_SQUARE_COLOR } from '@/lib/theme'
 import { useSettings } from './SettingsProvider'
-import { buttonClass } from './styles'
+import { MoveSequence } from './MoveSequence'
+import { NavButton, NavIcon } from './BoardNavControls'
 
 /** Steps through the engine's suggested move and its follow-up plan.
  *  `ply` is controlled by `PlanBoardButton`. */
@@ -37,10 +38,11 @@ export function PlanBoard({
 
   return (
     <div className="flex w-full shrink-0 flex-col gap-3">
+      {/* Capped by height so the plan and controls stay on a phone's screen. */}
       <BoardCoordinates
         show={boardColors.showCoordinates}
         orientation={boardOrientation}
-        className="w-full"
+        className="mx-auto w-full max-w-[min(100%,calc(100dvh-20rem))]"
       >
         <div className="aspect-square w-full overflow-hidden rounded shadow-lg">
           <Chessboard
@@ -64,45 +66,46 @@ export function PlanBoard({
           />
         </div>
       </BoardCoordinates>
-      <div className="flex items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-500">
-        <span>
+      <div className="flex flex-col gap-1 text-sm">
+        <span className="text-xs text-zinc-600 dark:text-zinc-500">
           {s.planBoard.label} {ply} / {lastPly}
-          {ply > 0 && ` — ${moves[ply - 1]}`}
         </span>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setPly(0)}
-            disabled={ply === 0}
-            aria-label={s.planBoard.navLabels.start}
-            className={buttonClass({ size: 'xs' })}
-          >
-            ⏮
-          </button>
-          <button
-            onClick={() => setPly((p) => Math.max(0, p - 1))}
-            disabled={ply === 0}
-            aria-label={s.planBoard.navLabels.previous}
-            className={buttonClass({ size: 'xs' })}
-          >
-            ◀
-          </button>
-          <button
-            onClick={() => setPly((p) => Math.min(lastPly, p + 1))}
-            disabled={ply === lastPly}
-            aria-label={s.planBoard.navLabels.next}
-            className={buttonClass({ size: 'xs' })}
-          >
-            ▶
-          </button>
-          <button
-            onClick={() => setPly(lastPly)}
-            disabled={ply === lastPly}
-            aria-label={s.planBoard.navLabels.end}
-            className={buttonClass({ size: 'xs' })}
-          >
-            ⏭
-          </button>
-        </div>
+        <MoveSequence
+          fen={fenBefore}
+          moves={moves}
+          currentIndex={ply - 1}
+          onSelectIndex={(i) => setPly(i + 1)}
+        />
+      </div>
+      <div className="flex items-center gap-2">
+        <NavButton
+          onClick={() => setPly(0)}
+          disabled={ply === 0}
+          label={s.planBoard.navLabels.start}
+        >
+          <NavIcon d="M7 5v14M18 6l-6 6 6 6" />
+        </NavButton>
+        <NavButton
+          onClick={() => setPly((p) => Math.max(0, p - 1))}
+          disabled={ply === 0}
+          label={s.planBoard.navLabels.previous}
+        >
+          <NavIcon d="M15 6l-6 6 6 6" />
+        </NavButton>
+        <NavButton
+          onClick={() => setPly((p) => Math.min(lastPly, p + 1))}
+          disabled={ply === lastPly}
+          label={s.planBoard.navLabels.next}
+        >
+          <NavIcon d="M9 6l6 6-6 6" />
+        </NavButton>
+        <NavButton
+          onClick={() => setPly(lastPly)}
+          disabled={ply === lastPly}
+          label={s.planBoard.navLabels.end}
+        >
+          <NavIcon d="M17 5v14M6 6l6 6-6 6" />
+        </NavButton>
       </div>
     </div>
   )
@@ -114,12 +117,15 @@ export function PlanBoard({
  *  It renders a `<dialog>`, so it can't sit inside a `<p>`. */
 export function PlanBoardButton({
   title,
+  description,
   fenBefore,
   moves,
   boardOrientation,
 }: {
   /** The dialog's title. */
   title: string
+  /** Shown under the title, e.g. why the move is better. */
+  description?: string
   fenBefore: string
   moves: string[]
   boardOrientation: 'white' | 'black'
@@ -142,7 +148,7 @@ export function PlanBoardButton({
         ref={dialogRef}
         title={title}
         titleClassName="text-sm text-amber-600 dark:text-amber-400"
-        className="max-w-xl"
+        className="w-auto max-w-xl"
         onKeyDown={(e) => {
           if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
           e.preventDefault()
@@ -150,6 +156,7 @@ export function PlanBoardButton({
           setPly((p) => (e.key === 'ArrowLeft' ? Math.max(0, p - 1) : Math.min(lastPly, p + 1)))
         }}
       >
+        {description && <p className="text-sm text-zinc-700 dark:text-zinc-300">{description}</p>}
         <PlanBoard
           fenBefore={fenBefore}
           moves={moves}

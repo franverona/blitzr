@@ -8,7 +8,9 @@ import { BoardNavControls } from '@/components/BoardNavControls'
 import { LiveAnalysisProvider } from '@/components/LiveAnalysis'
 import { DeleteGameButton } from '@/components/DeleteGameButton'
 import { FavoriteButton } from '@/components/FavoriteButton'
+import { AnnotationLegend } from '@/components/AnnotationLegend'
 import { GameActionsMenu } from '@/components/GameActionsMenu'
+import { GameInfoButton } from '@/components/GameInfoButton'
 import { GameNote } from '@/components/GameNote'
 import {
   GameAnalysisProvider,
@@ -122,7 +124,27 @@ export default async function GamePage({
           boardMaxWidthClassName="max-w-160 lg:max-w-[min(52rem,calc(100dvh-7.5rem))] xl:max-w-[min(56rem,calc(100dvh-7.5rem))] 2xl:max-w-[min(60rem,calc(100dvh-7.5rem))]"
           sidebarMaxWidthClassName="lg:max-w-xs xl:max-w-sm"
           boardTop={<PlayerStrip position="top" {...stripProps} />}
-          boardBottom={<PlayerStrip position="bottom" {...stripProps} />}
+          boardBottom={
+            <>
+              <PlayerStrip position="bottom" {...stripProps} />
+              <GameInfoButton
+                title={`${game.whiteUsername} ${getStrings().common.vs} ${game.blackUsername}`}
+                hasNote={!!game.note}
+              >
+                <GameHeader game={game} isCoachGame={isCoachGame} compact showFavorite={false} />
+                {note}
+                {(canAnalyze || deleteTarget) && (
+                  <GameActionsMenu canAnalyze={canAnalyze} deleteTarget={deleteTarget} inline />
+                )}
+                {(!!analysis || !!timeTrouble?.length) && <AnnotationLegend />}
+              </GameInfoButton>
+              {!game.practiceOf && (
+                <span className="contents md:hidden">
+                  <FavoriteButton gameId={game.id} favorite={game.favorite ?? false} />
+                </span>
+              )}
+            </>
+          }
           sidebarHeader={
             <div className="flex shrink-0 flex-col gap-2">
               <div className="flex items-start gap-2">
@@ -135,6 +157,7 @@ export default async function GamePage({
             </div>
           }
           autoExplore
+          compactOnPhones
           timeTrouble={timeTrouble}
           sidebarTop={<LiveAnalysisPanel />}
           // Told as "you", so not for someone else's game; only standard chess can be analyzed.
@@ -236,6 +259,7 @@ function GameHeader({
   whiteAvatar = null,
   blackAvatar = null,
   compact = false,
+  showFavorite = true,
 }: {
   game: Game
   isCoachGame: boolean
@@ -243,6 +267,7 @@ function GameHeader({
   blackAvatar?: string | null
   /** Beside the board, whose player strips already show names, avatars and the result. */
   compact?: boolean
+  showFavorite?: boolean
 }) {
   const s = getStrings()
   const timeClassLabel =
@@ -265,7 +290,7 @@ function GameHeader({
           {game.whiteUsername} {s.common.vs} {game.blackUsername}
         </h1>
       )}
-      {compact && !game.practiceOf && (
+      {compact && showFavorite && !game.practiceOf && (
         <FavoriteButton gameId={game.id} favorite={game.favorite ?? false} />
       )}
       {!compact && (

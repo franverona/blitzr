@@ -190,7 +190,7 @@ export function SyncProvider({
       value={{ isPending, progress, months, listError, sync: () => sync(), retry }}
     >
       {children}
-      <Dialog ref={importedRef} title={s.sync.importedTitle} className="w-full max-w-3xl">
+      <Dialog ref={importedRef} title={s.sync.importedTitle} className="w-auto max-w-3xl">
         {/* The provider outlives navigation, so following a game's link must close the dialog. */}
         <div onClick={(e) => (e.target as Element).closest('a') && importedRef.current?.close()}>
           <GameList

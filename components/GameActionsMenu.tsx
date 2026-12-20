@@ -8,6 +8,7 @@ import { ErrorText } from './ErrorText'
 import { useAnalysisContext } from './GameAnalysisPanel'
 import { IconButton } from './IconButton'
 import { ProgressRing } from './ProgressRing'
+import { buttonClass, chipClass } from './styles'
 
 const ITEM_CLASS =
   'flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-sm whitespace-nowrap hover:bg-zinc-100 focus-visible:bg-zinc-100 disabled:opacity-50 disabled:hover:bg-transparent dark:hover:bg-zinc-800 dark:focus-visible:bg-zinc-800'
@@ -21,9 +22,12 @@ const PANEL_CLASS =
 export function GameActionsMenu({
   canAnalyze,
   deleteTarget,
+  inline = false,
 }: {
   canAnalyze: boolean
   deleteTarget?: DeleteGameTarget
+  /** Plain buttons instead of the ⋯ menu, for the phone info sheet, which would clip a popup. */
+  inline?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const { analysis, progress, error, handleAnalyze } = useAnalysisContext()
@@ -50,6 +54,48 @@ export function GameActionsMenu({
       document.removeEventListener('keydown', onKeyDown)
     }
   }, [open])
+
+  if (inline) {
+    return (
+      <div className="flex flex-col gap-2 text-sm">
+        {error && <ErrorText>{error}</ErrorText>}
+        {canAnalyze &&
+          (progress ? (
+            <p className="flex items-center gap-2 text-zinc-600 dark:text-zinc-400">
+              <ProgressRing done={progress.done} total={progress.total} className="size-5" />
+              {analysis ? s.analysisPanel.reanalyzing : s.analysisPanel.analyzing}… ({progress.done}
+              /{progress.total})
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-zinc-600 dark:text-zinc-400">
+                {analysis ? s.analysisPanel.reanalyze : s.analysisPanel.analyzeWithStockfish}
+              </span>
+              {(Object.keys(ANALYSIS_STRENGTHS) as AnalysisStrength[]).map((k) => (
+                <button
+                  key={k}
+                  onClick={() => handleAnalyze(k)}
+                  aria-pressed={k === savedStrength}
+                  className={chipClass(k === savedStrength)}
+                >
+                  {k === savedStrength && '✓ '}
+                  {s.settings.analysisStrengths[k]}
+                </button>
+              ))}
+            </div>
+          ))}
+        {deleteTarget && (
+          <button
+            onClick={deleteGame}
+            disabled={isPending}
+            className={`self-start ${buttonClass({ variant: 'danger', size: 'sm' })}`}
+          >
+            {s.gamePage.deleteGame}
+          </button>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div ref={rootRef} className="relative shrink-0">

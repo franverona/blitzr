@@ -87,7 +87,7 @@ export function RemoveManualGamesButton() {
       <Dialog
         ref={dialogRef}
         title={`${r.button}: ${r.sites[choice]}`}
-        className="w-full max-w-md"
+        className="w-auto max-w-md"
         onSubmit={(e) => {
           e.preventDefault()
           confirm()

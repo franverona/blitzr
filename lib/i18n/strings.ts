@@ -535,6 +535,7 @@ const en = {
       "! and □ need the engine's second-best move, so games analyzed before they existed show them only after you analyze them again.",
   },
   board: {
+    engineLinesToggle: 'Engine lines',
     navLabels: {
       start: 'Start',
       previous: 'Previous move',
@@ -1116,6 +1117,8 @@ const en = {
     intro: 'Grouped by ECO family. Click a row to see the specific named lines within it.',
   },
   gamePage: {
+    info: 'Game info',
+    hasNote: 'Has a note',
     clock: 'Clock',
     actions: 'Game actions',
     noEco: 'no ECO',
@@ -1928,6 +1931,7 @@ const es: Strings = {
       '! y □ necesitan la segunda mejor jugada del motor, así que las partidas analizadas antes de que existieran solo los muestran tras volver a analizarlas.',
   },
   board: {
+    engineLinesToggle: 'Líneas del motor',
     navLabels: {
       start: 'Inicio',
       previous: 'Jugada anterior',
@@ -2528,6 +2532,8 @@ const es: Strings = {
       'Agrupadas por familia ECO. Haz clic en una fila para ver las líneas específicas dentro de ella.',
   },
   gamePage: {
+    info: 'Información de la partida',
+    hasNote: 'Tiene una nota',
     clock: 'Reloj',
     actions: 'Acciones de la partida',
     noEco: 'sin ECO',

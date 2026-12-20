@@ -30,7 +30,9 @@ any way that implies endorsement.
   time trouble) and evals (`=`, `⩲`, `±`, `+−`…) with a legend, threat highlights (hanging pieces,
   forks, pins and skewers on the board, shown even with engine hints hidden), live engine lines,
   free exploration, playing any position out against Stockfish (~800–2500 Elo), a note of your own
-  that a re-sync keeps, and a symbols quiz on the game once it's analyzed
+  that a re-sync keeps, and a symbols quiz on the game once it's analyzed. On a phone the board
+  stays in view: moves run on one row under it, and the game's details, engine lines and summary
+  open on demand
 - **Openings** by ECO and a **repertoire** you build, with deviation detection and a quiz.
   **Download PGN** / **Copy PGN** export each color's tree as one PGN with side lines as
   variations, for a Lichess study or a chess program (and a readable backup of the repertoire,

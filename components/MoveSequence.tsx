@@ -13,6 +13,7 @@ export function MoveSequence({
   moves,
   currentIndex,
   onSelectIndex,
+  nowrapOnPhones = false,
 }: {
   fen: string
   moves: string[]
@@ -20,11 +21,15 @@ export function MoveSequence({
   currentIndex?: number
   /** Makes each move clickable; omitted, moves are plain text. */
   onSelectIndex?: (index: number) => void
+  /** One clipped row below `md` instead of wrapping. */
+  nowrapOnPhones?: boolean
 }) {
   const formatted = formatMoveSequence(fen, moves)
 
   return (
-    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-1">
+    <span
+      className={`flex min-w-0 flex-1 items-center gap-x-1 gap-y-1 ${nowrapOnPhones ? 'relative overflow-hidden whitespace-nowrap md:flex-wrap md:overflow-visible md:whitespace-normal' : 'flex-wrap'}`}
+    >
       {formatted.map((move, i) => {
         // zinc-500 matches MoveList's move numbers and stays readable in dark mode.
         const numberLabel = (move.color === 'white' || i === 0) && (
