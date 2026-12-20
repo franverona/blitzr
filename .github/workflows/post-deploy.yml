@@ -27,21 +27,23 @@ jobs:
           expect '401 ' -X POST -H 'Next-Action: x' "$SITE/games"
           expect '200 ' "$SITE/login"
 
-          # The deployment's own *.vercel.app URL: Vercel's deployment protection (401) or the
-          # host allowlist (403).
-          status=$(hit "$DEPLOYMENT_URL/games" | cut -d' ' -f1)
-          case "$status" in
-            401 | 403) ;;
-            *) echo "::error::$DEPLOYMENT_URL answered $status"; exit 1 ;;
+          # The deployment's own *.vercel.app URL: Vercel's deployment protection sends it to its
+          # SSO login.
+          got=$(hit "$DEPLOYMENT_URL/games")
+          case "$got" in
+            '302 https://vercel.com/sso-api?'* | '401 '* | '403 '*) ;;
+            *) echo "::error::$DEPLOYMENT_URL answered '$got'"; exit 1 ;;
           esac
 
-          # Loopback skips the login, so a spoofed Host: localhost must never reach the app.
+          # Loopback skips the login, so a spoofed loopback Host must never reach the app: Vercel
+          # answers those itself (404, or a redirect to vercel.com), never a 200 or our own
+          # relative redirect.
           ip=$(getent ahostsv4 blitzr.franverona.com | awk 'NR == 1 { print $1 }')
-          for args in "-H Host:localhost $SITE/games" \
+          for args in "-H Host:localhost $SITE/games" "-H Host:127.0.0.1 $SITE/games" \
             "-k --resolve localhost:443:$ip https://localhost/games"; do
-            status=$(hit $args | cut -d' ' -f1)
-            case "$status" in
-              200 | 3*) echo "::error::spoofed Host ($args) answered $status"; exit 1 ;;
-              *) echo "spoofed Host ($args): $status" ;;
+            got=$(hit $args)
+            case "$got" in
+              '200 '* | *' /'*) echo "::error::spoofed Host ($args) answered '$got'"; exit 1 ;;
+              *) echo "spoofed Host ($args): $got" ;;
             esac
           done
