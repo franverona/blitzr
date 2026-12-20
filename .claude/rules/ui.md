@@ -1,0 +1,91 @@
+---
+paths:
+  - components/**
+  - app/**/*.tsx
+  - app/globals.css
+  - lib/sidebar.ts
+  - lib/theme.ts
+---
+
+# UI: layout, phones, theme, settings, boards
+
+## Layout
+
+- Page content sits in a `max-w-7xl` wrapper. Every board is capped by viewport height at `lg+`
+  (`max-w-[min(<width>,calc(100dvh-<N>rem))]`, `N` = that page's chrome) so it fits a 13" laptop —
+  adding content above/below a board means re-measuring `N`.
+- The game page has no header row: `BoardView`'s `boardTop`/`boardBottom` hold the player strips
+  and `sidebarHeader` the meta line. Lesson and puzzle pages likewise put their title and actions
+  atop the sidebar. Button rows sharing space with localized labels need `flex-wrap`.
+- `app/layout.tsx` holds only `<html>`/`<body>`, fonts and the theme; the app shell (providers,
+  sidebar, onboarding) is `app/(app)/layout.tsx`, over every page but `/login`. It's
+  `force-dynamic`, so `next build` never renders a page against the database (hosted, Turso).
+  Unmatched URLs hit `app/(app)/[...missing]` so their 404 keeps the shell.
+
+## Phones
+
+Below `md` the sidebar is hidden and `MobileTabBar` (fixed at the bottom) takes its place, with a
+scroll-away logo row atop `<main>`; `<main>` is `px-3` below `sm` and pads its bottom for the bar.
+Boards stack above their sidebar there, so `BoardView`'s `navControls` slot (`BoardNavControls`)
+sticks to the bottom of the screen below `lg`; its negative offsets start inside `<main>`'s bottom
+padding. `/games` shows `GameCard`s below `md` instead of the table, and sorts from the filters
+panel. Hide keyboard hints on touch with `pointer-coarse:hidden`. Toasts sit top-center there,
+clear of both bars. `viewport-fit=cover` means safe-area insets are ours to pad: `<body>`'s sides,
+the bottom bars.
+
+## Shared components
+
+- Use before new class strings: `PageHeader`, `Dialog`, `Badge`, `Card` / `SectionLabel`,
+  `TableShell`, `IconButton`, `ErrorText`, `Spinner`, `Select`, `Tabs` (`orientation="vertical"`
+  for a side rail, as on `/settings`), `FocusRow`, and the helpers in `components/styles.ts` (no
+  `'use client'`, so Server Components can import it).
+- **Every `<dialog>` is a `Dialog`** (named by its `<h2>` via `useId()`); the caller owns the `ref`
+  and `showModal()`.
+- **Toasts** (react-hot-toast, rendered with our own classes by `components/Toast.tsx`): pass an
+  `id` so a newer one from the same source replaces the last.
+- **`BoardNavControls`** binds its keys globally, ignoring form fields and `<dialog>`s.
+
+## Light/dark theme
+
+`blitzr-theme` cookie (default `dark`), read in `app/layout.tsx` to set `.dark` before first paint.
+Every component needs an explicit light class alongside its `dark:` one. `EvalBar` is deliberately
+not themed. Light surfaces (cards, tables, panels) are `bg-white` with `border-zinc-300 shadow-sm`
+on the `zinc-100` canvas, paired with `dark:shadow-none`; muted light text is no fainter than
+`text-zinc-500`. A light class with no `dark:` partner applies in both themes, so changing one means
+adding the old value as its `dark:` class.
+
+## Per-viewer settings
+
+Each lives in `SettingsProvider`, in a `blitzr-*` cookie read in `app/(app)/layout.tsx` — cookies,
+not localStorage, because react-chessboard's square colors are inline-style props and must be right
+on first render. **Cookie names are duplicated as literals** in `layout.tsx` and the client
+modules — a constant exported from a `'use client'` module reads as `undefined` in a Server
+Component. One lives outside it: the drill's auto-advance checkbox writes
+`blitzr-drill-auto-advance` itself (`DrillSession.tsx`), read in `app/(app)/drill/page.tsx`.
+
+## Sidebar sections
+
+`NAV_KEYS` (`lib/sidebar.ts`) in the order and visibility saved in `blitzr-sidebar` (Settings →
+Sidebar, dragged with dnd-kit); hidden ones sit under "More", which opens on a hidden page. A new
+page needs `NAV_KEYS` and `NAV_HREFS` entries and a `NAV_ICONS` one (`NavLinks.tsx`); saved layouts
+get it appended at the end. On phones, the first four shown are `MobileTabBar`'s tabs and the rest
+(then the hidden ones, Settings, accounts) sit in its "More" sheet (`Dialog`
+`placement="bottom"`). Today lives at `/today`: `/` has no page, `proxy.ts` redirects it to the
+first section shown (`homeHref()`).
+
+## State seeded from props
+
+A component seeding state from props (`useState(initialX)`) needs `key={id}` wherever it can
+receive a different record. Exceptions re-sync from props during render: the games list's filter
+form (so its side panel stays open) and `GameAnalysisProvider` (a bulk run saving the open game).
+
+## Boards
+
+- **react-chessboard** (v5, `options` prop API): a unique `options.id` (`useId()`) when two boards
+  share a page; arrows are keyed by start/end square only, so dedupe them. `showNotation` is always
+  `false` (`BoardCoordinates` draws them outside, in a gutter narrower below `sm`; a sibling like
+  `EvalBar` then needs `mb-5 sm:mb-7`).
+- **Move sounds, site favicons and piece sets** are hotlinked from the sites' CDNs (not
+  redistributed; most Lichess piece sets aren't MIT-compatible). A piece image that fails falls
+  back to react-chessboard's built-in piece (`components/pieceSets.tsx`), checked on mount too,
+  since a server-rendered `<img>` can fail before hydration attaches `onError`.

@@ -26,5 +26,6 @@ Open an issue first for anything bigger than a small fix, so we can agree on the
 - Add or update tests in `__tests__/` for logic in `lib/`, and keep the English and Spanish strings
   (`lib/i18n/strings.ts`) in sync.
 
-[CLAUDE.md](CLAUDE.md) documents the codebase's conventions in detail: it's written for AI coding
-agents, but it's the most complete guide to how things fit together.
+[CLAUDE.md](CLAUDE.md) and the area-specific rules in [.claude/rules/](.claude/rules/) document the
+codebase's conventions in detail: they're written for AI coding agents, but they're the most
+complete guide to how things fit together.
