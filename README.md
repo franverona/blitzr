@@ -76,7 +76,7 @@ any way that implies endorsement.
 
 ## Getting started
 
-Needs Node 22.18+ (`.nvmrc`).
+Needs Node 22 (22.18 or later; `.nvmrc`).
 
 ```bash
 npm install -g pnpm
