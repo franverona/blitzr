@@ -1,4 +1,6 @@
 {
   "regions": ["dub1"],
-  "ignoreCommand": "[ \"$VERCEL_ENV\" != production ]"
+  "git": {
+    "deploymentEnabled": { "**": false, "main": true, "feat/568-hosting": true }
+  }
 }
