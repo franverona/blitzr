@@ -4,7 +4,8 @@ import { useId, type ComponentProps, type ReactNode } from 'react'
 import { getStrings } from '@/lib/i18n/strings'
 
 /**
- * Modal shell: centered (or a full-height panel on the right), closes on a backdrop click or ✕,
+ * Modal shell: centered (or a full-height panel on the right, or a sheet along the bottom), closes
+ * on a backdrop click or ✕,
  * and is named by its `<h2>`.
  * The caller owns `ref` and calls `showModal()`. With `onSubmit`, the body is a `<form>`.
  */
@@ -19,7 +20,7 @@ export function Dialog({
   ...props
 }: Omit<ComponentProps<'dialog'>, 'title' | 'onSubmit'> & {
   title: ReactNode
-  placement?: 'center' | 'right'
+  placement?: 'center' | 'right' | 'bottom'
   titleClassName?: string
   bodyClassName?: string
   onSubmit?: (e: React.FormEvent<HTMLFormElement>) => void
@@ -56,11 +57,15 @@ export function Dialog({
         if (e.target === e.currentTarget) e.currentTarget.close()
       }}
       className={`fixed m-0 border-zinc-300 bg-white p-0 text-left text-zinc-900 backdrop:bg-black/60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 ${
-        placement === 'right'
-          ? // Slides in and out: `starting:` is where it enters from, and the discrete transition
+        placement === 'center'
+          ? 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-lg border'
+          : // Slides in and out: `starting:` is where it enters from, and the discrete transition
             // keeps it displayed until it has slid out.
-            'top-0 right-0 left-auto h-dvh max-h-none max-w-full translate-x-full border-l transition-[translate,display,overlay] transition-discrete duration-200 ease-out backdrop:opacity-0 backdrop:transition-[opacity,display,overlay] backdrop:transition-discrete backdrop:duration-200 open:translate-x-0 open:backdrop:opacity-100 motion-reduce:transition-none motion-reduce:backdrop:transition-none starting:open:translate-x-full starting:open:backdrop:opacity-0'
-          : 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-lg border'
+            `transition-[translate,display,overlay] transition-discrete duration-200 ease-out backdrop:opacity-0 backdrop:transition-[opacity,display,overlay] backdrop:transition-discrete backdrop:duration-200 open:backdrop:opacity-100 motion-reduce:transition-none motion-reduce:backdrop:transition-none starting:open:backdrop:opacity-0 ${
+              placement === 'right'
+                ? 'top-0 right-0 left-auto h-dvh max-h-none max-w-full translate-x-full border-l open:translate-x-0 starting:open:translate-x-full'
+                : 'top-auto right-0 bottom-0 left-0 max-h-[85dvh] w-full max-w-none translate-y-full rounded-t-xl border-t pb-[env(safe-area-inset-bottom)] open:translate-y-0 starting:open:translate-y-full'
+            }`
       } ${className}`}
     >
       {/* tabIndex -1: showModal() focuses the first focusable element, which would be the ✕. */}

@@ -123,6 +123,13 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   row: `BoardView`'s `boardTop`/`boardBottom` hold the player strips and `sidebarHeader` the meta
   line. Lesson and puzzle pages likewise put their title and actions atop the sidebar. Button rows
   sharing space with localized labels need `flex-wrap`.
+- **Phones:** below `md` the sidebar is hidden and `MobileTabBar` (fixed at the bottom) takes its
+  place, with a scroll-away logo row atop `<main>`; `<main>` is `px-3` below `sm` and pads its bottom for the bar. Boards stack above their
+  sidebar there, so `BoardView`'s `navControls` slot (`BoardNavControls`) sticks to the bottom of
+  the screen below `lg`; its negative offsets start inside `<main>`'s bottom padding. `/games` shows
+  `GameCard`s below `md` instead of the table, and sorts from the filters panel. Hide keyboard hints
+  on touch with `pointer-coarse:hidden`. Toasts sit top-center there, clear of both bars.
+  `viewport-fit=cover` means safe-area insets are ours to pad: `<body>`'s sides, the bottom bars.
 - **Shared UI before new class strings:** `PageHeader`, `Dialog`, `Badge`, `Card` /
   `SectionLabel`, `TableShell`, `IconButton`, `ErrorText`, `Spinner`, `Select`, `Tabs`
   (`orientation="vertical"` for a side rail, as on `/settings`), `FocusRow`, and the helpers in `components/styles.ts`. Toasts: pass an `id` so a newer one from the same source replaces the last.
@@ -143,7 +150,9 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
 - **Sidebar sections** come from `NAV_KEYS` (`lib/sidebar.ts`) in the order and visibility saved in
   `blitzr-sidebar` (Settings → Sidebar, dragged with dnd-kit); hidden ones sit under "More", which
   opens on a hidden page. A new page needs `NAV_KEYS` and `NAV_HREFS` entries and a `NAV_ICONS` one
-  (`NavLinks.tsx`); saved layouts get it appended at the end. Today lives at `/today`: `/` has no
+  (`NavLinks.tsx`); saved layouts get it appended at the end. On phones, the first four shown are
+  `MobileTabBar`'s tabs and the rest (then the hidden ones, Settings, accounts) sit in its "More"
+  sheet (`Dialog` `placement="bottom"`). Today lives at `/today`: `/` has no
   page, `proxy.ts` redirects it to the first section shown (`homeHref()`), since a page's
   `redirect()` under the root `loading.tsx` would only redirect client-side.
 - **`BoardProvider`'s `myColor`** is the user's side. Never read `boardOrientation` as "my color" —
@@ -153,7 +162,8 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   form (so its side panel stays open) and `GameAnalysisProvider` (a bulk run saving the open game).
 - **react-chessboard:** a unique `options.id` (`useId()`) when two boards share a page; arrows are
   keyed by start/end square only, so dedupe them. `showNotation` is always `false`
-  (`BoardCoordinates` draws them outside; a sibling like `EvalBar` then needs `mb-7`).
+  (`BoardCoordinates` draws them outside, in a gutter narrower below `sm`; a sibling like `EvalBar`
+  then needs `mb-5 sm:mb-7`).
 - **`BoardNavControls`** binds its keys globally, ignoring form fields and `<dialog>`s.
 - **Move sounds, site favicons and piece sets** are hotlinked from the sites' CDNs (not
   redistributed; most Lichess piece sets aren't MIT-compatible). A piece image that fails falls

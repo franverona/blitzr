@@ -708,7 +708,7 @@ function DrillDeck({
             />
             {s.drill.autoAdvance}
           </label>
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-zinc-600 dark:text-zinc-400 pointer-coarse:hidden">
             <span className="flex items-center gap-1">
               <kbd className={KBD_CLASS}>{s.drill.keySpace}</kbd>
               <kbd className={KBD_CLASS}>{s.drill.keyEnter}</kbd>

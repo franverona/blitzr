@@ -24,6 +24,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   // Pre-hydration fallback; globals.css sets color-scheme per theme.
   colorScheme: 'light dark',
+  // Else env(safe-area-inset-*) is always 0.
+  viewportFit: 'cover',
 }
 
 // The app's shell is app/(app)/layout.tsx: this one reads no database, so /login stays apart.
@@ -46,7 +48,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     >
       {/* dvh: on phones, h-full can reach behind the browser toolbar, which never hides
           because the page itself doesn't scroll (main does). */}
-      <body className="flex h-dvh overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+      <body className="flex h-dvh overflow-hidden bg-zinc-100 pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
         {children}
       </body>
     </html>

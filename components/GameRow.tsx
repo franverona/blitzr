@@ -47,6 +47,29 @@ const TIME_CLASS_COLORS: Record<string, string> = {
   coach: 'text-fuchsia-600 dark:text-fuchsia-400',
 }
 
+function rowFacts(game: Game) {
+  const s = getStrings()
+  const coachElo = coachRating(game)
+  const endReason = game.finalFen
+    ? gameEndReason(game.finalFen, { white: game.whiteResult, black: game.blackResult })
+    : null
+  return {
+    opponent: game.myColor === 'white' ? game.blackUsername : game.whiteUsername,
+    myRating: game.myColor === 'white' ? game.whiteRating : game.blackRating,
+    // An unrated game's rating isn't meaningful, except the coach's elo.
+    opponentRating:
+      coachElo ??
+      (game.rated ? (game.myColor === 'white' ? game.blackRating : game.whiteRating) : null),
+    date: formatDate(game.endTime),
+    timeClassLabel:
+      s.common.timeClass[game.timeClass as keyof typeof s.common.timeClass] ?? game.timeClass,
+    timeControl: formatTimeControl(game.timeControl, s.gameRow.days),
+    TimeClassIcon: TIME_CLASS_ICONS[game.timeClass],
+    endLabel: endReason && s.gameRow.endReasons[endReason],
+    href: `/games/${game.id}`,
+  }
+}
+
 export function GameRow({
   game,
   accuracy,
@@ -60,25 +83,17 @@ export function GameRow({
   const s = getStrings()
   const { progress } = useBulkAnalysis()
   const analyzing = progress?.gameId === game.id
-  const coachElo = coachRating(game)
-  const opponent = game.myColor === 'white' ? game.blackUsername : game.whiteUsername
-  const myRating = game.myColor === 'white' ? game.whiteRating : game.blackRating
-  // An unrated game's rating isn't meaningful, except the coach's elo.
-  const opponentRating =
-    coachElo ??
-    (game.rated ? (game.myColor === 'white' ? game.blackRating : game.whiteRating) : null)
-  const date = formatDate(game.endTime)
-  const timeClassLabel =
-    s.common.timeClass[game.timeClass as keyof typeof s.common.timeClass] ?? game.timeClass
-  const timeControl = formatTimeControl(game.timeControl, s.gameRow.days)
-  const TimeClassIcon = TIME_CLASS_ICONS[game.timeClass]
-
-  const endReason = game.finalFen
-    ? gameEndReason(game.finalFen, { white: game.whiteResult, black: game.blackResult })
-    : null
-  const endLabel = endReason && s.gameRow.endReasons[endReason]
-
-  const href = `/games/${game.id}`
+  const {
+    opponent,
+    myRating,
+    opponentRating,
+    date,
+    timeClassLabel,
+    timeControl,
+    TimeClassIcon,
+    endLabel,
+    href,
+  } = rowFacts(game)
 
   return (
     <tr className="focus-within:bg-zinc-100 hover:bg-zinc-100 dark:focus-within:bg-zinc-900/50 dark:hover:bg-zinc-900/50">
@@ -208,6 +223,112 @@ export function GameRow({
         )}
       </Cell>
     </tr>
+  )
+}
+
+export function GameCard({
+  game,
+  accuracy,
+  select,
+}: {
+  game: Game
+  accuracy: GameAccuracy | undefined
+  select?: { checked: boolean; onToggle: () => void }
+}) {
+  const s = getStrings()
+  const { progress } = useBulkAnalysis()
+  const analyzing = progress?.gameId === game.id
+  const { opponent, opponentRating, date, timeClassLabel, timeControl, TimeClassIcon, href } =
+    rowFacts(game)
+
+  return (
+    <li className="flex items-center gap-1 pl-2">
+      {select ? (
+        <input
+          type="checkbox"
+          className="m-1.5 block shrink-0"
+          aria-label={s.gameList.selectGame}
+          checked={select.checked}
+          onChange={select.onToggle}
+        />
+      ) : (
+        !game.practiceOf && <FavoriteButton gameId={game.id} favorite={game.favorite ?? false} />
+      )}
+      <Link
+        href={href}
+        prefetch={false}
+        className="flex min-w-0 flex-1 flex-col gap-1.5 py-2.5 pr-3 pl-1 outline-none focus-visible:bg-zinc-100 dark:focus-visible:bg-zinc-900/50"
+      >
+        <span className="flex items-center gap-2">
+          {game.isMine && <KnightIcon color={game.myColor} />}
+          <span className="min-w-0 truncate font-medium">
+            {game.isMine ? opponent : `${game.whiteUsername} ${s.common.vs} ${game.blackUsername}`}
+          </span>
+          {game.isMine && opponentRating != null && (
+            <span
+              className="shrink-0 text-xs text-zinc-500 tabular-nums dark:text-zinc-400"
+              title={s.gameRow.opponentRating}
+            >
+              ({opponentRating})
+            </span>
+          )}
+          <span className="ml-auto shrink-0">
+            {game.isMine ? (
+              <ResultBadge result={game.myResult} />
+            ) : (
+              <Badge tone="zinc">{s.gameRow.notMine}</Badge>
+            )}
+          </span>
+        </span>
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
+          <span title={formatDateTime(game.endTime)}>{date}</span>
+          {game.timeClass !== 'unknown' && (
+            <span className="inline-flex items-center whitespace-nowrap">
+              {TimeClassIcon && (
+                <TimeClassIcon
+                  className={`mr-1 size-3.5 shrink-0 ${TIME_CLASS_COLORS[game.timeClass]}`}
+                />
+              )}
+              {timeControl ?? timeClassLabel}
+            </span>
+          )}
+          {!game.practiceOf && <SiteIcon site={game.site} />}
+          {accuracy ? (
+            <span className="ml-auto inline-flex items-center gap-2 tabular-nums">
+              <Badge tone={accuracyTone(accuracy.accuracy)} shape="pill">
+                {accuracy.accuracy}
+              </Badge>
+              <span>
+                <abbr
+                  title={s.analysisPanel.moveQualityTitles.mistake}
+                  className="text-amber-600 no-underline dark:text-amber-400"
+                >
+                  {accuracy.mistakes}
+                </abbr>
+                <span className="px-0.5 text-zinc-300 dark:text-zinc-700">/</span>
+                <abbr
+                  title={s.analysisPanel.moveQualityTitles.blunder}
+                  className="text-rose-600 no-underline dark:text-rose-400"
+                >
+                  {accuracy.blunders}
+                </abbr>
+              </span>
+            </span>
+          ) : (
+            analyzing && (
+              <Spinner
+                role="status"
+                className="ml-auto size-4"
+                aria-label={s.bulkAnalyze.analyzingProgress(
+                  progress.gamesDone + 1,
+                  progress.gamesTotal,
+                )}
+              />
+            )
+          )}
+        </span>
+      </Link>
+    </li>
   )
 }
 

@@ -37,7 +37,7 @@ const ROW_CLASS = 'flex items-center gap-2 rounded-md py-2 text-sm transition-co
 const IDLE_CLASS =
   'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
 
-function isLinkActive(pathname: string, href: string): boolean {
+export function isLinkActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 
@@ -47,10 +47,8 @@ export function NavLinks({ collapsed }: { collapsed: boolean }) {
   const s = getStrings()
   const moreId = useId()
   // Icon-only rows need tighter padding or the icon gets clipped off-center.
-  const iconRowClassName = collapsed
-    ? 'justify-center px-1.5'
-    : 'justify-center px-1.5 md:justify-start md:px-3'
-  const labelClassName = collapsed ? 'hidden' : 'hidden md:inline'
+  const iconRowClassName = collapsed ? 'justify-center px-1.5' : 'justify-start px-3'
+  const labelClassName = collapsed ? 'hidden' : ''
 
   const shown = sidebarLayout.filter((item) => !item.hidden).map((item) => item.key)
   const hidden = sidebarLayout.filter((item) => item.hidden).map((item) => item.key)
@@ -105,7 +103,7 @@ export function NavLinks({ collapsed }: { collapsed: boolean }) {
           {expanded && (
             <div
               id={moreId}
-              className={`flex flex-col gap-0.5 ${collapsed ? '' : 'md:ml-3 md:border-l md:border-zinc-200 md:pl-1 md:dark:border-zinc-800'}`}
+              className={`flex flex-col gap-0.5 ${collapsed ? '' : 'ml-3 border-l border-zinc-200 pl-1 dark:border-zinc-800'}`}
             >
               {hidden.map(renderLink)}
             </div>

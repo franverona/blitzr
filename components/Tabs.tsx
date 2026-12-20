@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { tabClass } from './styles'
 
 /**
@@ -30,6 +30,20 @@ export function Tabs<T extends string>({
   const listRef = useRef<HTMLDivElement>(null)
   const tabId = (id: T) => `${baseId}-tab-${id}`
   const panelId = `${baseId}-panel`
+  const [moreRight, setMoreRight] = useState(false)
+
+  function measure() {
+    const el = listRef.current
+    if (el) setMoreRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+  }
+
+  useEffect(() => {
+    const el = listRef.current
+    if (!el) return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
 
   function onKeyDown(e: React.KeyboardEvent) {
     const index = tabs.findIndex((t) => t.id === selected)
@@ -61,11 +75,12 @@ export function Tabs<T extends string>({
         aria-label={label}
         aria-orientation={orientation}
         onKeyDown={onKeyDown}
-        className={
+        onScroll={measure}
+        className={`${
           orientation === 'vertical'
             ? 'flex shrink-0 overflow-x-auto border-b border-zinc-200 lg:flex-col lg:overflow-visible lg:border-b-0 lg:border-l dark:border-zinc-800'
             : 'flex shrink-0 border-b border-zinc-200 dark:border-zinc-800'
-        }
+        } ${moreRight ? 'mask-r-from-80%' : ''}`}
       >
         {tabs.map((tab) => {
           const active = tab.id === selected

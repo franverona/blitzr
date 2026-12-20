@@ -34,6 +34,7 @@ export function BoardView({
   boardMaxWidthClassName = 'max-w-160',
   sidebarMaxWidthClassName = 'lg:max-w-sm xl:max-w-md',
   sidebarExtra,
+  navControls,
   sidebarTop,
   sidebarAltTab,
   sidebarHeader,
@@ -51,6 +52,8 @@ export function BoardView({
   /** Content below the move list. Keep it short — the move list fills the
    *  remaining height. */
   sidebarExtra?: React.ReactNode
+  /** `BoardNavControls`; sticks to the screen's bottom below lg. */
+  navControls?: React.ReactNode
   /** Content above the move list. */
   sidebarTop?: React.ReactNode
   /** A second sidebar tab, shown in place of `sidebarTop` and the move list. */
@@ -312,7 +315,7 @@ export function BoardView({
             <EvalBar
               evaluation={barEval}
               boardOrientation={boardOrientation}
-              className={boardColors.showCoordinates ? 'mb-7' : ''}
+              className={boardColors.showCoordinates ? 'mb-5 sm:mb-7' : ''}
             />
           )}
           <BoardCoordinates
@@ -407,7 +410,7 @@ export function BoardView({
                 >
                   {s.board.backToGame}
                 </button>
-                <kbd className="rounded border border-zinc-300 px-1 font-sans dark:border-zinc-700">
+                <kbd className="rounded border border-zinc-300 px-1 font-sans dark:border-zinc-700 pointer-coarse:hidden">
                   Esc
                 </kbd>
               </p>
@@ -436,6 +439,12 @@ export function BoardView({
           </Tabs>
         ) : (
           mainSidebar
+        )}
+        {navControls && (
+          // Negative offsets: sticky measures from inside <main>'s bottom padding.
+          <div className="sticky -bottom-4 z-10 -mx-3 shrink-0 border-t border-zinc-300 bg-zinc-100 px-3 py-2 sm:-mx-6 sm:px-6 md:bottom-[calc(-1.5rem-env(safe-area-inset-bottom))] md:pb-[calc(0.5rem+env(safe-area-inset-bottom))] lg:static lg:mx-0 lg:-mb-1 lg:border-0 lg:bg-transparent lg:p-0 dark:border-zinc-800 dark:bg-zinc-950 lg:dark:bg-transparent">
+            {navControls}
+          </div>
         )}
         {sidebarExtra}
       </div>

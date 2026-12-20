@@ -111,7 +111,7 @@ export function LessonPractice({
           showMaterial={false}
           sidebarHeader={header}
           sidebarTop={<MoveExplanation moves={lesson.moves} />}
-          sidebarExtra={<BoardNavControls />}
+          navControls={<BoardNavControls />}
         />
       ) : mode === 'quiz' ? (
         <LessonQuiz

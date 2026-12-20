@@ -141,7 +141,7 @@ export function BoardPreview() {
           <EvalBar
             evaluation={PREVIEW_EVAL}
             boardOrientation="white"
-            className={settings.showCoordinates ? 'mb-7' : ''}
+            className={settings.showCoordinates ? 'mb-5 sm:mb-7' : ''}
           />
         )}
         <BoardCoordinates show={settings.showCoordinates} className="w-full min-w-0">

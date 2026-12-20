@@ -70,7 +70,7 @@ export function PuzzleFilters({
     defaultValue: T,
   ) {
     return (
-      <div role="group" aria-label={label} className={SEGMENTED_CLASS}>
+      <div role="group" aria-label={label} className={`${SEGMENTED_CLASS} max-w-full flex-wrap`}>
         {tabs.map((tab) => {
           const active = current === tab.value
           return (

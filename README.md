@@ -65,8 +65,9 @@ any way that implies endorsement.
 - **Settings**: theme, board colors, piece set, coordinates, notation, sounds, auto-play speed,
   analysis strength, hiding engine hints (eval bar, best-move arrow), lesson and puzzle board
   orientation, drill size, auto-advancing puzzles, the sidebar's order (drag to reorder; the first
-  section is where Blitzr opens) and which sections it shows (hidden ones move under "More"),
-  backups, resetting puzzle progress, vision stats and symbol stats. English and Spanish UI.
+  section is where Blitzr opens) and which sections it shows (hidden ones move under "More"). On a
+  phone the sidebar becomes a bottom tab bar: the first four sections shown are its tabs, the rest
+  sit under "More". Also backups, resetting puzzle progress, vision stats and symbol stats. English and Spanish UI.
 
 ## Screenshots
 

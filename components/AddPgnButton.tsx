@@ -113,9 +113,13 @@ export function AddPgnButton() {
 
   return (
     <>
-      <button onClick={open} className={`flex items-center gap-1.5 ${buttonClass({ size: 'sm' })}`}>
+      <button
+        onClick={open}
+        title={s.addPgn.button}
+        className={`flex items-center gap-1.5 ${buttonClass({ size: 'sm' })}`}
+      >
         <CirclePlusIcon className="size-4 shrink-0" />
-        {s.addPgn.button}
+        <span className="sr-only sm:not-sr-only">{s.addPgn.button}</span>
       </button>
       <Dialog
         ref={dialogRef}
