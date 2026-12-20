@@ -19,6 +19,7 @@ import { Badge } from './Badge'
 import { FocusRow } from './FocusRow'
 import { FlagIcon, TargetIcon } from './NavIcons'
 import { RESULT_TONES } from './ResultBadge'
+import { scrollWithin } from './scrollWithin'
 import { PieceMoveLabel, useFormatSan } from './PieceMoveLabel'
 import { accuracyTone, chipClass, LINK_CLASS, TONE_TEXT_CLASS } from './styles'
 import { TableShell } from './TableShell'
@@ -328,11 +329,10 @@ export function GameStoryPanel({
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
-    const scroll = () =>
-      el
-        .querySelector('[aria-current="step"]')
-        ?.closest('[data-story-item]')
-        ?.scrollIntoView({ block: 'nearest' })
+    const scroll = () => {
+      const item = el.querySelector('[aria-current="step"]')?.closest('[data-story-item]')
+      if (item instanceof HTMLElement) scrollWithin(el, item)
+    }
     scroll()
     const observer = new ResizeObserver(scroll)
     observer.observe(el)

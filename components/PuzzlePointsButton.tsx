@@ -45,7 +45,7 @@ export function PuzzlePointsButton({
       >
         <PuzzlePointsLabel points={points} />
       </button>
-      <Dialog ref={dialogRef} title={t.title} className="w-full max-w-xl">
+      <Dialog ref={dialogRef} title={t.title} className="w-auto max-w-xl">
         {failed ? (
           <ErrorText>{t.loadFailed}</ErrorText>
         ) : history === null ? (

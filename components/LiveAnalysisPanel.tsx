@@ -91,7 +91,7 @@ export function LiveAnalysisPanel() {
                 <span className="w-12 shrink-0 font-mono text-zinc-700 tabular-nums dark:text-zinc-200">
                   {formatEval({ cp: line.cp, mate: line.mate, bestMove: null })}
                 </span>
-                <MoveSequence fen={fen} moves={moves} />
+                <MoveSequence fen={fen} moves={moves} nowrapOnPhones />
                 {/* Disabled while thinking: a stale line would corrupt the
                     branch. Shows ✓ only if `playExploreLine()` applied it. */}
                 <button

@@ -736,17 +736,17 @@ function BetterMove({ prompt }: { prompt: DrillPrompt }) {
   const bestMove = prompt.evalBefore?.bestMove
   if (!bestMove) return null
   // '' as the played move: a miss is never the engine's move, so this always describes it.
-  const full = describeBetterMove(prompt.fen, '', bestMove, prompt.color, { formatSan })
   const head = describeBetterMove(prompt.fen, '', { ...bestMove, bestLine: [] }, prompt.color, {
     formatSan,
   })
-  if (!full || !head) return null
+  if (!head) return null
   return (
     <div className="text-sm text-zinc-600 dark:text-zinc-400">
       {s.common.betterWas} {head}
       {bestMove.bestLine.length > 0 && (
         <PlanBoardButton
-          title={`${s.common.betterWas} ${full}`}
+          title={`${s.common.betterWas} ${formatSan(bestMove.san)}`}
+          description={head}
           fenBefore={prompt.fen}
           moves={[bestMove.san, ...bestMove.bestLine]}
           boardOrientation={prompt.color}
@@ -770,7 +770,7 @@ function WhyItWorks({ prompt, moves }: { prompt: DrillPrompt; moves: string[] | 
       <div className="text-sm text-zinc-600 dark:text-zinc-400">
         <SectionLabel className="inline">{heading}</SectionLabel>
         <PlanBoardButton
-          title={`${heading}: ${line.plies.map((p) => p.san).join(' ')}`}
+          title={heading}
           fenBefore={prompt.fen}
           moves={line.plies.map((p) => p.san)}
           boardOrientation={prompt.color}

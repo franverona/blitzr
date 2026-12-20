@@ -124,7 +124,7 @@ export function AddPgnButton() {
       <Dialog
         ref={dialogRef}
         title={s.addPgn.title}
-        className="w-full max-w-lg"
+        className="w-auto max-w-lg"
         onSubmit={handleSubmit}
       >
         <textarea

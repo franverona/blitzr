@@ -157,7 +157,7 @@ export function AccountChangeDialog({
     <Dialog
       ref={ref}
       title={title}
-      className="w-full max-w-md"
+      className="w-auto max-w-md"
       onSubmit={(e) => {
         e.preventDefault()
         confirm()

@@ -28,8 +28,20 @@ Below `md` the sidebar is hidden and `MobileTabBar` (fixed at the bottom) takes 
 scroll-away logo row atop `<main>`; `<main>` is `px-3` below `sm` and pads its bottom for the bar.
 Boards stack above their sidebar there, so `BoardView`'s `navControls` slot (`BoardNavControls`)
 sticks to the bottom of the screen below `lg`; its negative offsets start inside `<main>`'s bottom
-padding. `/games` shows `GameCard`s below `md` instead of the table, and sorts from the filters
-panel. Hide keyboard hints on touch with `pointer-coarse:hidden`. Toasts sit top-center there,
+padding. That sticky only holds within its parent, the sidebar column, so phone-only content
+under a board goes at the top of that column, not in the board column. `/games` shows `GameCard`s
+below `md` instead of the table, and sorts from the filters panel.
+
+The game page sets `BoardView`'s `compactOnPhones`: below `md` it shows `MoveStrip` (one row that
+scrolls sideways) in place of the move list, the nav controls right under it, and below them the
+current blunder and toggles opening `sidebarTop` (engine lines) and `sidebarAltTab` (summary). The meta line, note and actions move into
+`GameInfoButton`'s bottom sheet (ⓘ). It's all CSS (`md:hidden` / `hidden md:contents`), not a JS
+media query, which would paint the desktop layout first. Lessons don't set it: their explanation
+must stay in view.
+
+Scroll a list to its current item with `scrollWithin()`, never `scrollIntoView()`: that also
+scrolls `<main>` and pushes the board off a phone's screen. A box that clips or scrolls sideways needs `relative`:
+otherwise an `sr-only` (absolute) span inside escapes it, widens the document, and a phone zooms out. Hide keyboard hints on touch with `pointer-coarse:hidden`. Toasts sit top-center there,
 clear of both bars. `viewport-fit=cover` means safe-area insets are ours to pad: `<body>`'s sides,
 the bottom bars.
 
@@ -40,7 +52,9 @@ the bottom bars.
   for a side rail, as on `/settings`), `FocusRow`, and the helpers in `components/styles.ts` (no
   `'use client'`, so Server Components can import it).
 - **Every `<dialog>` is a `Dialog`** (named by its `<h2>` via `useId()`); the caller owns the `ref`
-  and `showModal()`.
+  and `showModal()`. A centered one is fit-content between 1rem insets, capped by its
+  `max-w-*` (default `max-w-sm`). To fill the screen up to that cap, pass `w-auto`, not `w-full`,
+  which ignores the insets and overflows.
 - **Toasts** (react-hot-toast, rendered with our own classes by `components/Toast.tsx`): pass an
   `id` so a newer one from the same source replaces the last.
 - **`BoardNavControls`** binds its keys globally, ignoring form fields and `<dialog>`s.

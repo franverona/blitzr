@@ -23,7 +23,8 @@ import type { PositionEval } from '@/lib/types'
 import { useSettings, useMoveSound } from './SettingsProvider'
 import { EvalBar } from './EvalBar'
 import { LegalMoveSquare } from './LegalMoveSquare'
-import { MoveList } from './MoveList'
+import { BlunderDetail, badTier, MoveList, useMoveAnnotations } from './MoveList'
+import { MoveStrip } from './MoveStrip'
 import { PromotionPicker } from './PromotionPicker'
 import { useBoardContext } from './BoardContext'
 import { useLiveAnalysisContext } from './LiveAnalysis'
@@ -43,6 +44,7 @@ export function BoardView({
   showMaterial = true,
   autoExplore = false,
   timeTrouble,
+  compactOnPhones = false,
 }: {
   boardMaxWidthClassName?: string
   /** Moving a piece on the recorded game enters explore mode. */
@@ -68,6 +70,9 @@ export function BoardView({
   showMaterial?: boolean
   /** `timeTroublePlies()`, for the move list. */
   timeTrouble?: number[]
+  /** Below md: a one-row move strip under the board and the current blunder; `sidebarTop` and
+   *  `sidebarAltTab` open from toggles; `sidebarHeader` and the move list are hidden. */
+  compactOnPhones?: boolean
 } = {}) {
   const {
     ply,
@@ -88,6 +93,9 @@ export function BoardView({
   } = useBoardContext()
   const s = getStrings()
   const [altTabOpen, setAltTabOpen] = useState(sidebarAltTab?.initiallyOpen ?? false)
+  const [phonePanel, setPhonePanel] = useState<'engine' | 'alt' | null>(
+    sidebarAltTab?.initiallyOpen ? 'alt' : null,
+  )
   const boardColors = useSettings()
   const hideHints = boardColors.hideEngineHints
   const { lines: liveLines, fen: liveFen, terminal: liveTerminal } = useLiveAnalysisContext()
@@ -282,6 +290,22 @@ export function BoardView({
     }
   }, [])
 
+  function selectRecordedPly(p: number) {
+    // Clicking a recorded move leaves explore mode.
+    if (exploring) exitExploring()
+    setPly(p)
+  }
+  const { blunderByPly, glyphByPly } = useMoveAnnotations(evals, movesSan, positions, myColor)
+  const currentBlunder = compactOnPhones && !exploring ? blunderByPly.get(ply) : undefined
+  // Exploring is an explicit ask for the engine (its line and ✕ live there), so it opens it.
+  const phoneEngineOpen = !!sidebarTop && (phonePanel === 'engine' || exploring)
+  const phoneToggleClass = (pressed: boolean) =>
+    `rounded-full border px-3 py-1 text-xs font-medium ${
+      pressed
+        ? 'border-accent bg-accent/20 text-zinc-900 dark:text-white'
+        : 'border-zinc-300 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
+    }`
+
   const mainSidebar = (
     // Joins the engine lines and the move list into one box; the move list keeps its own scroll.
     <div className="flex min-h-0 flex-col lg:flex-1 [&>*:not(:first-child)]:rounded-t-none [&>*:not(:first-child)]:border-t-0 [&>*:not(:last-child)]:rounded-b-none">
@@ -289,11 +313,7 @@ export function BoardView({
       <MoveList
         movesSan={movesSan}
         ply={ply}
-        onSelect={(p) => {
-          // Clicking a recorded move leaves explore mode.
-          if (exploring) exitExploring()
-          setPly(p)
-        }}
+        onSelect={selectRecordedPly}
         result={result}
         evals={evals}
         positions={positions}
@@ -301,6 +321,23 @@ export function BoardView({
         timeTrouble={timeTrouble}
       />
     </div>
+  )
+
+  const sidebarTabs = sidebarAltTab ? (
+    <Tabs
+      tabs={[
+        { id: 'main', label: s.board.movesTab },
+        { id: 'alt', label: sidebarAltTab.label },
+      ]}
+      selected={altTabOpen ? 'alt' : 'main'}
+      onSelect={(id) => setAltTabOpen(id === 'alt')}
+      label={s.board.sidebarTabs}
+      panelClassName="flex min-h-0 flex-col gap-4 lg:flex-1"
+    >
+      {altTabOpen ? sidebarAltTab.content : mainSidebar}
+    </Tabs>
+  ) : (
+    mainSidebar
   )
 
   return (
@@ -385,12 +422,15 @@ export function BoardView({
             the material line truncates instead, and the clock's `ml-auto` right-aligns. */}
         {(showMaterial || boardBottom || exploring) && (
           <div
-            className={`flex items-center gap-x-3 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400 ${boardBottom ? '' : 'flex-wrap justify-between'}`}
+            className={`flex items-center gap-x-3 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400 ${boardBottom ? (compactOnPhones ? 'flex-wrap md:flex-nowrap' : '') : 'flex-wrap justify-between'}`}
           >
             {boardBottom}
             {showMaterial && (
               <p
-                className={`text-zinc-700 dark:text-zinc-300 ${boardBottom ? 'min-w-0 truncate' : ''}`}
+                className={`text-zinc-700 dark:text-zinc-300 ${boardBottom ? 'min-w-0 truncate' : ''} ${
+                  // Its own row on phones, after the clock (also order-last), instead of cut short.
+                  compactOnPhones ? 'order-last basis-full md:order-none md:basis-auto' : ''
+                }`}
               >
                 {s.board.material} {formatMaterialDiff(materialDiff(displayFen))}
                 {barEval && (
@@ -423,27 +463,70 @@ export function BoardView({
         className={`flex min-h-0 w-full flex-col gap-4 lg:flex-1 ${sidebarMaxWidthClassName}`}
         style={sidebarHeight ? { height: sidebarHeight } : undefined}
       >
-        {sidebarHeader}
-        {sidebarAltTab ? (
-          <Tabs
-            tabs={[
-              { id: 'main', label: s.board.movesTab },
-              { id: 'alt', label: sidebarAltTab.label },
-            ]}
-            selected={altTabOpen ? 'alt' : 'main'}
-            onSelect={(id) => setAltTabOpen(id === 'alt')}
-            label={s.board.sidebarTabs}
-            panelClassName="flex min-h-0 flex-col gap-4 lg:flex-1"
-          >
-            {altTabOpen ? sidebarAltTab.content : mainSidebar}
-          </Tabs>
-        ) : (
-          mainSidebar
+        {/* In the sidebar, not the board column: the sticky nav controls only stick within it. */}
+        {compactOnPhones && (
+          <MoveStrip
+            className="md:hidden"
+            movesSan={movesSan}
+            ply={ply}
+            onSelect={selectRecordedPly}
+            result={result}
+            evals={evals}
+            positions={positions}
+            myColor={myColor}
+            timeTrouble={timeTrouble}
+          />
         )}
+        {sidebarHeader && (
+          <div className={compactOnPhones ? 'hidden md:contents' : 'contents'}>{sidebarHeader}</div>
+        )}
+        {compactOnPhones ? <div className="hidden md:contents">{sidebarTabs}</div> : sidebarTabs}
         {navControls && (
           // Negative offsets: sticky measures from inside <main>'s bottom padding.
           <div className="sticky -bottom-4 z-10 -mx-3 shrink-0 border-t border-zinc-300 bg-zinc-100 px-3 py-2 sm:-mx-6 sm:px-6 md:bottom-[calc(-1.5rem-env(safe-area-inset-bottom))] md:pb-[calc(0.5rem+env(safe-area-inset-bottom))] lg:static lg:mx-0 lg:-mb-1 lg:border-0 lg:bg-transparent lg:p-0 dark:border-zinc-800 dark:bg-zinc-950 lg:dark:bg-transparent">
             {navControls}
+          </div>
+        )}
+        {compactOnPhones && (
+          <div className="flex flex-col gap-3 md:hidden">
+            {currentBlunder && (
+              <div className="bg-accent/10 rounded border border-zinc-300 px-3 py-3 dark:border-zinc-800">
+                <BlunderDetail
+                  blunder={currentBlunder}
+                  tier={badTier(glyphByPly.get(currentBlunder.ply))}
+                  fenBefore={positions[currentBlunder.ply - 1]}
+                  fenAfter={positions[currentBlunder.ply]}
+                  myColor={myColor}
+                />
+              </div>
+            )}
+            {((sidebarTop && !hideHints) || sidebarAltTab) && (
+              <div className="flex flex-wrap gap-2">
+                {sidebarTop && !hideHints && (
+                  <button
+                    type="button"
+                    aria-pressed={phoneEngineOpen}
+                    disabled={exploring}
+                    onClick={() => setPhonePanel((p) => (p === 'engine' ? null : 'engine'))}
+                    className={phoneToggleClass(phoneEngineOpen)}
+                  >
+                    {s.board.engineLinesToggle}
+                  </button>
+                )}
+                {sidebarAltTab && (
+                  <button
+                    type="button"
+                    aria-pressed={phonePanel === 'alt'}
+                    onClick={() => setPhonePanel((p) => (p === 'alt' ? null : 'alt'))}
+                    className={phoneToggleClass(phonePanel === 'alt')}
+                  >
+                    {sidebarAltTab.label}
+                  </button>
+                )}
+              </div>
+            )}
+            {phoneEngineOpen && sidebarTop}
+            {phonePanel === 'alt' && sidebarAltTab?.content}
           </div>
         )}
         {sidebarExtra}

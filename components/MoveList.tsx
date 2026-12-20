@@ -13,6 +13,7 @@ import { MoveQualityBadge, type BadMoveTier, type MoveGlyph } from './MoveQualit
 import { MoveSequence } from './MoveSequence'
 import { PieceMoveLabel, useFormatSan } from './PieceMoveLabel'
 import { PlanBoardButton } from './PlanBoard'
+import { scrollWithin } from './scrollWithin'
 
 interface MoveEntry {
   san: string
@@ -39,12 +40,12 @@ function buildMovePairs(movesSan: string[], initialFen: string): MovePair[] {
 }
 
 // A blunder's ply always carries a bad tier; the fallback only narrows the type.
-function badTier(glyph: MoveGlyph | undefined): BadMoveTier {
+export function badTier(glyph: MoveGlyph | undefined): BadMoveTier {
   return glyph === 'inaccuracy' || glyph === 'mistake' ? glyph : 'blunder'
 }
 
 /** Detail shown under a selected blunder ply. */
-function BlunderDetail({
+export function BlunderDetail({
   blunder,
   tier,
   fenBefore,
@@ -60,12 +61,8 @@ function BlunderDetail({
   const s = getStrings()
   const reason = detectBlunderReason(fenBefore, fenAfter, myColor)
   const bestMove = blunder.evalBefore.bestMove
-  // The dialog title keeps the plan sentence; the inline text drops it since
-  // MoveSequence below already shows the line.
+  // The inline text drops the plan sentence since MoveSequence below already shows the line.
   const formatSan = useFormatSan()
-  const betterMove = describeBetterMove(fenBefore, blunder.moveSan, bestMove, myColor, {
-    formatSan,
-  })
   const betterMoveHead = bestMove
     ? describeBetterMove(fenBefore, blunder.moveSan, { ...bestMove, bestLine: [] }, myColor, {
         formatSan,
@@ -73,7 +70,7 @@ function BlunderDetail({
     : null
 
   return (
-    <li className="bg-accent/10 flex flex-col gap-3 border-t border-zinc-200 px-3 py-4 dark:border-zinc-800">
+    <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <MoveQualityBadge tier={tier} />
         <span className="text-xs text-zinc-600 dark:text-zinc-400">
@@ -94,7 +91,8 @@ function BlunderDetail({
           {s.common.betterWas} {betterMoveHead}
           {bestMove && bestMove.bestLine.length > 0 && (
             <PlanBoardButton
-              title={`${s.common.betterWas} ${betterMove ?? betterMoveHead}`}
+              title={`${s.common.betterWas} ${formatSan(bestMove.san)}`}
+              description={betterMoveHead}
               fenBefore={fenBefore}
               moves={[bestMove.san, ...bestMove.bestLine]}
               boardOrientation={myColor}
@@ -107,36 +105,17 @@ function BlunderDetail({
           <MoveSequence fen={fenBefore} moves={[bestMove.san, ...bestMove.bestLine]} />
         </div>
       )}
-    </li>
+    </div>
   )
 }
 
-export function MoveList({
-  movesSan,
-  ply,
-  onSelect,
-  result,
-  evals,
-  positions,
-  myColor,
-  timeTrouble,
-}: {
-  movesSan: string[]
-  ply: number
-  onSelect: (ply: number) => void
-  result?: string
-  /** Saved analysis; drives the inline blunder badges and per-move evals. */
-  evals?: PositionEval[]
-  /** FEN before each ply. */
-  positions: string[]
-  myColor: MyColor
-  /** `timeTroublePlies()`, marked ⨁. */
-  timeTrouble?: number[]
-}) {
-  const pairs = useMemo(() => buildMovePairs(movesSan, positions[0]), [movesSan, positions])
-  const activeRef = useRef<HTMLButtonElement>(null)
-  const s = getStrings()
-
+/** Own blunders and both sides' move glyphs, shared by `MoveList` and `MoveStrip`. */
+export function useMoveAnnotations(
+  evals: PositionEval[] | undefined,
+  movesSan: string[],
+  positions: string[],
+  myColor: MyColor,
+) {
   // Own moves only.
   const blunderByPly = useMemo(() => {
     if (!evals) return new Map<number, Blunder>()
@@ -160,14 +139,52 @@ export function MoveList({
     for (const [p, glyph] of findGoodMoves(evals, movesSan, positions[0])) map.set(p, glyph)
     return map
   }, [evals, movesSan, positions])
+  return { blunderByPly, glyphByPly }
+}
+
+export function MoveList({
+  movesSan,
+  ply,
+  onSelect,
+  result,
+  evals,
+  positions,
+  myColor,
+  timeTrouble,
+  className = '',
+}: {
+  movesSan: string[]
+  ply: number
+  onSelect: (ply: number) => void
+  result?: string
+  /** Saved analysis; drives the inline blunder badges and per-move evals. */
+  evals?: PositionEval[]
+  /** FEN before each ply. */
+  positions: string[]
+  myColor: MyColor
+  /** `timeTroublePlies()`, marked ⨁. */
+  timeTrouble?: number[]
+  className?: string
+}) {
+  const pairs = useMemo(() => buildMovePairs(movesSan, positions[0]), [movesSan, positions])
+  const activeRef = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLOListElement>(null)
+  const s = getStrings()
+
+  const { blunderByPly, glyphByPly } = useMoveAnnotations(evals, movesSan, positions, myColor)
   const timeTroubleSet = useMemo(() => new Set(timeTrouble), [timeTrouble])
 
   useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: 'nearest' })
+    // The starting-position button sits above the list, so it's always in view.
+    if (listRef.current && activeRef.current && ply > 0) {
+      scrollWithin(listRef.current, activeRef.current)
+    }
   }, [ply])
 
   return (
-    <div className="flex w-full flex-col overflow-hidden rounded border border-zinc-300 bg-white shadow-sm lg:min-h-0 lg:flex-1 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none">
+    <div
+      className={`flex w-full flex-col overflow-hidden rounded border border-zinc-300 bg-white shadow-sm lg:min-h-0 lg:flex-1 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none ${className}`}
+    >
       <button
         ref={ply === 0 ? activeRef : undefined}
         onClick={() => onSelect(0)}
@@ -179,7 +196,10 @@ export function MoveList({
       >
         {s.board.startingPositionButton}
       </button>
-      <ol className="max-h-70 overflow-y-auto text-sm lg:max-h-none lg:min-h-0 lg:flex-1">
+      <ol
+        ref={listRef}
+        className="max-h-70 overflow-y-auto text-sm lg:max-h-none lg:min-h-0 lg:flex-1"
+      >
         {pairs.map((pair, i) => {
           const activeBlunder = blunderByPly.get(ply)
           const showDetailForPair =
@@ -233,13 +253,15 @@ export function MoveList({
                 })}
               </li>
               {showDetailForPair && activeBlunder && (
-                <BlunderDetail
-                  blunder={activeBlunder}
-                  tier={badTier(glyphByPly.get(activeBlunder.ply))}
-                  fenBefore={positions[activeBlunder.ply - 1]}
-                  fenAfter={positions[activeBlunder.ply]}
-                  myColor={myColor}
-                />
+                <li className="bg-accent/10 border-t border-zinc-200 px-3 py-4 dark:border-zinc-800">
+                  <BlunderDetail
+                    blunder={activeBlunder}
+                    tier={badTier(glyphByPly.get(activeBlunder.ply))}
+                    fenBefore={positions[activeBlunder.ply - 1]}
+                    fenAfter={positions[activeBlunder.ply]}
+                    myColor={myColor}
+                  />
+                </li>
               )}
             </Fragment>
           )
