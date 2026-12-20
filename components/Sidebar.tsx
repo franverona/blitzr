@@ -21,7 +21,7 @@ export interface SidebarAccount {
   profileUrl: string
 }
 
-// Below `md` the sidebar is always icon-only; `collapsed` only affects md+.
+// md+ only: phones get MobileTabBar instead.
 export function Sidebar({
   accounts,
   initialCollapsed,
@@ -45,16 +45,14 @@ export function Sidebar({
     })
   }
 
-  const labelClassName = collapsed ? 'hidden' : 'hidden md:inline'
+  const labelClassName = collapsed ? 'hidden' : ''
   // Icon-only rows need tighter padding or the icon gets clipped off-center.
-  const iconRowClassName = collapsed
-    ? 'justify-center px-1.5'
-    : 'justify-center px-1.5 md:justify-start md:px-3'
+  const iconRowClassName = collapsed ? 'justify-center px-1.5' : 'justify-start px-3'
 
   return (
     // The toggle sits on this wrapper because the <aside>'s overflow-y-auto
     // would clip it. `top-9` aligns it with the logo row.
-    <div className={`relative flex h-full shrink-0 ${collapsed ? 'w-14' : 'w-14 md:w-40'}`}>
+    <div className={`relative hidden h-full shrink-0 md:flex ${collapsed ? 'w-14' : 'w-40'}`}>
       <aside className="flex w-full flex-col gap-4 overflow-y-auto border-r border-zinc-300 bg-white px-2 py-4 dark:border-zinc-800 dark:bg-transparent">
         <Link
           href="/"
@@ -64,7 +62,7 @@ export function Sidebar({
           <span className={`truncate ${labelClassName}`}>Blitzr</span>
         </Link>
         <NavLinks collapsed={collapsed} />
-        <div className={collapsed ? 'hidden' : 'hidden md:block'}>
+        <div className={collapsed ? 'hidden' : ''}>
           <BulkAnalysisIndicator />
         </div>
         {/* One shared mt-auto: separate auto margins would split the free space. */}
@@ -125,7 +123,7 @@ export function Sidebar({
         type="button"
         onClick={toggle}
         aria-label={collapsed ? s.nav.expand : s.nav.collapse}
-        className="absolute top-9 -right-3 z-10 hidden size-6 -translate-y-1/2 items-center justify-center rounded-full border border-zinc-300 bg-white text-zinc-600 shadow-sm hover:text-zinc-900 md:flex dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+        className="absolute top-9 -right-3 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-full border border-zinc-300 bg-white text-zinc-600 shadow-sm hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
       >
         <ChevronLeftIcon
           className={`size-3.5 transition-transform ${collapsed ? 'rotate-180' : ''}`}

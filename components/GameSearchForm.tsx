@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
+import { GAME_SORTS } from '@/lib/gameSort'
 import { getStrings } from '@/lib/i18n/strings'
 import type { GameSite } from '@/lib/types'
 import { Dialog } from './Dialog'
@@ -166,7 +167,7 @@ export function GameSearchForm({
           }
         }}
         placeholder={s.gamesPage.searchPlaceholder}
-        className={`w-full max-w-xs ${INPUT_CLASS}`}
+        className={`w-full sm:max-w-xs ${INPUT_CLASS}`}
       />
 
       {count && (
@@ -195,6 +196,32 @@ export function GameSearchForm({
         className="w-80"
         bodyClassName="gap-5 p-5"
       >
+        {/* Phones only: wider screens sort by the table's column headers. */}
+        <div className="md:hidden">
+          <FilterField label={s.gamesPage.sortBy}>
+            <Select
+              value={`${sort?.sort ?? 'date'}:${sort?.dir ?? 'desc'}`}
+              onChange={(e) => {
+                const [col, dir] = e.target.value.split(':')
+                // The default sort stays out of the URL, as the page's own links do.
+                navigate(
+                  col === 'date' && dir === 'desc' ? { sort: '', dir: '' } : { sort: col, dir },
+                )
+              }}
+              className={`w-full ${INPUT_CLASS}`}
+            >
+              {GAME_SORTS.flatMap((col) =>
+                (['desc', 'asc'] as const).map((dir) => (
+                  <option key={`${col}:${dir}`} value={`${col}:${dir}`}>
+                    {s.gamesPage.sortOptions[col]} (
+                    {dir === 'desc' ? s.gamesPage.sortDesc : s.gamesPage.sortAsc})
+                  </option>
+                )),
+              )}
+            </Select>
+          </FilterField>
+        </div>
+
         <FilterField label={s.gameList.headers.result}>
           <Select
             value={result ?? ''}

@@ -8,7 +8,7 @@ import { deletePracticeGames } from '@/app/actions'
 import type { GameSort, SortDir } from '@/lib/gameSort'
 import { getStrings } from '@/lib/i18n/strings'
 import type { Game, GameAccuracy } from '@/lib/types'
-import { GameRow } from './GameRow'
+import { GameCard, GameRow } from './GameRow'
 import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from './NavIcons'
 import { buttonClass } from './styles'
 import { TableShell } from './TableShell'
@@ -107,81 +107,111 @@ export function GameList({
   }
 
   return (
-    <TableShell
-      headClassName={headClassName}
-      stickyHead={stickyHead}
-      head={
-        <>
-          {selectable && (
-            <th className="w-8 px-3 py-2">
-              <input
-                type="checkbox"
-                // block: centered by the cell, not sat on the text baseline.
-                className="block"
-                aria-label={s.gameList.selectAll}
-                checked={allSelected}
-                onChange={() => setPicked(new Set(allSelected ? [] : games.map((g) => g.id)))}
-              />
-            </th>
-          )}
-          {/* The practice list (the selectable one) has no star column. */}
-          {!selectable && (
-            <th className="w-9 py-2 pl-2">
-              <span className="sr-only">{s.gameList.headers.favorite}</span>
-            </th>
-          )}
-          {/* With a selection, the labels turn transparent (keeping the column widths) and the
-              button sits over them, so neither the table nor its columns move. */}
-          <th
-            aria-sort={ariaSort('date')}
-            className={`relative px-3 py-2 ${selecting ? 'text-transparent' : ''}`}
+    <>
+      {/* Phones get cards: the table's nine columns would scroll sideways. */}
+      <div className="flex flex-col gap-2 md:hidden">
+        {selecting && (
+          <button
+            onClick={handleDelete}
+            disabled={isPending}
+            className={`self-start ${buttonClass({ variant: 'danger', size: 'sm' })}`}
           >
-            {header('date')}
-            {selecting && (
-              <button
-                onClick={handleDelete}
-                disabled={isPending}
-                className={`absolute top-1/2 left-3 -translate-y-1/2 whitespace-nowrap normal-case ${buttonClass({ variant: 'danger', size: 'xs' })}`}
-              >
-                {s.gameList.deleteSelected(selected.length)}
-              </button>
-            )}
-          </th>
-          {(
-            [
-              ['rating', ''],
-              ['site', ''],
-              ['opponent', ''],
-              ['result', ''],
-              ['accuracy', 'text-center'],
-              ['errors', 'text-center'],
-              ['timeClass', ''],
-            ] as const
-          ).map(([key, align]) => (
-            <th
-              key={key}
-              aria-sort={ariaSort(key)}
-              title={(s.gameList.headerTitles as Partial<Record<string, string>>)[key]}
-              className={`px-3 py-2 ${align} ${selecting ? 'text-transparent' : ''}`}
-            >
-              {header(key)}
-            </th>
+            {s.gameList.deleteSelected(selected.length)}
+          </button>
+        )}
+        <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-300 bg-white text-sm shadow-sm dark:divide-zinc-800 dark:border-zinc-800 dark:bg-transparent dark:shadow-none">
+          {games.map((game) => (
+            <GameCard
+              key={game.id}
+              game={game}
+              accuracy={accuracyByGameId[game.id]}
+              select={
+                selectable
+                  ? { checked: picked.has(game.id), onToggle: () => toggle(game.id) }
+                  : undefined
+              }
+            />
           ))}
-        </>
-      }
-    >
-      {games.map((game) => (
-        <GameRow
-          key={game.id}
-          game={game}
-          accuracy={accuracyByGameId[game.id]}
-          select={
-            selectable
-              ? { checked: picked.has(game.id), onToggle: () => toggle(game.id) }
-              : undefined
+        </ul>
+      </div>
+      <div className="hidden md:block">
+        <TableShell
+          headClassName={headClassName}
+          stickyHead={stickyHead}
+          head={
+            <>
+              {selectable && (
+                <th className="w-8 px-3 py-2">
+                  <input
+                    type="checkbox"
+                    // block: centered by the cell, not sat on the text baseline.
+                    className="block"
+                    aria-label={s.gameList.selectAll}
+                    checked={allSelected}
+                    onChange={() => setPicked(new Set(allSelected ? [] : games.map((g) => g.id)))}
+                  />
+                </th>
+              )}
+              {/* The practice list (the selectable one) has no star column. */}
+              {!selectable && (
+                <th className="w-9 py-2 pl-2">
+                  <span className="sr-only">{s.gameList.headers.favorite}</span>
+                </th>
+              )}
+              {/* With a selection, the labels turn transparent (keeping the column widths) and the
+              button sits over them, so neither the table nor its columns move. */}
+              <th
+                aria-sort={ariaSort('date')}
+                className={`relative px-3 py-2 ${selecting ? 'text-transparent' : ''}`}
+              >
+                {header('date')}
+                {selecting && (
+                  <button
+                    onClick={handleDelete}
+                    disabled={isPending}
+                    className={`absolute top-1/2 left-3 -translate-y-1/2 whitespace-nowrap normal-case ${buttonClass({ variant: 'danger', size: 'xs' })}`}
+                  >
+                    {s.gameList.deleteSelected(selected.length)}
+                  </button>
+                )}
+              </th>
+              {(
+                [
+                  ['rating', ''],
+                  ['site', ''],
+                  ['opponent', ''],
+                  ['result', ''],
+                  ['accuracy', 'text-center'],
+                  ['errors', 'text-center'],
+                  ['timeClass', ''],
+                ] as const
+              ).map(([key, align]) => (
+                <th
+                  key={key}
+                  aria-sort={ariaSort(key)}
+                  title={(s.gameList.headerTitles as Partial<Record<string, string>>)[key]}
+                  className={`px-3 py-2 ${align} ${selecting ? 'text-transparent' : ''}`}
+                >
+                  {header(key)}
+                </th>
+              ))}
+            </>
           }
-        />
-      ))}
-    </TableShell>
+        >
+          {games.map((game) => (
+            <GameRow
+              key={game.id}
+              game={game}
+              accuracy={accuracyByGameId[game.id]}
+              select={
+                selectable
+                  ? { checked: picked.has(game.id), onToggle: () => toggle(game.id) }
+                  : undefined
+              }
+            />
+          ))}
+        </TableShell>
+      </div>
+    </>
   )
 }

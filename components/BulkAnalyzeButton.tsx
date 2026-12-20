@@ -22,6 +22,7 @@ export function BulkAnalyzeButton({ unanalyzedGames }: { unanalyzedGames: number
       <button
         onClick={start}
         disabled={progress !== null}
+        title={progress ? undefined : s.bulkAnalyze.button}
         className={`flex items-center gap-1.5 whitespace-nowrap ${buttonClass({ size: 'sm' })}`}
       >
         {progress ? <Spinner /> : <CpuIcon className="size-4 shrink-0" />}
@@ -33,7 +34,7 @@ export function BulkAnalyzeButton({ unanalyzedGames }: { unanalyzedGames: number
             …
           </>
         ) : (
-          s.bulkAnalyze.button
+          <span className="sr-only sm:not-sr-only">{s.bulkAnalyze.button}</span>
         )}
       </button>
       {progress && (

@@ -153,16 +153,14 @@ export default async function GamePage({
                 }
               : undefined
           }
+          navControls={<BoardNavControls />}
           sidebarExtra={
-            <div className="flex shrink-0 flex-col gap-3">
-              <BoardNavControls />
-              <PositionActions
-                pgn={game.pgn}
-                clocks={stripProps.clocks}
-                timeTrouble={timeTrouble}
-                playHref={canPractice ? `/games/${game.id}/play` : undefined}
-              />
-            </div>
+            <PositionActions
+              pgn={game.pgn}
+              clocks={stripProps.clocks}
+              timeTrouble={timeTrouble}
+              playHref={canPractice ? `/games/${game.id}/play` : undefined}
+            />
           }
         />
       ) : (

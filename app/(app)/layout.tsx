@@ -5,6 +5,7 @@ import { SettingsProvider } from '@/components/SettingsProvider'
 import { BulkAnalysisProvider } from '@/components/BulkAnalysisProvider'
 import { RouteProgressBar } from '@/components/RouteProgressBar'
 import { Onboarding } from '@/components/Onboarding'
+import { MobileTabBar } from '@/components/MobileTabBar'
 import { Sidebar, type SidebarAccount } from '@/components/Sidebar'
 import { Toaster } from '@/components/Toast'
 import { SyncProvider } from '@/components/SyncProvider'
@@ -126,12 +127,14 @@ export default async function AppLayout({ children }: Readonly<{ children: React
                   initialCollapsed={sidebarCollapsed}
                   showLogout={hosted}
                 />
+                {/* Below md the tab bar covers main's bottom: 3.5rem bar + 1rem of space. */}
                 <main
                   id="main-scroll"
-                  className="min-w-0 flex-1 overflow-y-auto px-6 pt-6 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-6"
+                  className="min-w-0 flex-1 overflow-y-auto px-3 pt-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-6"
                 >
                   <div className="mx-auto max-w-7xl">{children}</div>
                 </main>
+                <MobileTabBar accounts={accounts} showLogout={hosted} />
               </>
             )}
           </SyncProvider>
