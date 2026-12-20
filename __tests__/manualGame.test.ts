@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { findDuplicateGame, parseManualGame, pgnSite, timeClassFromControl } from '@/lib/manualGame'
+import {
+  findDuplicateGame,
+  parseManualGame,
+  pgnSite,
+  splitPgnGames,
+  timeClassFromControl,
+} from '@/lib/manualGame'
 
 // Exact PGN from issue #62 — a "Play vs Bot" game, the case the public
 // Chess.com API never exposes at all.
@@ -332,5 +338,24 @@ describe('timeClassFromControl', () => {
     expect(timeClassFromControl(undefined, 'chesscom')).toBe('unknown')
     expect(timeClassFromControl('-', 'chesscom')).toBe('unknown')
     expect(timeClassFromControl('40/7200:3600', 'chesscom')).toBe('unknown')
+  })
+})
+
+const exportGame = (white: string, black: string) =>
+  `[Event "Play vs Coach"]\n[Site "Chess.com"]\n[White "${white}"]\n[Black "${black}"]\n[Result "1-0"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0\n`
+
+describe('splitPgnGames', () => {
+  it('splits a multi-game export into one PGN per game', () => {
+    const games = splitPgnGames(`${exportGame('a', 'b')}\n${exportGame('c', 'd')}\n`)
+    expect(games).toHaveLength(2)
+    expect(games[0]).toMatch(/^\[Event[\s\S]*\[White "a"\][\s\S]*Qxf7# 1-0$/)
+    expect(games[1]).toMatch(/^\[Event[\s\S]*\[White "c"\]/)
+  })
+
+  it('handles CRLF line endings and blank files', () => {
+    expect(
+      splitPgnGames(`${exportGame('a', 'b')}\n${exportGame('c', 'd')}`.replace(/\n/g, '\r\n')),
+    ).toHaveLength(2)
+    expect(splitPgnGames('\n\n')).toEqual([])
   })
 })

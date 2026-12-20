@@ -55,9 +55,15 @@ import {
 } from '@/lib/drill'
 import type { DrillCandidate } from '@/lib/drill'
 import { isBotElo, type BotElo } from '@/lib/botStrength'
-import { findDuplicateGame, parseManualGame, pgnSite, type ManualGameSide } from '@/lib/manualGame'
+import {
+  findDuplicateGame,
+  parseManualGame,
+  pgnSite,
+  splitPgnGames,
+  type ManualGameSide,
+} from '@/lib/manualGame'
 import { summarizeMoveQuality } from '@/lib/moveQuality'
-import { listInboxFiles, splitPgnGames } from '@/lib/pgnInbox'
+import { listInboxFiles } from '@/lib/pgnInbox'
 import { buildOpeningFamilies, openingFamilyLabel, openingFamilyLabels } from '@/lib/openings'
 import { nextPuzzle } from '@/lib/mateProblems'
 import { allMateProblems, getMateProblem } from '@/lib/puzzleSet'
@@ -112,6 +118,7 @@ import {
   isValidDrillUndo,
   isValidGameNote,
   isValidManualGame,
+  isValidPgnBatch,
   isValidPracticePayload,
   normalizeRepertoireNode,
   isValidVisionRun,
@@ -757,14 +764,7 @@ export async function importPgnInbox(): Promise<
       error = s.inboxBadFile(basename(file), err instanceof Error ? err.message : '')
       continue
     }
-    const fresh: Game[] = []
-    for (const game of games) {
-      if (!findDuplicateGame(game, existing)) {
-        fresh.push(game)
-        existing.push(game)
-      }
-    }
-    await getRepository().upsertGames(fresh)
+    const fresh = await saveNewGames(games, existing)
     imported.push(...fresh)
     skipped += games.length - fresh.length
     // A wrongly skipped game would otherwise be gone: Coach and Bot games exist only in the file.
@@ -775,6 +775,64 @@ export async function importPgnInbox(): Promise<
   // Newest first, like the games list.
   imported.sort((a, b) => b.endTime - a.endTime)
   return { ok: true, imported, skipped, ...(error ? { error } : {}) }
+}
+
+/** Stores the games not already in `existing` (stored games and earlier ones of this import),
+ *  adding them to it, and returns them. */
+async function saveNewGames(games: Game[], existing: Game[]): Promise<Game[]> {
+  const fresh: Game[] = []
+  for (const game of games) {
+    if (!findDuplicateGame(game, existing)) {
+      fresh.push(game)
+      existing.push(game)
+    }
+  }
+  await getRepository().upsertGames(fresh)
+  return fresh
+}
+
+/**
+ * One batch of a PGN file imported from "Add game by PGN": the hosted stand-in for
+ * `importPgnInbox()`, which needs a local folder. Each game is parsed on its own, against the
+ * username of its PGN's site, so one bad game doesn't stop the rest.
+ */
+export async function importPgnBatch(
+  pgns: string[],
+): Promise<
+  | { ok: true; imported: number; duplicates: number; failed: number; error?: string }
+  | { ok: false; error: string }
+> {
+  const s = getStrings()
+  if (!isValidPgnBatch(pgns)) return { ok: false, error: s.addPgn.genericError }
+  const games: Game[] = []
+  let failed = 0
+  let error: string | undefined
+  for (const pgn of pgns) {
+    const site = pgnSite(pgn)
+    const username = site
+      ? await siteUsername(site)
+      : ((await siteUsername('chesscom')) ?? (await siteUsername('lichess')))
+    try {
+      const game = parseManualGame(pgn, username ?? '')
+      if (!isStandardChess(game)) throw new Error(s.manualGame.variant)
+      games.push(game)
+    } catch (err) {
+      failed++
+      error ??= err instanceof Error ? err.message : s.addPgn.genericError
+    }
+  }
+  const fresh = await saveNewGames(games, [...(await cachedListAllGames())])
+  if (fresh.length) {
+    for (const path of ['/today', '/games', '/openings', '/blunders', '/drill'])
+      revalidatePath(path)
+  }
+  return {
+    ok: true,
+    imported: fresh.length,
+    duplicates: games.length - fresh.length,
+    failed,
+    ...(error ? { error } : {}),
+  }
 }
 
 /** Synced games aren't deletable: the next sync would bring them back. Practice games are. */

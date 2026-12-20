@@ -224,6 +224,20 @@ export function isValidManualGame(pgn: unknown, side: unknown): side is ManualGa
   )
 }
 
+/** Keeps one `importPgnBatch()` call well under a Server Action's 1 MB body limit. */
+export const PGN_BATCH_MAX_GAMES = 25
+export const PGN_MAX_LENGTH = 30_000
+
+/** `importPgnBatch()`'s games: 1 to `PGN_BATCH_MAX_GAMES` strings, each up to `PGN_MAX_LENGTH`. */
+export function isValidPgnBatch(pgns: unknown): pgns is string[] {
+  return (
+    Array.isArray(pgns) &&
+    pgns.length > 0 &&
+    pgns.length <= PGN_BATCH_MAX_GAMES &&
+    pgns.every((pgn) => isString(pgn) && pgn.length <= PGN_MAX_LENGTH)
+  )
+}
+
 export const GAME_NOTE_MAX_LENGTH = 2000
 
 /** `setGameNote()`'s note: a string, at most `GAME_NOTE_MAX_LENGTH` once trimmed. */

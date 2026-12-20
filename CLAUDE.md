@@ -2,9 +2,10 @@
 
 ## What this is
 
-A local, single-user chess repertoire trainer built from the owner's own Chess.com and Lichess games. Public
-and open-source, but scoped for one person on their own machine: no accounts, no hosted version,
-no multi-user support.
+A single-user chess repertoire trainer built from the owner's own Chess.com and Lichess games. Public
+and open-source, but scoped for one person: local by default, or hosted for that one person on
+Vercel + Turso behind a password (#568, README "Hosting"). No accounts, no multi-user support.
+Local stays the default: nothing hosted changes behaviour unless its env vars are set.
 
 Built incrementally, one feature or fix at a time — don't scaffold speculative future work.
 
@@ -200,6 +201,10 @@ account exists, returning the site's own casing (#569).
   (`chess_com_games_*.pgn`) in `BLITZR_PGN_INBOX` are imported as pasted games, deduped by
   `findDuplicateGame()` (they have no `Link`, so it compares `EndDate`/`EndTime`), and each file is
   deleted once imported, or renamed to `*.imported` if any game was skipped as a duplicate.
+  Hosted there's no folder: "Add game by PGN" imports the same file (`importPgnBatch()`), split in
+  the browser (`splitPgnGames()`) and sent `PGN_BATCH_MAX_GAMES` games per call, each at most
+  `PGN_MAX_LENGTH`, to stay under a Server Action's 1 MB body; both paths share `saveNewGames()`.
+  Polgár mates (`data/polgar-mates.json`) are local only too: hosted has no set.
 - **Variants aren't supported:** `syncArchive()` drops any game that isn't `isStandardChess()`
   (Chess960 included), "Add game by PGN" refuses one, and `ensureSchema()` deletes any left from
   before. Daily games are kept. Opening features also need `startsFromStandardPosition()` (a
