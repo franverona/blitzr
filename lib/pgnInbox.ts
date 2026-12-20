@@ -14,11 +14,3 @@ export async function listInboxFiles(): Promise<string[]> {
     .sort()
     .map((name) => path.join(dir, name))
 }
-
-/** A multi-game PGN file's games, split where each one's `[Event` header starts. */
-export function splitPgnGames(text: string): string[] {
-  return text
-    .split(/\r?\n(?=\[Event )/)
-    .map((pgn) => pgn.trim())
-    .filter(Boolean)
-}

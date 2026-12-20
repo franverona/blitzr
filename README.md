@@ -10,8 +10,10 @@ Train on your own blunders, not generic puzzles — a local chess trainer built 
 
 ## What this is
 
-A **personal side project**, not a product: it runs on one machine, for one person, against that
-person's Chess.com and/or Lichess history. No hosted version, no accounts, no multi-user support.
+A **personal side project**, not a product: it runs for one person, against that person's
+Chess.com and/or Lichess history. By default on your own machine; optionally hosted for yourself
+on Vercel and Turso, behind a password (see [Hosting](#hosting-vercel--turso)). Either way there are
+no accounts and no multi-user support.
 
 **Blitzr is unaffiliated with Chess.com and Lichess** and doesn't use their names, logos or marks in
 any way that implies endorsement.
@@ -203,6 +205,41 @@ update):
 git switch --detach ORIG_HEAD && pnpm install && pnpm build && pm2 restart blitzr
 ```
 
+## Hosting (Vercel + Turso)
+
+Optional: without these environment variables nothing changes, and Blitzr stays local. Hosted, it
+runs on Vercel's free Hobby plan (personal, non-commercial use) with a Turso (libSQL) database,
+both free and both blocking rather than billing past a limit.
+
+- **Database**: create a Turso database in the region `vercel.json` pins functions to (`dub1`,
+  Dublin, so `aws-eu-west-1`). To bring your local data, snapshot it and import it:
+  `sqlite3 data/blitzr.db ".backup snap.db"`, `sqlite3 snap.db 'PRAGMA journal_mode=WAL'`, then
+  `turso db create <db> --from-file snap.db`. Stop the local server first and don't use it after:
+  two databases in use drift apart.
+- **Vercel project** from the GitHub repo: framework Next.js, Node 22.x. Environment variables,
+  **Production only**:
+  - `TURSO_DATABASE_URL`, and `TURSO_AUTH_TOKEN` (a read-write token, kept only here);
+  - `BLITZR_ALLOWED_HOSTS`: your domain (e.g. `blitzr.example.com`);
+  - `BLITZR_AUTH_PASSWORD_HASH` and `BLITZR_SESSION_SECRET` (see Security under Good to know);
+  - `NEXT_PUBLIC_LOCALE` and `BLITZR_AUTO_SYNC_MINUTES`, if you set them locally.
+- **Domain**: add it to the project, then a CNAME to the target Vercel shows at your DNS provider.
+- **Deploys** come from Vercel's Git integration. `vercel.json`'s `git.deploymentEnabled` lets only
+  the production branch deploy, so pull requests and Dependabot branches never build. The build
+  never reads the database: the app's pages are `force-dynamic`.
+- **Security**: a login (password and a 30-day session cookie) replaces "loopback only". Hosts not
+  in `BLITZR_ALLOWED_HOSTS`, like the deployment's own `*.vercel.app` URLs, are refused, and a
+  missing auth variable refuses everything. After each production deploy, the `post-deploy`
+  workflow checks the live site as a logged-out visitor: pages redirect to the login, Server
+  Actions get 401, and a spoofed `Host: localhost` never reaches the app.
+- **Backups**: Turso keeps only 24 hours, so keep your own history (see
+  [Hosted (Turso)](#hosted-turso) under Backups). Never put the Turso variables in
+  `.env.local`: `pnpm dev` would then run against the hosted database.
+- **What stays local**: the PGN inbox (there's no folder hosted: pick the export file in **Add game
+  by PGN** instead) and the Polgár mates (copyrighted, so never uploaded: hosted has the real-game
+  and Lichess puzzles only).
+- **Free-plan budget**: Vercel's limit to watch is Active CPU (4 hours a month). All-time
+  `/blunders` is the heaviest page; its usage shows on the project's Usage tab.
+
 ## Scripts
 
 ```bash
@@ -253,9 +290,11 @@ curl -s https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc |
   set `BLITZR_PGN_INBOX` to your downloads folder and download them from the Coach tab of your
   chess.com games archive; each sync imports any `chess_com_games_*.pgn` there and deletes it, or
   renames it to `*.imported` if some of its games were already stored. The first page (50 games)
-  is enough if you export at least every 50 coach games.
+  is enough if you export at least every 50 coach games. Hosted, there's no folder: pick the
+  downloaded file in **Add game by PGN** instead, which imports it the same way.
 - **Add game by PGN**: pick your side, or **Not me** to study a game without it counting in any
-  stat or drill. Pasted games can be deleted from their game page.
+  stat or drill. Pasted games can be deleted from their game page. It also imports a PGN file with
+  any number of games (your side detected from your username), skipping ones already stored.
 - **Blunders** are moves that cost as much winning chance as a 200+ centipawn loss from equal
   (**Serious** 200–399, **Severe** 400+), so a move that stays completely winning isn't one. Evals
   are in pawns from White's side (`+1.4` favors White; `M3` is a forced mate).
@@ -270,7 +309,8 @@ curl -s https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc |
 - **Practice games** (played against the bot) never count in your stats.
 - **Polgár mates** (_5334 Problems_) are copyrighted, so they live in the gitignored
   `data/polgar-mates.json`: `node scripts/import-polgar-mates.mjs --from-git` restores it from git
-  history; without the flag it imports your own `polgar.pgn`. Restart to load it.
+  history; without the flag it imports your own `polgar.pgn`. Restart to load it. A hosted site
+  has no Polgár set.
 - **Keyboard** (ignored while typing in a field):
   - Game page and lesson study: ←/→ step, Home/`0`/↑ and End/↓ jump to the start and end, Space
     plays, `F` flips, Esc leaves explore mode (or closes the move-quality panel).
@@ -281,14 +321,14 @@ curl -s https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc |
   - Symbols: `1`–`N` pick an answer, Enter/→ goes to the next question.
 - **Security**: Blitzr answers only requests to `localhost`, `127.0.0.1` or `[::1]` (against DNS
   rebinding), runs only its own scripts (CSP), and can't be framed. To serve it under another
-  hostname (hosting, #568), list it in `BLITZR_ALLOWED_HOSTS` (comma-separated); requests to it
+  hostname ([hosting](#hosting-vercel--turso)), list it in `BLITZR_ALLOWED_HOSTS` (comma-separated); requests to it
   then need a login, and without both auth variables every one is refused:
   - `BLITZR_AUTH_PASSWORD_HASH`: the SHA-256 of a long random password, from
     `printf %s 'your-password' | shasum -a 256`.
   - `BLITZR_SESSION_SECRET`: at least 32 characters, e.g. `openssl rand -base64 32`. Changing it
     logs every session out; a session otherwise lasts 30 days.
 - **Database**: `data/blitzr.db` by default. With `TURSO_DATABASE_URL` (and `TURSO_AUTH_TOKEN`)
-  set, Blitzr uses that libSQL/Turso database instead, for hosting (#568). There, schema changes
+  set, Blitzr uses that libSQL/Turso database instead ([hosting](#hosting-vercel--turso)). There, schema changes
   make no `pre-migration-*` copy (Turso keeps 24 hours of point-in-time restore); back it up
   from your machine instead (Backups, [Hosted (Turso)](#hosted-turso)).
 

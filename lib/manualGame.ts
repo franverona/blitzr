@@ -120,6 +120,14 @@ export function pgnSite(pgn: string): GameSite | null {
   return headers.Site === 'Chess.com' || chesscomUrl(headers.Link) ? 'chesscom' : null
 }
 
+/** A multi-game PGN file (like Chess.com's export) as its games, split at each `[Event` header. */
+export function splitPgnGames(text: string): string[] {
+  return text
+    .split(/\r?\n(?=\[Event )/)
+    .map((pgn) => pgn.trim())
+    .filter(Boolean)
+}
+
 /**
  * The site's time class for a PGN `TimeControl`, by estimated duration (base + 40 × increment).
  * Chess.com's daily games are `1/<seconds per move>`, Lichess's correspondence ones `-`.

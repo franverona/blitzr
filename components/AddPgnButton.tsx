@@ -2,15 +2,19 @@
 
 import { useRouter } from 'next/navigation'
 import { useRef, useState, useTransition } from 'react'
-import { addManualGame } from '@/app/actions'
-import type { ManualGameSide } from '@/lib/manualGame'
+import { toast } from 'react-hot-toast'
+import { addManualGame, importPgnBatch } from '@/app/actions'
+import { splitPgnGames, type ManualGameSide } from '@/lib/manualGame'
 import { getStrings } from '@/lib/i18n/strings'
+import { PGN_BATCH_MAX_GAMES, PGN_MAX_LENGTH } from '@/lib/validate'
 import { Dialog } from './Dialog'
 import { ErrorText } from './ErrorText'
 import { CirclePlusIcon } from './NavIcons'
 import { Select } from './Select'
 import { startRouteProgress } from './RouteProgressBar'
 import { buttonClass } from './styles'
+
+const TOAST_ID = 'pgn-file-import'
 
 // Errors show inline so they sit next to the pasted text.
 export function AddPgnButton() {
@@ -19,8 +23,11 @@ export function AddPgnButton() {
   const [side, setSide] = useState<ManualGameSide>('auto')
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  // Not a transition: its progress has to render while the batches run.
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const router = useRouter()
   const s = getStrings()
+  const busy = isPending || progress !== null
 
   // The draft survives closing (a stray backdrop click); it's cleared once a game is added.
   function open() {
@@ -48,6 +55,60 @@ export function AddPgnButton() {
         setError(s.addPgn.genericError)
       }
     })
+  }
+
+  // Batches, so each Server Action call stays well under its body limit (`isValidPgnBatch()`).
+  async function importFile(input: HTMLInputElement) {
+    const file = input.files?.[0]
+    if (!file) return
+    setError(null)
+    let pgns: string[]
+    try {
+      pgns = splitPgnGames(await file.text())
+    } catch {
+      setError(s.addPgn.fileUnreadable)
+      return
+    } finally {
+      // So picking the same file again still fires `change`.
+      input.value = ''
+    }
+    if (pgns.length === 0) {
+      setError(s.addPgn.fileEmpty)
+      return
+    }
+    let added = 0
+    let duplicates = 0
+    let failed = 0
+    let firstError: string | undefined
+    for (let i = 0; i < pgns.length; i += PGN_BATCH_MAX_GAMES) {
+      setProgress({ done: i, total: pgns.length })
+      const chunk = pgns.slice(i, i + PGN_BATCH_MAX_GAMES)
+      // An oversized game would fail its whole batch, so it fails alone here.
+      const batch = chunk.filter((pgn) => pgn.length <= PGN_MAX_LENGTH)
+      failed += chunk.length - batch.length
+      if (batch.length === 0) continue
+      try {
+        const result = await importPgnBatch(batch)
+        if (result.ok) {
+          added += result.imported
+          duplicates += result.duplicates
+          failed += result.failed
+          firstError ??= result.error
+        } else {
+          failed += batch.length
+          firstError ??= result.error
+        }
+      } catch {
+        failed += batch.length
+        firstError ??= s.addPgn.genericError
+      }
+    }
+    setProgress(null)
+    const summary = s.addPgn.fileResult(pgns.length, added, duplicates, failed)
+    if (failed) toast.error(firstError ? `${summary}. ${firstError}` : summary, { id: TOAST_ID })
+    else toast.success(summary, { id: TOAST_ID })
+    dialogRef.current?.close()
+    if (added) router.refresh()
   }
 
   return (
@@ -84,13 +145,28 @@ export function AddPgnButton() {
             ))}
           </Select>
         </label>
+        <label className="flex flex-col gap-1 text-sm">
+          {s.addPgn.orFile}
+          <input
+            type="file"
+            accept=".pgn,application/x-chess-pgn,text/plain"
+            aria-label={s.addPgn.fileLabel}
+            disabled={busy}
+            onChange={(e) => void importFile(e.currentTarget)}
+            className="text-sm text-zinc-700 file:mr-2 file:rounded-md file:border file:border-zinc-300 file:bg-white file:px-2 file:py-1 file:text-sm file:text-zinc-900 dark:text-zinc-300 dark:file:border-zinc-700 dark:file:bg-zinc-900 dark:file:text-zinc-100"
+          />
+        </label>
         {error && <ErrorText>{error}</ErrorText>}
         <button
           type="submit"
-          disabled={isPending}
+          disabled={busy}
           className={`self-end ${buttonClass({ variant: 'primary' })}`}
         >
-          {isPending ? s.addPgn.adding : s.addPgn.submit}
+          {progress
+            ? s.addPgn.importing(progress.done, progress.total)
+            : isPending
+              ? s.addPgn.adding
+              : s.addPgn.submit}
         </button>
       </Dialog>
     </>
