@@ -24,6 +24,10 @@ function fitsWithin(have: string, limit: string): boolean {
   return [...PIECE_ORDER].every((piece) => count(have, piece) <= count(limit, piece))
 }
 
+/** Bump when `piecesReached()` changes what it returns, so stored results (`game_material`)
+ *  are ignored and recomputed. */
+export const PIECES_REACHED_VERSION = 1
+
 /** Every set of pieces `game` had, as `w/b` (see `materialKey()`), with the first ply it did. */
 export function piecesReached(game: Game): Map<string, number> {
   const reached = new Map<string, number>()

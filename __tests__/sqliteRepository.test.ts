@@ -2,6 +2,7 @@ import Database from 'better-sqlite3'
 import { sql } from 'kysely'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SqliteGameRepository } from '@/lib/db/sqlite/repository'
+import type { AnalysisSummary } from '@/lib/analysisSummary'
 import type { Game, PositionEval } from '@/lib/types'
 import { testDb } from './helpers/testDb'
 
@@ -139,6 +140,62 @@ describe('SqliteGameRepository.deleteGame', () => {
     expect(await repo.getGame('del')).toBeUndefined()
     expect(await repo.getGameAnalysis('del')).toBeUndefined()
     expect((await repo.listDrillCards()).some((c) => c.gameId === 'del')).toBe(false)
+  })
+})
+
+describe('SqliteGameRepository stored per-game facts', () => {
+  const summary = (gameId: string, analyzedAt: string): AnalysisSummary => ({
+    gameId,
+    analyzedAt,
+    movesCount: 3,
+    myColor: 'white',
+    version: 1,
+    accuracy: 87.5,
+    mistakes: 1,
+    blunders: 2,
+    drillPlies: { blunder: [3], punish: [], mate: [5] },
+  })
+
+  it('reads the analyses of just the ids asked for, past one chunk', async () => {
+    const ids = Array.from({ length: 150 }, (_, i) => `facts-${i}`)
+    await repo.upsertGames(ids.map((id) => game(id, 'fverona', 'zed', 'white')))
+    for (const id of ids) await repo.saveGameAnalysis({ gameId: id, evals: [], analyzedAt: id })
+
+    const asked = [...ids.slice(0, 120), ids[0], 'facts-missing']
+    const found = await repo.getGameAnalyses(asked)
+    expect(found.map((a) => a.gameId).sort()).toEqual(ids.slice(0, 120).sort())
+    expect(found.every((a) => a.analyzedAt === a.gameId)).toBe(true)
+    expect(await repo.getGameAnalyses([])).toEqual([])
+
+    const heads = await repo.listAnalysisHeads()
+    expect(heads).toContainEqual({ gameId: 'facts-149', analyzedAt: 'facts-149' })
+  })
+
+  it('stores, replaces and cascades analysis summaries', async () => {
+    await repo.upsertAnalysisSummaries([summary('facts-0', 'a'), summary('facts-1', 'a')])
+    await repo.upsertAnalysisSummaries([{ ...summary('facts-0', 'b'), accuracy: null }])
+    const stored = new Map((await repo.listAnalysisSummaries()).map((s) => [s.gameId, s]))
+    expect(stored.get('facts-0')).toEqual({ ...summary('facts-0', 'b'), accuracy: null })
+    expect(stored.get('facts-1')).toEqual(summary('facts-1', 'a'))
+
+    await repo.deleteGame('facts-1')
+    expect((await repo.listAnalysisSummaries()).some((s) => s.gameId === 'facts-1')).toBe(false)
+  })
+
+  it('stores material per version, replaced and cascaded', async () => {
+    const reached = new Map([
+      ['QRRBN/QRRBN', 0],
+      ['R/R', 41],
+    ])
+    await repo.upsertGameMaterial(1, [{ gameId: 'facts-2', movesCount: 50, reached }])
+    await repo.upsertGameMaterial(1, [{ gameId: 'facts-3', movesCount: 10, reached: new Map() }])
+    await repo.upsertGameMaterial(2, [{ gameId: 'facts-3', movesCount: 12, reached }])
+
+    expect(await repo.listGameMaterial(1)).toEqual([{ gameId: 'facts-2', movesCount: 50, reached }])
+    expect(await repo.listGameMaterial(2)).toEqual([{ gameId: 'facts-3', movesCount: 12, reached }])
+
+    await repo.deleteGame('facts-2')
+    expect(await repo.listGameMaterial(1)).toEqual([])
   })
 })
 

@@ -136,10 +136,11 @@ own machine:
    BLITZR_BACKUPS_KEEP=30
    ```
 
-3. `node --env-file=.env.backup scripts/backup-db.mjs` writes `data/backups/blitzr-<time>.db`, pruned
-   like any `pnpm backup`. Run it daily with a launchd agent,
-   `~/Library/LaunchAgents/com.blitzr.backup.plist` (use your own paths; `which node` gives the
-   first), then `launchctl load ~/Library/LaunchAgents/com.blitzr.backup.plist`:
+3. `pnpm backup:hosted` (`node --env-file=.env.backup scripts/backup-db.mjs`) writes
+   `data/backups/blitzr-<time>.db`, pruned like any `pnpm backup`. Run it daily with a launchd
+   agent, `~/Library/LaunchAgents/com.blitzr.backup.plist` (use your own paths; `which node` gives
+   the first; it calls node directly, since launchd's `PATH` has no pnpm), then
+   `launchctl load ~/Library/LaunchAgents/com.blitzr.backup.plist`:
 
    ```xml
    <?xml version="1.0" encoding="UTF-8"?>
@@ -239,6 +240,10 @@ both free and both blocking rather than billing past a limit.
   and Lichess puzzles only).
 - **Free-plan budget**: Vercel's limit to watch is Active CPU (4 hours a month). All-time
   `/blunders` is the heaviest page; its usage shows on the project's Usage tab.
+- **Stored per-game facts**: each analysis's accuracy and drill moves, and the pieces each game
+  reached, are kept in two tables (`analysis_summaries`, `game_material`), so lists don't download
+  every analysis or replay every game. They fill themselves on first use, and refill whenever what
+  they're computed from changes; the first visit after adding them takes a few seconds longer.
 
 ## Scripts
 
@@ -247,6 +252,7 @@ pnpm test            # Vitest (pnpm test:watch to watch)
 pnpm lint            # ESLint
 pnpm format          # Prettier (pnpm format:check to check)
 pnpm backup          # copy the database into data/backups/
+pnpm backup:hosted   # the same from Turso, with .env.backup's read-only token
 ```
 
 ### Before merging

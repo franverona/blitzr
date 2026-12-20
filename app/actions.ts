@@ -43,17 +43,21 @@ import { getStrings } from '@/lib/i18n/strings'
 import type { ListGamesParams, OnboardingAccountChange } from '@/lib/db/sqlite/repository'
 import {
   buildDrillPrompt,
-  findBlunderCandidates,
   dueDrillCards,
   findDeviationCandidates,
-  findMissedMateCandidates,
-  findPunishCandidates,
   reconcileDrillDeck,
   scheduleReview,
   getSessionSize,
   selectSessionCards,
 } from '@/lib/drill'
 import type { DrillCandidate } from '@/lib/drill'
+import {
+  isSummaryFresh,
+  summarizeAnalysis,
+  summaryAccuracy,
+  summaryDrillCandidates,
+  type AnalysisSummary,
+} from '@/lib/analysisSummary'
 import { isBotElo, type BotElo } from '@/lib/botStrength'
 import {
   findDuplicateGame,
@@ -75,7 +79,7 @@ import {
 } from '@/lib/puzzlePoints'
 import { OPENING_LESSONS, countGamesReachingLine, getOpeningLesson } from '@/lib/openingTheory'
 import { ENDGAME_LESSONS, getEndgameLesson } from '@/lib/endgameTheory'
-import { findGamesReachingMaterial } from '@/lib/endgameGames'
+import { findGamesReachingMaterial, PIECES_REACHED_VERSION } from '@/lib/endgameGames'
 import { POSITION_LESSONS, getPositionLesson } from '@/lib/positionTheory'
 import {
   buildPositions,
@@ -181,6 +185,7 @@ import type {
 // actions that need them.
 const cachedListAllGames = cache(() => getRepository().listAllGames())
 const cachedListAllGameAnalyses = cache(() => getRepository().listAllGameAnalyses())
+const cachedAnalysisHeads = cache(() => getRepository().listAnalysisHeads())
 
 // Sync keeps every variant: engine features need standard rules, opening
 // features also need the standard starting position. Stats skip "not me" games.
@@ -193,6 +198,45 @@ const cachedFamilyLabels = cache(async () => openingFamilyLabels(await cachedMyS
 const cachedStandardStartGames = cache(async () =>
   (await cachedListAllGames()).filter((g) => g.isMine && startsFromStandardPosition(g)),
 )
+
+/**
+ * Each analyzed standard game's `AnalysisSummary`, so lists never download every `evals`
+ * (#568). Stored ones still matching their analysis are used; the rest are computed from just
+ * their analyses and stored, a storage error only logging.
+ */
+const cachedAnalysisSummaries = cache(async (): Promise<Map<string, AnalysisSummary>> => {
+  const repo = getRepository()
+  const [games, heads, stored] = await Promise.all([
+    cachedStandardGames(),
+    cachedAnalysisHeads(),
+    repo.listAnalysisSummaries(),
+  ])
+  const analyzedAt = new Map(heads.map((h) => [h.gameId, h.analyzedAt]))
+  const storedById = new Map(stored.map((summary) => [summary.gameId, summary]))
+  const summaries = new Map<string, AnalysisSummary>()
+  const stale = new Map<string, Game>()
+  for (const game of games) {
+    const at = analyzedAt.get(game.id)
+    if (at === undefined || !game.movesSan) continue
+    const summary = storedById.get(game.id)
+    if (summary && isSummaryFresh(summary, game, at)) summaries.set(game.id, summary)
+    else stale.set(game.id, game)
+  }
+  if (stale.size > 0) {
+    const computed = (await repo.getGameAnalyses([...stale.keys()])).map((analysis) =>
+      summarizeAnalysis(stale.get(analysis.gameId)!, analysis),
+    )
+    for (const summary of computed) summaries.set(summary.gameId, summary)
+    await repo.upsertAnalysisSummaries(computed).catch((err) => console.error(err))
+  }
+  return summaries
+})
+
+/** `gameIds`' analyses by game id; only these games' `evals` are read. */
+async function analysesByGameIdOf(gameIds: string[]): Promise<Map<string, GameAnalysis>> {
+  const analyses = await getRepository().getGameAnalyses(gameIds)
+  return new Map(analyses.map((a) => [a.gameId, a]))
+}
 
 // A malformed or repeated `?from=`/`?to=` is ignored rather than filtering out every game.
 function dayBound(value: unknown, toSeconds: (date: string) => number): number | undefined {
@@ -252,8 +296,44 @@ export async function getLessonGameStats(moves: string[]): Promise<LessonGameSta
 }
 
 // Each game's `piecesReached()`. Games are insert-only (a refreshed Lichess game changes its key),
-// so entries stay valid for the server's lifetime.
+// so entries stay valid for the server's lifetime. Seeded from `game_material`, where new entries
+// are stored too, so a new server instance doesn't replay every game (#568).
 const endgameGamesMemo = new Map<string, Map<string, number>>()
+let endgameGamesMemoSeeded: Promise<void> | null = null
+
+/** Runs `compute` over `endgameGamesMemo`, seeded once per server from storage, and stores the
+ *  entries it adds. A storage error only logs: the memo works without it. */
+async function withEndgameGamesMemo<T>(
+  compute: (memo: Map<string, Map<string, number>>) => T,
+): Promise<T> {
+  const repo = getRepository()
+  endgameGamesMemoSeeded ??= repo
+    .listGameMaterial(PIECES_REACHED_VERSION)
+    .then((rows) => {
+      for (const row of rows) endgameGamesMemo.set(`${row.gameId}:${row.movesCount}`, row.reached)
+    })
+    .catch((err) => {
+      console.error(err)
+      endgameGamesMemoSeeded = null
+    })
+  await endgameGamesMemoSeeded
+  const before = new Set(endgameGamesMemo.keys())
+  const result = compute(endgameGamesMemo)
+  const added = [...endgameGamesMemo].filter(([key]) => !before.has(key))
+  if (added.length > 0) {
+    await repo
+      .upsertGameMaterial(
+        PIECES_REACHED_VERSION,
+        added.map(([key, reached]) => {
+          // `${id}:${moves}`, and an id can hold a colon itself.
+          const split = key.lastIndexOf(':')
+          return { gameId: key.slice(0, split), movesCount: Number(key.slice(split + 1)), reached }
+        }),
+      )
+      .catch((err) => console.error(err))
+  }
+  return result
+}
 
 // Each game's blunder reasons, phases and positions, keyed by its analysis; see BlunderFactsMemo.
 const blunderFactsMemo: BlunderFactsMemo = new Map()
@@ -263,27 +343,28 @@ export async function getLessonEndgameGames(slug: string): Promise<LessonEndgame
   const lesson =
     typeof slug === 'string' ? (getEndgameLesson(slug) ?? getPositionLesson(slug)) : undefined
   if (!lesson) return null
-  return findGamesReachingMaterial(
-    await cachedMyStandardGames(),
-    lesson.initialFen,
-    endgameGamesMemo,
-  )
+  const games = await cachedMyStandardGames()
+  return withEndgameGamesMemo((memo) => findGamesReachingMaterial(games, lesson.initialFen, memo))
 }
 
 export async function getBlunderStats(filters?: {
   from?: string
   to?: string
 }): Promise<BlunderStats> {
-  const [allGames, analyses, familyLabels] = await Promise.all([
+  const [allGames, accuracyById, familyLabels] = await Promise.all([
     cachedMyStandardGames(),
-    cachedListAllGameAnalyses(),
+    getGameAccuracyById(),
     cachedFamilyLabels(),
   ])
   const games = filterByDateRange(allGames, filters)
-  const analysesByGameId = new Map(analyses.map((a) => [a.gameId, a]))
+  // A range reads only its games' analyses; all time reads them all in one query.
+  const analysesByGameId =
+    games.length < allGames.length
+      ? await analysesByGameIdOf(games.map((g) => g.id))
+      : new Map((await cachedListAllGameAnalyses()).map((a) => [a.gameId, a]))
   return {
     ...buildBlunderStats(games, analysesByGameId, undefined, familyLabels, blunderFactsMemo),
-    trend: buildAccuracyTrend(games, analysesByGameId),
+    trend: buildAccuracyTrend(games, accuracyById),
     thrownWins: findThrownWins(games, analysesByGameId),
   }
 }
@@ -1087,8 +1168,8 @@ export async function saveGameAnalysis(
 }
 
 export async function getUnanalyzedGames(): Promise<UnanalyzedGame[]> {
-  const [games, analyses] = await Promise.all([cachedStandardGames(), cachedListAllGameAnalyses()])
-  const analyzedIds = new Set(analyses.map((a) => a.gameId))
+  const [games, heads] = await Promise.all([cachedStandardGames(), cachedAnalysisHeads()])
+  const analyzedIds = new Set(heads.map((h) => h.gameId))
 
   // Newest first; `filter()` copies, so sorting can't mutate the cache.
   return games
@@ -1107,11 +1188,14 @@ export async function getUnanalyzedGames(): Promise<UnanalyzedGame[]> {
 
 /** Own-side accuracy and mistake/blunder counts per analyzed game. */
 export async function getGameAccuracyById(): Promise<Record<string, GameAccuracy>> {
-  const [games, analyses] = await Promise.all([
-    cachedMyStandardGames(),
-    cachedListAllGameAnalyses(),
-  ])
-  return accuracyById(games, analyses)
+  const [games, summaries] = await Promise.all([cachedMyStandardGames(), cachedAnalysisSummaries()])
+  const result: Record<string, GameAccuracy> = {}
+  for (const game of games) {
+    const summary = summaries.get(game.id)
+    const accuracy = summary && summaryAccuracy(summary)
+    if (accuracy) result[game.id] = accuracy
+  }
+  return result
 }
 
 /** The same for practice games, which every stat (so the call above) leaves out. */
@@ -1122,7 +1206,7 @@ export async function getPracticeAccuracyById(
   const repo = getRepository()
   const [games, analyses] = await Promise.all([
     Promise.all(gameIds.map((id) => repo.getGame(id))),
-    cachedListAllGameAnalyses(),
+    repo.getGameAnalyses(gameIds),
   ])
   return accuracyById(
     games.filter((g): g is Game => g?.archiveYm === 'practice'),
@@ -1152,13 +1236,13 @@ function accuracyById(games: Game[], analyses: GameAnalysis[]): Record<string, G
 /** Adds new drill candidates and prunes stale cards; every deck read goes through it. */
 async function reconcileDrillCards() {
   const repo = getRepository()
-  const [games, standardStartGames, whiteNodes, blackNodes, analyses, existingCards] =
+  const [games, standardStartGames, whiteNodes, blackNodes, summaries, existingCards] =
     await Promise.all([
       cachedMyStandardGames(),
       cachedStandardStartGames(),
       repo.listRepertoireNodes('white'),
       repo.listRepertoireNodes('black'),
-      cachedListAllGameAnalyses(),
+      cachedAnalysisSummaries(),
       repo.listDrillCards(),
     ])
 
@@ -1167,13 +1251,10 @@ async function reconcileDrillCards() {
     ['white', whiteNodes],
     ['black', blackNodes],
   ])
-  const analysesByGameId = new Map(analyses.map((a) => [a.gameId, a]))
 
   const candidates: DrillCandidate[] = [
     ...findDeviationCandidates(standardStartGames, repertoireByColor, existingCards),
-    ...findBlunderCandidates(games, analysesByGameId),
-    ...findPunishCandidates(games, analysesByGameId),
-    ...findMissedMateCandidates(games, analysesByGameId),
+    ...summaryDrillCandidates(games, summaries),
   ]
   const now = new Date()
   const { live: liveCards, stale, added } = reconcileDrillDeck(existingCards, candidates, now)
@@ -1183,7 +1264,7 @@ async function reconcileDrillCards() {
     ...added.map((c) => repo.upsertDrillCard(c)),
   ])
 
-  return { liveCards, gamesById, repertoireByColor, analysesByGameId, now }
+  return { liveCards, gamesById, repertoireByColor, now }
 }
 
 /**
@@ -1198,8 +1279,7 @@ export async function getDrillDeck(filters?: {
   totalCards: number
   dueCount: number
 }> {
-  const { liveCards, gamesById, repertoireByColor, analysesByGameId, now } =
-    await reconcileDrillCards()
+  const { liveCards, gamesById, repertoireByColor, now } = await reconcileDrillCards()
 
   const familyLabels = await cachedFamilyLabels()
   const openingOf = (gameId: string) => {
@@ -1209,6 +1289,7 @@ export async function getDrillDeck(filters?: {
   const filteredDue = dueDrillCards(liveCards, now, filters, openingOf)
   const sessionSize = getSessionSize((await cookies()).get('blitzr-drill-session-size')?.value)
   const sessionCards = selectSessionCards(filteredDue, sessionSize)
+  const analysesByGameId = await analysesByGameIdOf(sessionCards.map((c) => c.gameId))
 
   const rawPrompts = sessionCards
     .map((card) => {
@@ -1360,7 +1441,7 @@ export async function getTodaySummary(): Promise<{
   const repo = getRepository()
   const [
     allGames,
-    { liveCards, gamesById, repertoireByColor, analysesByGameId, now },
+    { liveCards, gamesById, repertoireByColor, now },
     unanalyzed,
     games,
     standardStartGames,
@@ -1390,6 +1471,11 @@ export async function getTodaySummary(): Promise<{
   const newestFirst = [...games].sort((a, b) => b.endTime - a.endTime)
   const since = now.getTime() / 1000 - 7 * 24 * 60 * 60
   const recentGames = newestFirst.filter((g) => g.endTime >= since)
+  // Only this week's evals and the last game's: everything else reads stored summaries.
+  const [analysesByGameId, accuracyById] = await Promise.all([
+    analysesByGameIdOf([...recentGames, ...newestFirst.slice(0, 1)].map((g) => g.id)),
+    getGameAccuracyById(),
+  ])
 
   const familyLabels = await cachedFamilyLabels()
   const recentStats = buildBlunderStats(
@@ -1408,10 +1494,12 @@ export async function getTodaySummary(): Promise<{
   )
   // From every own game, not just this week's: endgames are rarer than openings.
   const suggestedEndgame = suggestEndgameLesson(
-    [...ENDGAME_LESSONS, ...POSITION_LESSONS].map((lesson) => ({
-      lesson,
-      games: findGamesReachingMaterial(games, lesson.initialFen, endgameGamesMemo).games,
-    })),
+    await withEndgameGamesMemo((memo) =>
+      [...ENDGAME_LESSONS, ...POSITION_LESSONS].map((lesson) => ({
+        lesson,
+        games: findGamesReachingMaterial(games, lesson.initialFen, memo).games,
+      })),
+    ),
     lessonProgress,
   )
   const weakSpot = worstOpening
@@ -1445,7 +1533,7 @@ export async function getTodaySummary(): Promise<{
       week: drillWeek(reviewDays, now),
     },
     unanalyzedGames: unanalyzed.length,
-    accuracy: recentAccuracy(buildAccuracyTrend(games, analysesByGameId), now),
+    accuracy: recentAccuracy(buildAccuracyTrend(games, accuracyById), now),
     results: recentResults(games, now),
     ratingGaps: scoreByRatingGap(games),
     afterLoss: scoreAfterLoss(games),

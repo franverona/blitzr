@@ -1,29 +1,24 @@
 import { formatDate } from './dates'
 import { getStrings } from './i18n/strings'
-import { summarizeMoveQuality } from './moveQuality'
-import type { AccuracyTrendPoint, Game, GameAnalysis } from './types'
+import type { AccuracyTrendPoint, Game, GameAccuracy } from './types'
 
-/** Own-side accuracy per analyzed game, oldest first. */
+/** Own-side accuracy per analyzed game (`accuracyById`, as `getGameAccuracyById()` gives it),
+ *  oldest first. */
 export function buildAccuracyTrend(
   games: Game[],
-  analysesByGameId: Map<string, GameAnalysis>,
+  accuracyById: Record<string, GameAccuracy>,
 ): AccuracyTrendPoint[] {
   const points: AccuracyTrendPoint[] = []
 
   for (const game of games) {
-    if (!game.movesSan) continue
-    const analysis = analysesByGameId.get(game.id)
-    if (!analysis) continue
-
-    const summary = summarizeMoveQuality(analysis.evals, game.movesSan, game.initialFen)
-    const mine = game.myColor === 'white' ? summary.white : summary.black
-    if (mine.accuracy === null) continue
+    const accuracy = accuracyById[game.id]
+    if (!accuracy) continue
     const opponent = game.myColor === 'white' ? game.blackUsername : game.whiteUsername
 
     points.push({
       gameId: game.id,
       endTime: game.endTime,
-      accuracy: mine.accuracy,
+      accuracy: accuracy.accuracy,
       gameLabel: getStrings().common.vsOpponent(opponent, formatDate(game.endTime)),
     })
   }

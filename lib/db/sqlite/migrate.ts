@@ -326,6 +326,30 @@ async function runMigrations(db: Kysely<DbSchema>): Promise<void> {
     db,
   )
 
+  // Stored per-game facts, filled lazily on read (app/actions.ts): rows are checked against
+  // their source, so a stale one is just recomputed.
+  await sql`
+    CREATE TABLE IF NOT EXISTS analysis_summaries (
+      game_id TEXT PRIMARY KEY REFERENCES game_analysis(game_id) ON DELETE CASCADE,
+      analyzed_at TEXT NOT NULL,
+      moves_count INTEGER NOT NULL,
+      my_color TEXT NOT NULL,
+      version INTEGER NOT NULL,
+      accuracy REAL,
+      mistakes INTEGER NOT NULL,
+      blunders INTEGER NOT NULL,
+      drill_plies TEXT NOT NULL
+    )
+  `.execute(db)
+  await sql`
+    CREATE TABLE IF NOT EXISTS game_material (
+      game_id TEXT PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+      moves_count INTEGER NOT NULL,
+      version INTEGER NOT NULL,
+      reached TEXT NOT NULL
+    )
+  `.execute(db)
+
   // Variants stopped being supported; ones synced before go, their analysis and cards cascading.
   const variants = await sql`SELECT 1 FROM games WHERE rules <> 'chess' LIMIT 1`.execute(db)
   if (variants.rows.length > 0) await alter(sql`DELETE FROM games WHERE rules <> 'chess'`)
