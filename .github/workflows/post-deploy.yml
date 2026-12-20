@@ -1,0 +1,47 @@
+name: post-deploy
+
+# Vercel reports each deployment to GitHub. Once production is live, check it fails closed for a
+# logged-out visitor: CI's "Smoke test (hosted)" covers a local server, this the live site.
+on: deployment_status
+
+permissions: {}
+
+jobs:
+  logged-out:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://blitzr.franverona.com
+      DEPLOYMENT_URL: ${{ github.event.deployment_status.environment_url }}
+    steps:
+      - name: Logged-out checks
+        run: |
+          # Prints "<status> <Location>"; 000 when the request doesn't complete.
+          hit() { curl -sS -o /dev/null --max-time 20 -w '%{http_code} %header{location}' "$@" || true; }
+          expect() {
+            got=$(hit "${@:2}")
+            [ "$got" = "$1" ] || { echo "::error::${*:2}: expected '$1', got '$got'"; exit 1; }
+          }
+          expect '303 /login' "$SITE/games"
+          expect '401 ' -X POST -H 'Next-Action: x' "$SITE/games"
+          expect '200 ' "$SITE/login"
+
+          # The deployment's own *.vercel.app URL: Vercel's deployment protection (401) or the
+          # host allowlist (403).
+          status=$(hit "$DEPLOYMENT_URL/games" | cut -d' ' -f1)
+          case "$status" in
+            401 | 403) ;;
+            *) echo "::error::$DEPLOYMENT_URL answered $status"; exit 1 ;;
+          esac
+
+          # Loopback skips the login, so a spoofed Host: localhost must never reach the app.
+          ip=$(getent ahostsv4 blitzr.franverona.com | awk 'NR == 1 { print $1 }')
+          for args in "-H Host:localhost $SITE/games" \
+            "-k --resolve localhost:443:$ip https://localhost/games"; do
+            status=$(hit $args | cut -d' ' -f1)
+            case "$status" in
+              200 | 3*) echo "::error::spoofed Host ($args) answered $status"; exit 1 ;;
+              *) echo "spoofed Host ($args): $status" ;;
+            esac
+          done
