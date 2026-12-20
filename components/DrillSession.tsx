@@ -708,7 +708,6 @@ function DrillDeck({
             />
             {s.drill.autoAdvance}
           </label>
-          {/* Keyboard shortcuts mean nothing on a touch screen. */}
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-zinc-600 dark:text-zinc-400 pointer-coarse:hidden">
             <span className="flex items-center gap-1">
               <kbd className={KBD_CLASS}>{s.drill.keySpace}</kbd>

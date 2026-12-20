@@ -47,7 +47,6 @@ const TIME_CLASS_COLORS: Record<string, string> = {
   coach: 'text-fuchsia-600 dark:text-fuchsia-400',
 }
 
-/** What a row and a card both show, derived once from the game. */
 function rowFacts(game: Game) {
   const s = getStrings()
   const coachElo = coachRating(game)
@@ -227,8 +226,6 @@ export function GameRow({
   )
 }
 
-/** A game as a two-line card, for phones, where the table's nine columns don't fit. It leaves
- *  out how the game ended, which would wrap the second line. */
 export function GameCard({
   game,
   accuracy,

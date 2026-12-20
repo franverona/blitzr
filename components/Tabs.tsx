@@ -30,7 +30,6 @@ export function Tabs<T extends string>({
   const listRef = useRef<HTMLDivElement>(null)
   const tabId = (id: T) => `${baseId}-tab-${id}`
   const panelId = `${baseId}-panel`
-  // A strip with more tabs to its right fades out there, so the cut-off tab reads as scrollable.
   const [moreRight, setMoreRight] = useState(false)
 
   function measure() {

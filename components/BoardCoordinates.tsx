@@ -3,7 +3,7 @@ const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1']
 
 /** Rank/file labels in a gutter outside the board (instead of
  *  react-chessboard's `showNotation`). A sibling stretched alongside, like
- *  `EvalBar`, needs `mb-5 sm:mb-7` when `show` is on (a narrower gutter on phones). */
+ *  `EvalBar`, needs `mb-5 sm:mb-7` when `show` is on. */
 export function BoardCoordinates({
   show,
   orientation = 'white',

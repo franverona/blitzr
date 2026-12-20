@@ -196,14 +196,12 @@ export function GameSearchForm({
         className="w-80"
         bodyClassName="gap-5 p-5"
       >
-        {/* Phones only: wider screens sort by the table's column headers. */}
         <div className="md:hidden">
           <FilterField label={s.gamesPage.sortBy}>
             <Select
               value={`${sort?.sort ?? 'date'}:${sort?.dir ?? 'desc'}`}
               onChange={(e) => {
                 const [col, dir] = e.target.value.split(':')
-                // The default sort stays out of the URL, as the page's own links do.
                 navigate(
                   col === 'date' && dir === 'desc' ? { sort: '', dir: '' } : { sort: col, dir },
                 )

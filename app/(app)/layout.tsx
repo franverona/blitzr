@@ -129,13 +129,11 @@ export default async function AppLayout({ children }: Readonly<{ children: React
                   initialCollapsed={sidebarCollapsed}
                   showLogout={hosted}
                 />
-                {/* Below md the tab bar covers main's bottom: 3.5rem bar + 1rem of space. */}
                 <main
                   id="main-scroll"
                   className="min-w-0 flex-1 overflow-y-auto px-3 pt-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-6"
                 >
                   <div className="mx-auto max-w-7xl">
-                    {/* Phones have no sidebar logo; this scrolls away rather than taking a fixed bar's height. */}
                     <Link
                       href="/"
                       className="mb-3 flex w-fit items-center gap-2 font-semibold tracking-tight md:hidden"

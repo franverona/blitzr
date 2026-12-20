@@ -21,7 +21,6 @@ export interface SidebarAccount {
   profileUrl: string
 }
 
-// md+ only: phones get MobileTabBar instead.
 export function Sidebar({
   accounts,
   initialCollapsed,

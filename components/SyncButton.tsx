@@ -22,7 +22,6 @@ export function SyncButton() {
       ) : isPending ? (
         s.sync.syncing
       ) : (
-        // Icon-only on phones, so the Games header's buttons share one row.
         <span className="sr-only sm:not-sr-only">{s.sync.button}</span>
       )}
     </button>

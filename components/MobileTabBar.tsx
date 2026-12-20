@@ -22,8 +22,6 @@ const TAB_CLASS =
 const SHEET_ROW_CLASS =
   'flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800'
 
-/** Phones' navigation (below md, where the sidebar is hidden): the first sections of the sidebar
- *  layout as tabs, and everything else in a "More" sheet. */
 export function MobileTabBar({
   accounts,
   showLogout,
@@ -119,7 +117,6 @@ export function MobileTabBar({
         className="overflow-y-auto md:hidden"
         bodyClassName="gap-3 p-4"
       >
-        {/* A tapped link closes the sheet, even one to the page already open. */}
         <div
           className="flex flex-col gap-3"
           onClick={(e) => {

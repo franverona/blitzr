@@ -108,7 +108,6 @@ export function GameList({
 
   return (
     <>
-      {/* Phones get cards: the table's nine columns would scroll sideways. */}
       <div className="flex flex-col gap-2 md:hidden">
         {selecting && (
           <button

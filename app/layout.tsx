@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   // Pre-hydration fallback; globals.css sets color-scheme per theme.
   colorScheme: 'light dark',
-  // Without it, env(safe-area-inset-*) is always 0, so the tab bar would sit under an iPhone's home bar.
+  // Else env(safe-area-inset-*) is always 0.
   viewportFit: 'cover',
 }
 

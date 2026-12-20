@@ -52,8 +52,7 @@ export function BoardView({
   /** Content below the move list. Keep it short — the move list fills the
    *  remaining height. */
   sidebarExtra?: React.ReactNode
-  /** `BoardNavControls`, just above `sidebarExtra`. Below lg it sticks to the bottom of the
-   *  screen, so stepping through moves never means scrolling the board away. */
+  /** `BoardNavControls`; sticks to the screen's bottom below lg. */
   navControls?: React.ReactNode
   /** Content above the move list. */
   sidebarTop?: React.ReactNode
@@ -442,9 +441,7 @@ export function BoardView({
           mainSidebar
         )}
         {navControls && (
-          // Sticky needs this to be a direct child of the long sidebar column. Its offset starts
-          // inside <main>'s bottom padding (1rem above the tab bar below md, pb-6 above), hence
-          // negative; lg:-mb-1 keeps lg's gap to sidebarExtra at gap-3.
+          // Negative offsets: sticky measures from inside <main>'s bottom padding.
           <div className="sticky -bottom-4 z-10 -mx-3 shrink-0 border-t border-zinc-300 bg-zinc-100 px-3 py-2 sm:-mx-6 sm:px-6 md:-bottom-6 lg:static lg:mx-0 lg:-mb-1 lg:border-0 lg:bg-transparent lg:p-0 dark:border-zinc-800 dark:bg-zinc-950 lg:dark:bg-transparent">
             {navControls}
           </div>
