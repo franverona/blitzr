@@ -128,7 +128,8 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   sidebar there, so `BoardView`'s `navControls` slot (`BoardNavControls`) sticks to the bottom of
   the screen below `lg`; its negative offsets start inside `<main>`'s bottom padding. `/games` shows
   `GameCard`s below `md` instead of the table, and sorts from the filters panel. Hide keyboard hints
-  on touch with `pointer-coarse:hidden`.
+  on touch with `pointer-coarse:hidden`. Toasts sit top-center there, clear of both bars.
+  `viewport-fit=cover` means safe-area insets are ours to pad: `<body>`'s sides, the bottom bars.
 - **Shared UI before new class strings:** `PageHeader`, `Dialog`, `Badge`, `Card` /
   `SectionLabel`, `TableShell`, `IconButton`, `ErrorText`, `Spinner`, `Select`, `Tabs`
   (`orientation="vertical"` for a side rail, as on `/settings`), `FocusRow`, and the helpers in `components/styles.ts`. Toasts: pass an `id` so a newer one from the same source replaces the last.
