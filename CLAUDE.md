@@ -27,7 +27,8 @@ Built incrementally, one feature or fix at a time — don't scaffold speculative
 binary, and building it would need node-gyp for nothing. `public/stockfish/` comes from our own
 `postinstall` (`scripts/setup-stockfish.mjs`). A new dependency that builds on install needs adding.
 
-Node is 22.18+ (`.nvmrc`, `engines`, the `preinstall` guard). `@types/node` stays on the same
+Node is 22.18+ (`.nvmrc`, `engines`, the `preinstall` guard). `engines` is `^22.18.0`, not `>=`, or
+Vercel would follow it to the next major. `@types/node` stays on the same
 major, so tsc rejects APIs Node 22 lacks; Dependabot ignores its majors. CI's `node-floor` job runs
 on exactly 22.18.0, since `.nvmrc` tracks the newest 22.x. Bump all of them together.
 
@@ -41,7 +42,8 @@ on exactly 22.18.0, since `.nvmrc` tracks the newest 22.x. Bump all of them toge
 - `proxy.ts` — 403 unless `Host` is loopback or in `BLITZR_ALLOWED_HOSTS`; the login for the
   latter; per-request CSP nonce; redirects `/` to the first sidebar section.
 - `app/layout.tsx` holds only `<html>`/`<body>`, fonts and the theme; the app shell (providers,
-  sidebar, onboarding) is `app/(app)/layout.tsx`, over every page but `/login`. Unmatched URLs hit
+  sidebar, onboarding) is `app/(app)/layout.tsx`, over every page but `/login`. It's
+  `force-dynamic`, so `next build` never renders a page against the database (hosted, Turso). Unmatched URLs hit
   `app/(app)/[...missing]` so their 404 keeps the shell.
 - `instrumentation.ts` — runs once at server start: warms the Chess.com avatar
   (`lib/chesscom/CLAUDE.md`).

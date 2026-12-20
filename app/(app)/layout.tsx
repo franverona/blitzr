@@ -25,6 +25,10 @@ import {
   getTrainingOrientation,
 } from '@/lib/theme'
 
+// Every page here reads the database: without this, `next build` renders each one against it (and
+// Chess.com) before finding out it's dynamic, hanging the build on a slow or remote database.
+export const dynamic = 'force-dynamic'
+
 export default async function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   let username: string | undefined
   let lichessUsername: string | undefined
