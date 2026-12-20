@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildAccuracyTrend, recentAccuracy, rollingAverageAccuracy } from '@/lib/accuracyTrend'
-import type { AccuracyTrendPoint, Game, GameAnalysis, PositionEval } from '@/lib/types'
-
-function cp(value: number): PositionEval {
-  return { cp: value, mate: null, bestMove: null }
-}
+import type { AccuracyTrendPoint, Game, GameAccuracy } from '@/lib/types'
 
 function makeGame(overrides: Partial<Game>): Game {
   return {
@@ -38,50 +34,33 @@ function makeGame(overrides: Partial<Game>): Game {
   }
 }
 
-function makeAnalysis(gameId: string, evals: PositionEval[]): GameAnalysis {
-  return { gameId, evals, analyzedAt: '' }
-}
-
 function point(overrides: Partial<AccuracyTrendPoint>): AccuracyTrendPoint {
   return { gameId: 'g', endTime: 0, accuracy: 100, gameLabel: '', ...overrides }
 }
 
+function accuracy(value: number): GameAccuracy {
+  return { accuracy: value, mistakes: 0, blunders: 0 }
+}
+
 describe('buildAccuracyTrend', () => {
   it('sorts by endTime oldest first regardless of input order', () => {
-    const newer = makeGame({ endTime: 200, movesSan: ['e4'] })
-    const older = makeGame({ endTime: 100, movesSan: ['e4'] })
-    const analyses = new Map([
-      [newer.id, makeAnalysis(newer.id, [cp(0), cp(0)])],
-      [older.id, makeAnalysis(older.id, [cp(0), cp(0)])],
+    const newer = makeGame({ endTime: 200 })
+    const older = makeGame({ endTime: 100 })
+    const trend = buildAccuracyTrend([newer, older], {
+      [newer.id]: accuracy(90),
+      [older.id]: accuracy(80),
+    })
+    expect(trend.map((p) => [p.gameId, p.accuracy])).toEqual([
+      [older.id, 80],
+      [newer.id, 90],
     ])
-
-    const trend = buildAccuracyTrend([newer, older], analyses)
-    expect(trend.map((p) => p.gameId)).toEqual([older.id, newer.id])
   })
 
-  it('picks the accuracy for the account’s own color', () => {
-    const asBlack = makeGame({ myColor: 'black', movesSan: ['e4', 'Nf6??'] })
-    const analyses = new Map([[asBlack.id, makeAnalysis(asBlack.id, [cp(0), cp(10), cp(300)])]])
-
-    const trend = buildAccuracyTrend([asBlack], analyses)
-    expect(trend).toHaveLength(1)
-    expect(trend[0].accuracy).toBeLessThan(100)
-  })
-
-  it('skips games with no movesSan or no saved analysis', () => {
-    const unparsed = makeGame({ movesSan: null })
-    const unanalyzed = makeGame({ movesSan: ['e4'] })
-    const analyzed = makeGame({ movesSan: ['e4'] })
-    const analyses = new Map([[analyzed.id, makeAnalysis(analyzed.id, [cp(0), cp(0)])]])
-
-    const trend = buildAccuracyTrend([unparsed, unanalyzed, analyzed], analyses)
+  it('skips games without an accuracy', () => {
+    const unanalyzed = makeGame({})
+    const analyzed = makeGame({})
+    const trend = buildAccuracyTrend([unanalyzed, analyzed], { [analyzed.id]: accuracy(70) })
     expect(trend.map((p) => p.gameId)).toEqual([analyzed.id])
-  })
-
-  it('skips a game the user never moved in', () => {
-    const timedOut = makeGame({ myColor: 'black', movesSan: ['e4'] })
-    const analyses = new Map([[timedOut.id, makeAnalysis(timedOut.id, [cp(0), cp(30)])]])
-    expect(buildAccuracyTrend([timedOut], analyses)).toEqual([])
   })
 })
 

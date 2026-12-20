@@ -75,6 +75,27 @@ export interface GameAnalysisTable {
   movetime_ms: number | null
 }
 
+export interface AnalysisSummariesTable {
+  game_id: string
+  analyzed_at: string
+  moves_count: number
+  my_color: string
+  version: number
+  accuracy: number | null
+  mistakes: number
+  blunders: number
+  /** JSON `AnalysisSummary['drillPlies']`. */
+  drill_plies: string
+}
+
+export interface GameMaterialTable {
+  game_id: string
+  moves_count: number
+  version: number
+  /** JSON object of `piecesReached()`'s entries. */
+  reached: string
+}
+
 export interface DrillCardsTable {
   game_id: string
   source_type: string
@@ -169,6 +190,8 @@ export interface DbSchema {
   app_state: AppStateTable
   repertoire_moves: RepertoireMovesTable
   game_analysis: GameAnalysisTable
+  analysis_summaries: AnalysisSummariesTable
+  game_material: GameMaterialTable
   drill_cards: DrillCardsTable
   puzzle_progress: PuzzleProgressTable
   puzzle_reveals: PuzzleRevealsTable

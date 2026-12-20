@@ -84,16 +84,27 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   table. New columns go through `alter()` after a `PRAGMA table_info` check; it backs up the
   database first (once per server process), except on libSQL (`isRemoteDb()`), where `VACUUM INTO`
   is refused and Turso's 24-hour point-in-time restore stands in: **before merging a schema
-  change, run `pnpm backup` by hand** (hosted, the migration runs on the first request after the
-  deploy; `pnpm backup` reads Turso when `TURSO_DATABASE_URL` is set). `getRepository()` keeps its instance on `globalThis`
+  change, run `pnpm backup:hosted` by hand** (hosted, the migration runs on the first request after
+  the deploy; `pnpm backup` reads Turso when `TURSO_DATABASE_URL` is set, which `backup:hosted`
+  sets from `.env.backup`). `getRepository()` keeps its instance on `globalThis`
   but replaces one from an older class, so hot reloads of the repository take effect.
 - **Backups on libSQL** (Settings → Data's export, `pnpm backup` with `TURSO_DATABASE_URL`) go
   through `copyLibsqlDatabase()` (`lib/db/sqlite/libsqlCopy.ts`): one read transaction (so a
   read-only token works), rows paged under sqld's 10 MB response cap, written with `node:sqlite`
   (`better-sqlite3` is never loaded hosted) from an `intMode: 'bigint'` client, since
   `node:sqlite` binds every JS number as REAL. The export is gzipped (Vercel's 4.5 MB response
-  cap) and un-gzipped by `BackupButton`. The Mac's daily pull reads a read-only token from
-  `.env.backup`, never `.env.local` (README, Backups).
+  cap) and un-gzipped by `BackupButton`. The Mac's daily pull (`pnpm backup:hosted`) reads a
+  read-only token from `.env.backup`, never `.env.local` (README, Backups).
+- **Stored per-game facts (#568):** hosted, reading every `game_analysis.evals` (~5 MB) from Turso
+  made each list slow, and Vercel restarts servers often, so in-memory memos start empty. So
+  `analysis_summaries` (`lib/analysisSummary.ts`: own accuracy, mistakes, blunders and drill
+  candidate plies per analysis) and `game_material` (`piecesReached()`) are tables, filled lazily
+  on read in `app/actions.ts` (`cachedAnalysisSummaries()`, `withEndgameGamesMemo()`), never by a
+  write path. A summary is used only while its `analyzedAt`, move count, color and version match;
+  a stale one is recomputed from just its analysis. **Bump `ANALYSIS_SUMMARY_VERSION` or
+  `PIECES_REACHED_VERSION`** when what they store changes meaning. Lists read summaries; only the
+  evals a page shows are fetched (`getGameAnalyses(ids)`): the drill session's cards, Today's week
+  and last game, a `/blunders` range. `/symbols` and all-time `/blunders` still read them all.
 - **Backups are pruned** per kind by `pruneBackups()` (`lib/backups.ts`): after writing one, the
   migration, `pnpm backup` and an account change or pasted-game removal keep the newest
   `BLITZR_BACKUPS_KEEP` (default 10, `0` keeps all) of `pre-migration-*`, `blitzr-*` and
@@ -262,7 +273,8 @@ account exists, returning the site's own casing (#569).
 - Building positions replays the game, so per-phase stats run only in the game page, not
   across every game on `/blunders` (#304). An endgame lesson's "your games" line and Today's endgame
   suggestion do replay games, so `findGamesReachingMaterial()` prunes by final material and
-  `app/actions.ts` memoizes each game's `piecesReached()` for the server's lifetime. Likewise
+  `app/actions.ts` memoizes each game's `piecesReached()`, stored in `game_material` (see "Stored
+  per-game facts"). Likewise
   `buildBlunderStats()` takes a `BlunderFactsMemo` (`blunderFactsMemo` there): each of your
   blunders' positions, reason and phase, per game, recomputed when its `analyzedAt`, color or move
   count changes. Replaying was 5 s of all-time `/blunders`' 5.2 s (#568); a cold server still pays

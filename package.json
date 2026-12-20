@@ -12,6 +12,7 @@
     "build": "node scripts/setup-stockfish.mjs && next build",
     "start": "next start -H 127.0.0.1",
     "backup": "node scripts/backup-db.mjs",
+    "backup:hosted": "node --env-file=.env.backup scripts/backup-db.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint",

@@ -5,6 +5,7 @@ import path from 'path'
 import { Kysely, sql, type ExpressionBuilder } from 'kysely'
 import type {
   AccountsTable,
+  AnalysisSummariesTable,
   DbSchema,
   DrillCardsTable,
   GameAnalysisTable,
@@ -39,6 +40,7 @@ import type {
   VisionSide,
   VisionTimeMode,
 } from '../../types'
+import type { AnalysisSummary } from '../../analysisSummary'
 import { tidyEcoName } from '../../ecoName'
 import type { SortDir } from '../../gameSort'
 import type { SymbolAnswer } from '../../symbols'
@@ -307,6 +309,37 @@ function drillCardToRow(card: DrillCard): DrillCardsTable {
 }
 
 const UPSERT_CHUNK_SIZE = 500
+// Rows of `evals` (a few kB each) per read: sqld caps one response at 10 MB.
+const ANALYSIS_READ_CHUNK_SIZE = 100
+const FACTS_CHUNK_SIZE = 100
+
+function rowToAnalysisSummary(row: AnalysisSummariesTable): AnalysisSummary {
+  return {
+    gameId: row.game_id,
+    analyzedAt: row.analyzed_at,
+    movesCount: row.moves_count,
+    myColor: row.my_color as MyColor,
+    version: row.version,
+    accuracy: row.accuracy,
+    mistakes: row.mistakes,
+    blunders: row.blunders,
+    drillPlies: JSON.parse(row.drill_plies) as AnalysisSummary['drillPlies'],
+  }
+}
+
+function analysisSummaryToRow(summary: AnalysisSummary): AnalysisSummariesTable {
+  return {
+    game_id: summary.gameId,
+    analyzed_at: summary.analyzedAt,
+    moves_count: summary.movesCount,
+    my_color: summary.myColor,
+    version: summary.version,
+    accuracy: summary.accuracy,
+    mistakes: summary.mistakes,
+    blunders: summary.blunders,
+    drill_plies: JSON.stringify(summary.drillPlies),
+  }
+}
 
 /** `search` is a case-insensitive substring match on the opponent's name or the game's note.
  *  `gameIds` restricts to that id set (the accuracy filter, computed in app
@@ -769,6 +802,103 @@ export class SqliteGameRepository {
     const db = await this.ready()
     const rows = await db.selectFrom('game_analysis').selectAll().execute()
     return rows.map(rowToGameAnalysis)
+  }
+
+  /** Which games have an analysis, and when it was saved, without its `evals`. */
+  async listAnalysisHeads(): Promise<{ gameId: string; analyzedAt: string }[]> {
+    const db = await this.ready()
+    const rows = await db.selectFrom('game_analysis').select(['game_id', 'analyzed_at']).execute()
+    return rows.map((r) => ({ gameId: r.game_id, analyzedAt: r.analyzed_at }))
+  }
+
+  /** The analyses of `gameIds` that exist, in no particular order. */
+  async getGameAnalyses(gameIds: string[]): Promise<GameAnalysis[]> {
+    const db = await this.ready()
+    const ids = [...new Set(gameIds)]
+    const analyses: GameAnalysis[] = []
+    for (let i = 0; i < ids.length; i += ANALYSIS_READ_CHUNK_SIZE) {
+      const rows = await db
+        .selectFrom('game_analysis')
+        .selectAll()
+        .where('game_id', 'in', ids.slice(i, i + ANALYSIS_READ_CHUNK_SIZE))
+        .execute()
+      analyses.push(...rows.map(rowToGameAnalysis))
+    }
+    return analyses
+  }
+
+  async listAnalysisSummaries(): Promise<AnalysisSummary[]> {
+    const db = await this.ready()
+    const rows = await db.selectFrom('analysis_summaries').selectAll().execute()
+    return rows.map(rowToAnalysisSummary)
+  }
+
+  async upsertAnalysisSummaries(summaries: AnalysisSummary[]): Promise<void> {
+    if (summaries.length === 0) return
+    const db = await this.ready()
+    const rows = summaries.map(analysisSummaryToRow)
+    for (let i = 0; i < rows.length; i += FACTS_CHUNK_SIZE) {
+      await db
+        .insertInto('analysis_summaries')
+        .values(rows.slice(i, i + FACTS_CHUNK_SIZE))
+        .onConflict((oc) =>
+          oc.column('game_id').doUpdateSet((eb) => ({
+            analyzed_at: eb.ref('excluded.analyzed_at'),
+            moves_count: eb.ref('excluded.moves_count'),
+            my_color: eb.ref('excluded.my_color'),
+            version: eb.ref('excluded.version'),
+            accuracy: eb.ref('excluded.accuracy'),
+            mistakes: eb.ref('excluded.mistakes'),
+            blunders: eb.ref('excluded.blunders'),
+            drill_plies: eb.ref('excluded.drill_plies'),
+          })),
+        )
+        .execute()
+    }
+  }
+
+  /** Stored `piecesReached()` results of `version`; see `lib/endgameGames.ts`. */
+  async listGameMaterial(
+    version: number,
+  ): Promise<{ gameId: string; movesCount: number; reached: Map<string, number> }[]> {
+    const db = await this.ready()
+    const rows = await db
+      .selectFrom('game_material')
+      .selectAll()
+      .where('version', '=', version)
+      .execute()
+    return rows.map((r) => ({
+      gameId: r.game_id,
+      movesCount: r.moves_count,
+      reached: new Map(Object.entries(JSON.parse(r.reached) as Record<string, number>)),
+    }))
+  }
+
+  async upsertGameMaterial(
+    version: number,
+    entries: { gameId: string; movesCount: number; reached: Map<string, number> }[],
+  ): Promise<void> {
+    if (entries.length === 0) return
+    const db = await this.ready()
+    const rows = entries.map((e) => ({
+      game_id: e.gameId,
+      moves_count: e.movesCount,
+      version,
+      reached: JSON.stringify(Object.fromEntries(e.reached)),
+    }))
+    for (let i = 0; i < rows.length; i += FACTS_CHUNK_SIZE) {
+      await db
+        .insertInto('game_material')
+        .values(rows.slice(i, i + FACTS_CHUNK_SIZE))
+        .onConflict((oc) =>
+          oc.column('game_id').doUpdateSet((eb) => ({
+            moves_count: eb.ref('excluded.moves_count'),
+            version: eb.ref('excluded.version'),
+            reached: eb.ref('excluded.reached'),
+          })),
+        )
+        .execute()
+    }
   }
 
   async listDrillCards(): Promise<DrillCard[]> {
