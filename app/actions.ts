@@ -2,6 +2,8 @@
 
 import fs from 'node:fs/promises'
 import { basename } from 'node:path'
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
 import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { cache } from 'react'
@@ -875,11 +877,13 @@ export async function savePracticeGame(
   return { ok: true, gameId: game.id }
 }
 
+/** Gzipped: hosted, Vercel refuses a response over 4.5 MB, and the database is already larger. */
 export async function exportDatabaseBackup(): Promise<
-  { ok: true; data: Uint8Array<ArrayBuffer> } | { ok: false; error: string }
+  { ok: true; gzipped: Uint8Array<ArrayBuffer> } | { ok: false; error: string }
 > {
   try {
-    return { ok: true, data: await getRepository().exportBackup() }
+    const gzipped = await promisify(gzip)(await getRepository().exportBackup())
+    return { ok: true, gzipped: new Uint8Array(gzipped) }
   } catch (err) {
     console.error(err)
     return { ok: false, error: getStrings().settings.backupFailed }

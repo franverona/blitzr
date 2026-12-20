@@ -116,6 +116,61 @@ are never touched, so rename a backup (e.g. `keep-….db`) to keep it for good. 
 Blitzr, delete `data/blitzr.db-wal` and `data/blitzr.db-shm` if present, and replace
 `data/blitzr.db`.
 
+#### Hosted (Turso)
+
+With `TURSO_DATABASE_URL` set, both copy the libSQL database instead (`VACUUM INTO` doesn't work
+over the network, so it's read table by table in one read transaction, a consistent snapshot).
+Turso's free plan only keeps 24 hours of point-in-time restore, so keep a daily history on your
+own machine:
+
+1. Make a **read-only** token for the database: `turso db tokens create <db> --read-only`. The
+   read-write token lives only in Vercel, so a leak from the laptop can't change the hosted data.
+2. Put it in `.env.backup` at the repo root (gitignored), **not** `.env.local`, which would point
+   `pnpm dev` at the hosted database:
+
+   ```bash
+   TURSO_DATABASE_URL=libsql://<db>-<org>.turso.io
+   TURSO_AUTH_TOKEN=<read-only token>
+   BLITZR_BACKUPS_KEEP=30
+   ```
+
+3. `node --env-file=.env.backup scripts/backup-db.mjs` writes `data/backups/blitzr-<time>.db`, pruned
+   like any `pnpm backup`. Run it daily with a launchd agent,
+   `~/Library/LaunchAgents/com.blitzr.backup.plist` (use your own paths; `which node` gives the
+   first), then `launchctl load ~/Library/LaunchAgents/com.blitzr.backup.plist`:
+
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+   <plist version="1.0">
+   <dict>
+     <key>Label</key><string>com.blitzr.backup</string>
+     <key>WorkingDirectory</key><string>/path/to/blitzr</string>
+     <key>ProgramArguments</key>
+     <array>
+       <string>/path/to/node</string>
+       <string>--env-file=.env.backup</string>
+       <string>scripts/backup-db.mjs</string>
+     </array>
+     <key>StartCalendarInterval</key>
+     <dict><key>Hour</key><integer>3</integer><key>Minute</key><integer>0</integer></dict>
+     <key>StandardOutPath</key><string>/path/to/blitzr/data/backup.log</string>
+     <key>StandardErrorPath</key><string>/path/to/blitzr/data/backup.log</string>
+   </dict>
+   </plist>
+   ```
+
+   A Mac asleep at that time runs it on waking. Not a GitHub Action: a public repo's artifacts
+   can be downloaded by anyone.
+
+To restore, make a new database, point Vercel's `TURSO_DATABASE_URL` (and a new read-write token)
+at it, and redeploy:
+
+- Within 24 hours: `turso db create <new> --from-db <db> --timestamp 2026-12-20T09:00:00Z`.
+- From a backup file: `sqlite3 data/backups/blitzr-<time>.db 'PRAGMA journal_mode=WAL'` (Turso
+  imports only WAL-mode files), then
+  `turso db create <new> --from-file data/backups/blitzr-<time>.db`.
+
 Settings → Data → **Reset puzzle progress** marks every puzzle unsolved, sets your points to 0
 (clearing the points chart) and clears the queue of puzzles whose solution you viewed. Only a backup brings that progress back.
 
@@ -234,8 +289,8 @@ curl -s https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc |
     logs every session out; a session otherwise lasts 30 days.
 - **Database**: `data/blitzr.db` by default. With `TURSO_DATABASE_URL` (and `TURSO_AUTH_TOKEN`)
   set, Blitzr uses that libSQL/Turso database instead, for hosting (#568). There, schema changes
-  make no `pre-migration-*` copy (Turso keeps 24 hours of point-in-time restore), and neither
-  `pnpm backup` nor Settings → Data → **Download backup** can copy it yet (#568, phase 5).
+  make no `pre-migration-*` copy (Turso keeps 24 hours of point-in-time restore); back it up
+  from your machine instead (Backups, [Hosted (Turso)](#hosted-turso)).
 
 ## Contributing
 

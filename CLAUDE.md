@@ -80,8 +80,15 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   database first (once per server process), except on libSQL (`isRemoteDb()`), where `VACUUM INTO`
   is refused and Turso's 24-hour point-in-time restore stands in: **before merging a schema
   change, run `pnpm backup` by hand** (hosted, the migration runs on the first request after the
-  deploy; `pnpm backup` reads Turso from #568's phase 5). `getRepository()` keeps its instance on `globalThis`
+  deploy; `pnpm backup` reads Turso when `TURSO_DATABASE_URL` is set). `getRepository()` keeps its instance on `globalThis`
   but replaces one from an older class, so hot reloads of the repository take effect.
+- **Backups on libSQL** (Settings → Data's export, `pnpm backup` with `TURSO_DATABASE_URL`) go
+  through `copyLibsqlDatabase()` (`lib/db/sqlite/libsqlCopy.ts`): one read transaction (so a
+  read-only token works), rows paged under sqld's 10 MB response cap, written with `node:sqlite`
+  (`better-sqlite3` is never loaded hosted) from an `intMode: 'bigint'` client, since
+  `node:sqlite` binds every JS number as REAL. The export is gzipped (Vercel's 4.5 MB response
+  cap) and un-gzipped by `BackupButton`. The Mac's daily pull reads a read-only token from
+  `.env.backup`, never `.env.local` (README, Backups).
 - **Backups are pruned** per kind by `pruneBackups()` (`lib/backups.ts`): after writing one, the
   migration, `pnpm backup` and an account change or pasted-game removal keep the newest
   `BLITZR_BACKUPS_KEEP` (default 10, `0` keeps all) of `pre-migration-*`, `blitzr-*` and

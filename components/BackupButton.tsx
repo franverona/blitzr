@@ -19,7 +19,10 @@ export function BackupButton() {
         setError(result.error)
         return
       }
-      const url = URL.createObjectURL(new Blob([result.data], { type: 'application/vnd.sqlite3' }))
+      const db = await new Response(
+        new Blob([result.gzipped]).stream().pipeThrough(new DecompressionStream('gzip')),
+      ).blob()
+      const url = URL.createObjectURL(new Blob([db], { type: 'application/vnd.sqlite3' }))
       const link = document.createElement('a')
       link.href = url
       link.download = `blitzr-backup-${new Date().toISOString().slice(0, 10)}.db`

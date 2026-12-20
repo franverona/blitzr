@@ -431,3 +431,21 @@ jobs:
       - run: pnpm exec vitest run __tests__/sqliteRepository.test.ts __tests__/migrate.test.ts --no-file-parallelism
         env:
           BLITZR_TEST_LIBSQL_URL: http://127.0.0.1:8080
+
+      # `pnpm backup` against the server, as the Mac pulls Turso's database (copyLibsqlDatabase()).
+      - name: Backup script (libSQL)
+        env:
+          TURSO_DATABASE_URL: http://127.0.0.1:8080
+        run: |
+          node --input-type=module -e "
+            import { createClient } from '@libsql/client/web'
+            await createClient({ url: process.env.TURSO_DATABASE_URL }).executeMultiple(
+              \"DROP TABLE IF EXISTS backup_smoke; CREATE TABLE backup_smoke (v TEXT); INSERT INTO backup_smoke VALUES ('smoke')\"
+            )
+          "
+          pnpm backup
+          node -e "
+            const [file] = require('fs').readdirSync('data/backups').filter((f) => f.startsWith('blitzr-'))
+            const db = new (require('better-sqlite3'))('data/backups/' + file, { readonly: true })
+            if (!db.prepare(\"SELECT 1 FROM backup_smoke WHERE v = 'smoke'\").get()) process.exit(1)
+          "
