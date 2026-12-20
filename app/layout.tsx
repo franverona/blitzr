@@ -48,7 +48,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     >
       {/* dvh: on phones, h-full can reach behind the browser toolbar, which never hides
           because the page itself doesn't scroll (main does). */}
-      <body className="flex h-dvh overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+      <body className="flex h-dvh overflow-hidden bg-zinc-100 pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
         {children}
       </body>
     </html>

@@ -1,11 +1,30 @@
 'use client'
 
+import { useSyncExternalStore } from 'react'
 import { Toaster as HotToaster, resolveValue, toast } from 'react-hot-toast'
+
+const PHONE_QUERY = '(max-width: 767.98px)'
+
+function subscribePhone(onChange: () => void) {
+  const query = window.matchMedia(PHONE_QUERY)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
 
 /** Mounted once in the root layout; anything calls `toast()` / `toast.error()`. Click dismisses. */
 export function Toaster() {
+  // Phones: at the bottom it would cover the tab bar and the pinned board controls.
+  const phone = useSyncExternalStore(
+    subscribePhone,
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  )
   return (
-    <HotToaster position="bottom-right" toastOptions={{ duration: 4000 }}>
+    <HotToaster
+      position={phone ? 'top-center' : 'bottom-right'}
+      containerStyle={phone ? { top: 'calc(1rem + env(safe-area-inset-top))' } : undefined}
+      toastOptions={{ duration: 4000 }}
+    >
       {(t) => (
         <div
           {...t.ariaProps}

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { getStrings } from '@/lib/i18n/strings'
 import { NAV_HREFS, type NavKey } from '@/lib/sidebar'
 import { BulkAnalysisIndicator } from './BulkAnalysisIndicator'
@@ -34,6 +34,16 @@ export function MobileTabBar({
   const { progress } = useBulkAnalysis()
   const sheetRef = useRef<HTMLDialogElement>(null)
   const s = getStrings()
+
+  // md:hidden only hides an open sheet: still modal, it would leave the sidebar inert.
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 768px)')
+    const close = () => {
+      if (query.matches) sheetRef.current?.close()
+    }
+    query.addEventListener('change', close)
+    return () => query.removeEventListener('change', close)
+  }, [])
 
   const shown = sidebarLayout.filter((item) => !item.hidden).map((item) => item.key)
   const hidden = sidebarLayout.filter((item) => item.hidden).map((item) => item.key)

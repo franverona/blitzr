@@ -131,7 +131,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
                 />
                 <main
                   id="main-scroll"
-                  className="min-w-0 flex-1 overflow-y-auto px-3 pt-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-6"
+                  className="min-w-0 flex-1 overflow-y-auto px-3 pt-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
                 >
                   <div className="mx-auto max-w-7xl">
                     <Link
