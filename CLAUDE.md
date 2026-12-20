@@ -124,7 +124,7 @@ install/runtime and gitignored. `BLITZR_DATA_DIR` moves `data/` (`lib/dataDir.ts
   line. Lesson and puzzle pages likewise put their title and actions atop the sidebar. Button rows
   sharing space with localized labels need `flex-wrap`.
 - **Phones:** below `md` the sidebar is hidden and `MobileTabBar` (fixed at the bottom) takes its
-  place; `<main>` is `px-3` below `sm` and pads its bottom for the bar. Boards stack above their
+  place, with a scroll-away logo row atop `<main>`; `<main>` is `px-3` below `sm` and pads its bottom for the bar. Boards stack above their
   sidebar there, so `BoardView`'s `navControls` slot (`BoardNavControls`) sticks to the bottom of
   the screen below `lg`; its negative offsets start inside `<main>`'s bottom padding. `/games` shows
   `GameCard`s below `md` instead of the table, and sorts from the filters panel. Hide keyboard hints
