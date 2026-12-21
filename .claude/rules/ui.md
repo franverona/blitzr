@@ -35,7 +35,8 @@ below `md` instead of the table, and sorts from the filters panel.
 The game page sets `BoardView`'s `compactOnPhones`: below `md` it shows `MoveStrip` (one row that
 scrolls sideways) in place of the move list, the nav controls right under it, and below them the
 current blunder and toggles opening `sidebarTop` (engine lines) and `sidebarAltTab` (summary). The meta line, note and actions move into
-`GameInfoButton`'s bottom sheet (ⓘ). It's all CSS (`md:hidden` / `hidden md:contents`), not a JS
+`GameInfoButton`'s bottom sheet (ⓘ). A phone-only sheet calls `useCloseAtMd()` (`Dialog.tsx`):
+`md:hidden` only hides an open one, still modal, leaving the page inert. It's all CSS (`md:hidden` / `hidden md:contents`), not a JS
 media query, which would paint the desktop layout first. Lessons don't set it: their explanation
 must stay in view.
 

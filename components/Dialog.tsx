@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, type ComponentProps, type ReactNode } from 'react'
+import { useEffect, useId, type ComponentProps, type ReactNode, type RefObject } from 'react'
 import { getStrings } from '@/lib/i18n/strings'
 
 /**
@@ -83,4 +83,17 @@ export function Dialog({
       )}
     </dialog>
   )
+}
+
+/** Closes a phone-only sheet once the viewport reaches `md`: `md:hidden` only hides an open one,
+ *  still modal, so the page behind it would stay inert. */
+export function useCloseAtMd(ref: RefObject<HTMLDialogElement | null>) {
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 768px)')
+    const close = () => {
+      if (query.matches) ref.current?.close()
+    }
+    query.addEventListener('change', close)
+    return () => query.removeEventListener('change', close)
+  }, [ref])
 }

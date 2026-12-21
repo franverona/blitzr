@@ -18,7 +18,7 @@ import {
   TargetIcon,
   ZapIcon,
 } from '@/components/NavIcons'
-import { formatDateTime } from '@/lib/dates'
+import { daysAgo, formatDateTime } from '@/lib/dates'
 import { getLocale } from '@/lib/i18n/locale'
 import { getStrings } from '@/lib/i18n/strings'
 import { puzzleColorToMove, puzzleKindLabel } from '@/lib/mateProblems'
@@ -544,8 +544,8 @@ function StreakBadge({ streak, week }: { streak: number; week: boolean[] }) {
   const s = getStrings()
   const drilledToday = week.at(-1) === true
   const weekday = {
-    narrow: new Intl.DateTimeFormat(getLocale(), { weekday: 'narrow' }),
-    long: new Intl.DateTimeFormat(getLocale(), { weekday: 'long' }),
+    narrow: new Intl.DateTimeFormat(getLocale(), { weekday: 'narrow', timeZone: 'UTC' }),
+    long: new Intl.DateTimeFormat(getLocale(), { weekday: 'long', timeZone: 'UTC' }),
   }
   return (
     <div className="my-2 flex flex-col items-start gap-2">
@@ -569,8 +569,8 @@ function StreakBadge({ streak, week }: { streak: number; week: boolean[] }) {
       {/* Last 7 days, today on the right. */}
       <span className="flex items-center gap-0.5" title={s.today.streakWeek}>
         {week.map((reviewed, i) => {
-          const day = new Date()
-          day.setDate(day.getDate() - (week.length - 1 - i))
+          // Noon UTC of that local day, read back in UTC by `weekday`.
+          const day = new Date(`${daysAgo(week.length - 1 - i)}T12:00:00Z`)
           return (
             <span
               key={i}

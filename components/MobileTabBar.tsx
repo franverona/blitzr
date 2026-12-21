@@ -2,12 +2,12 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { getStrings } from '@/lib/i18n/strings'
 import { NAV_HREFS, type NavKey } from '@/lib/sidebar'
 import { BulkAnalysisIndicator } from './BulkAnalysisIndicator'
 import { useBulkAnalysis } from './BulkAnalysisProvider'
-import { Dialog } from './Dialog'
+import { Dialog, useCloseAtMd } from './Dialog'
 import { EllipsisIcon, LogOutIcon, SettingsIcon } from './NavIcons'
 import { isLinkActive, NAV_ICONS } from './NavLinks'
 import { PlayerAvatar } from './PlayerAvatar'
@@ -35,15 +35,7 @@ export function MobileTabBar({
   const sheetRef = useRef<HTMLDialogElement>(null)
   const s = getStrings()
 
-  // md:hidden only hides an open sheet: still modal, it would leave the sidebar inert.
-  useEffect(() => {
-    const query = window.matchMedia('(min-width: 768px)')
-    const close = () => {
-      if (query.matches) sheetRef.current?.close()
-    }
-    query.addEventListener('change', close)
-    return () => query.removeEventListener('change', close)
-  }, [])
+  useCloseAtMd(sheetRef)
 
   const shown = sidebarLayout.filter((item) => !item.hidden).map((item) => item.key)
   const hidden = sidebarLayout.filter((item) => item.hidden).map((item) => item.key)

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   drillStreak,
   drillWeek,
@@ -106,6 +106,19 @@ describe('drillStreak', () => {
 
   it('is 0 after a missed day', () => {
     expect(drillStreak([day(2), day(3)], now)).toBe(0)
+  })
+
+  describe('with BLITZR_TIME_ZONE', () => {
+    afterEach(() => vi.unstubAllEnvs())
+
+    it("counts today in that zone, not the server's", () => {
+      vi.stubEnv('BLITZR_TIME_ZONE', 'Europe/Madrid')
+      // 00:30 in Madrid, still the 20th in UTC.
+      const lateNight = new Date(Date.UTC(2026, 11, 20, 23, 30))
+      expect(localDay(lateNight)).toBe('2026-12-21')
+      expect(drillStreak(['2026-12-21', '2026-12-20'], lateNight)).toBe(2)
+      expect(drillWeek(['2026-12-21'], lateNight).at(-1)).toBe(true)
+    })
   })
 })
 

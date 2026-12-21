@@ -45,7 +45,7 @@ paths:
   `analysis_summaries` (`lib/analysisSummary.ts`: own accuracy, mistakes, blunders and drill
   candidate plies per analysis) and `game_material` (`piecesReached()`) are tables, filled lazily
   on read in `app/actions.ts` (`cachedAnalysisSummaries()`, `withEndgameGamesMemo()`), never by a
-  write path. A summary is used only while its `analyzedAt`, move count, color and version match;
+  write path, and stored per chunk of 100, so a fill cut short by a timeout keeps its work. A summary is used only while its `analyzedAt`, move count, color and version match;
   a stale one is recomputed from just its analysis. **Bump `ANALYSIS_SUMMARY_VERSION` or
   `PIECES_REACHED_VERSION`** when what they store changes meaning. Lists read summaries; only the
   evals a page shows are fetched (`getGameAnalyses(ids)`): the drill session's cards, Today's week

@@ -1,3 +1,4 @@
+import { localDay } from './dates'
 import type { MateProblem } from './mateProblems'
 
 export const SOLVE_POINTS_PER_MOVE = 10
@@ -38,8 +39,7 @@ export function cumulativePointsByDay(entries: PuzzlePointsEntry[]): PuzzlePoint
   let total = 0
   for (const entry of entries) {
     total += entry.delta
-    const d = new Date(entry.createdAt)
-    const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+    const key = localDay(new Date(entry.createdAt))
     const last = days.at(-1)
     if (last?.key === key) {
       last.total = total

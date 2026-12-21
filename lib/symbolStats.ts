@@ -1,3 +1,4 @@
+import { daysBetween } from './dates'
 import { SYMBOL_MODES, SYMBOL_SET_SIZES, symbolAnswersFor, type SymbolAnswer } from './symbols'
 import type { SymbolAnswerRow, SymbolFormat, SymbolMode, SymbolRun } from './types'
 
@@ -134,10 +135,6 @@ export function symbolSummary(runs: readonly SymbolRun[], now: Date): SymbolSumm
     (a, c) => (lastPlayed(c) > a ? lastPlayed(c) : a),
     lastPlayed(stats[0]),
   )
-  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-  // Rounded: a day across a DST change isn't 24 hours.
-  const daysSinceLastRun = Math.round(
-    (midnight(now) - midnight(new Date(latest))) / (24 * 60 * 60 * 1000),
-  )
+  const daysSinceLastRun = daysBetween(new Date(latest), now)
   return { daysSinceLastRun, mostPlayed }
 }
