@@ -235,7 +235,8 @@ both free and both blocking rather than billing past a limit.
   in `BLITZR_ALLOWED_HOSTS`, like the deployment's own `*.vercel.app` URLs, are refused, and a
   missing auth variable refuses everything. After each production deploy, the `post-deploy`
   workflow checks the live site as a logged-out visitor: pages redirect to the login, Server
-  Actions get 401, and a spoofed `Host: localhost` never reaches the app.
+  Actions get 401, a spoofed `Host: localhost` never reaches the app, and the Stockfish engine
+  (public without a login, like the login page's assets) is served as `application/wasm`.
 - **Backups**: Turso keeps only 24 hours, so keep your own history (see
   [Hosted (Turso)](#hosted-turso) under Backups). Never put the Turso variables in
   `.env.local`: `pnpm dev` would then run against the hosted database.
@@ -263,7 +264,8 @@ pnpm backup:hosted   # the same from Turso, with .env.backup's read-only token
 
 CI runs these on every PR, after `pnpm audit --prod`, then smoke-tests the built app against a
 seeded database. A second job runs install, the tests and the scripts' imports on Node 22.18.0, the
-oldest supported version.
+oldest supported version. A third reruns the database tests, the smoke test and `pnpm backup`
+against a local libSQL server, as Turso runs hosted.
 
 ```bash
 pnpm format:check

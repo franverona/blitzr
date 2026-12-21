@@ -7,6 +7,7 @@ paths:
   - scripts/setup-stockfish.mjs
   - .github/workflows/ci.yml
   - .github/dependabot.yml
+  - .github/smoke/**
 ---
 
 # Toolchain, dependencies and CI
@@ -27,5 +28,10 @@ paths:
   file a script imports under plain Node, whose type stripping rejects enums, parameter properties
   and imports without `.ts` (all of which tsc allows). The `node-floor` job reruns install, tests
   and those imports on Node 22.18.0. The smoke test seeds rows for the pages it checks (a vision
-  miss, a symbol run, an analyzed game): a page whose data path needs rows needs a seed and a
-  `check`.
+  miss, a symbol run, an analyzed game): a page whose data path needs rows needs a seed
+  (`.github/smoke/seed.mjs`) and a `check` (`.github/smoke/pages.sh`). The `libsql` job runs the
+  same pages against a libsql-server container (`TURSO_DATABASE_URL`), so seeds keep numbers as
+  SQL literals (the libSQL client binds a JS number as REAL).
+- **Dependabot** never auto-merges the `framework` group (`dependabot.yml`), whose list
+  `dependabot-automerge.yml` repeats for ungrouped security updates: a 0.x data-layer package
+  (`kysely`, `@libsql/client`) or a new one goes in all three lists.
