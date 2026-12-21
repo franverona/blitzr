@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import { COACH_EVENT, ecoNameFromUrl, parsePgnHeaders } from './chesscom/normalize'
+import { zonedParts, zonedTime } from './dates'
 import { getStrings } from './i18n/strings'
 import type { Game, GameSite, MyColor, MyResult } from './types'
 
@@ -88,17 +89,16 @@ function endTimeFromPgnDate(headers: Record<string, string>): number {
   const now = new Date()
   const match = (headers.EndDate ?? headers.Date)?.match(/^(\d{4})\.(\d{2})\.(\d{2})$/)
   if (!match) return Math.floor(now.getTime() / 1000)
-  const local = new Date(
+  const { hour, minute, second } = zonedParts(now)
+  const local = zonedTime(
     Number(match[1]),
-    Number(match[2]) - 1,
+    Number(match[2]),
     Number(match[3]),
-    now.getHours(),
-    now.getMinutes(),
-    now.getSeconds(),
+    hour,
+    minute,
+    second,
   )
-  return Number.isNaN(local.getTime())
-    ? Math.floor(now.getTime() / 1000)
-    : Math.floor(local.getTime() / 1000)
+  return Number.isNaN(local) ? Math.floor(now.getTime() / 1000) : Math.floor(local / 1000)
 }
 
 // Chess.com's `rules` values: "Chess960" -> "chess960", "King of the Hill" -> "kingofthehill".

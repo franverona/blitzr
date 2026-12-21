@@ -5,6 +5,7 @@ import { moveNumberOfPly } from './san'
 import { startsFromStandardPosition } from './positions'
 import { diffGameAgainstRepertoire } from './repertoire'
 import { countGamesReachingLine } from './openingTheory'
+import { addDays, localDay } from './dates'
 import type {
   Game,
   GameAnalysis,
@@ -18,12 +19,7 @@ import type {
 
 const DAY_SECONDS = 24 * 60 * 60
 
-/** Local calendar day, "YYYY-MM-DD" (matches formatDate()'s local time). */
-export function localDay(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
+export { localDay }
 
 export interface RatingChange {
   site: GameSite
@@ -160,12 +156,12 @@ export function scoreByRatingGap(games: Game[], margin = 100): RatingGapScores[]
 /** Consecutive review days ending today, or yesterday if today has none yet. */
 export function drillStreak(reviewDays: string[], now: Date): number {
   const days = new Set(reviewDays)
-  const cursor = new Date(now)
-  if (!days.has(localDay(cursor))) cursor.setDate(cursor.getDate() - 1)
+  let cursor = localDay(now)
+  if (!days.has(cursor)) cursor = addDays(cursor, -1)
   let streak = 0
-  while (days.has(localDay(cursor))) {
+  while (days.has(cursor)) {
     streak++
-    cursor.setDate(cursor.getDate() - 1)
+    cursor = addDays(cursor, -1)
   }
   return streak
 }
@@ -173,11 +169,8 @@ export function drillStreak(reviewDays: string[], now: Date): number {
 /** Whether each of the last `days` local days had a review, oldest first (today last). */
 export function drillWeek(reviewDays: string[], now: Date, days = 7): boolean[] {
   const reviewed = new Set(reviewDays)
-  return Array.from({ length: days }, (_, i) => {
-    const day = new Date(now)
-    day.setDate(day.getDate() - (days - 1 - i))
-    return reviewed.has(localDay(day))
-  })
+  const today = localDay(now)
+  return Array.from({ length: days }, (_, i) => reviewed.has(addDays(today, i - (days - 1))))
 }
 
 /**

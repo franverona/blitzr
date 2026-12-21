@@ -46,7 +46,7 @@ made only in `app/actions.ts` loads none of them: read the matching one first.
 - `accounts-sync.md` — accounts, onboarding, sync, PGN inbox, manual games
 - `analysis.md` — Stockfish, blunders, annotation symbols, threat highlights, `/blunders`
 - `database.md` — migrations, libSQL, backups, stored per-game facts, search folds, DB tests
-- `hosting-auth.md` — host check, hosted login, CSP, framing
+- `hosting-auth.md` — host check, hosted login, CSP, framing, time zone (`BLITZR_TIME_ZONE`)
 - `puzzles.md` — points ledger (authoring: the `lessons` skill)
 - `repertoire.md` — repertoire PGN export
 - `symbols.md`, `vision.md` — the two trainers

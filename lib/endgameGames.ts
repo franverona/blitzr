@@ -49,6 +49,27 @@ export function piecesReached(game: Game): Map<string, number> {
   return reached
 }
 
+/** A game's key in a `piecesReached()` memo. The moves' count too: a refreshed Lichess game can
+ *  have more of them. */
+export function materialMemoKey(game: Game): string {
+  return `${game.id}:${game.movesSan?.length ?? 0}`
+}
+
+/** Whether `game` could have had `fen`'s pieces, without replaying it: replaying is slow
+ *  (chess.js parses each SAN). */
+export function mayReachMaterial(game: Game, fen: string): boolean {
+  if (!game.movesSan) return false
+  // Without a promotion, pieces are only ever lost, so a game that ended with more of any piece
+  // than the lesson never had its pieces.
+  if (!game.finalFen || game.movesSan.some((san) => san.includes('='))) return true
+  const target = materialKey(fen)
+  const end = materialKey(game.finalFen)
+  return (
+    (fitsWithin(end.w, target.w) && fitsWithin(end.b, target.b)) ||
+    (fitsWithin(end.w, target.b) && fitsWithin(end.b, target.w))
+  )
+}
+
 /** The first ply at which `game` had the same pieces as `fen`, with either color on either side;
  *  null if it never did. `memo` keeps each game's `piecesReached()` across calls. */
 export function plyReachingMaterial(
@@ -56,21 +77,9 @@ export function plyReachingMaterial(
   fen: string,
   memo: Map<string, Map<string, number>> = new Map(),
 ): number | null {
-  if (!game.movesSan) return null
+  if (!mayReachMaterial(game, fen)) return null
   const target = materialKey(fen)
-
-  // Replaying is slow (chess.js parses each SAN). Without a promotion, pieces are only ever
-  // lost, so a game that ended with more of any piece than the lesson never had its pieces.
-  if (game.finalFen && !game.movesSan.some((san) => san.includes('='))) {
-    const end = materialKey(game.finalFen)
-    const possible =
-      (fitsWithin(end.w, target.w) && fitsWithin(end.b, target.b)) ||
-      (fitsWithin(end.w, target.b) && fitsWithin(end.b, target.w))
-    if (!possible) return null
-  }
-
-  // The moves' count too: a refreshed Lichess game can have more of them.
-  const key = `${game.id}:${game.movesSan.length}`
+  const key = materialMemoKey(game)
   let reached = memo.get(key)
   if (!reached) {
     reached = piecesReached(game)

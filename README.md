@@ -226,7 +226,10 @@ both free and both blocking rather than billing past a limit.
   - `TURSO_DATABASE_URL`, and `TURSO_AUTH_TOKEN` (a read-write token, kept only here);
   - `BLITZR_ALLOWED_HOSTS`: your domain (e.g. `blitzr.example.com`);
   - `BLITZR_AUTH_PASSWORD_HASH` and `BLITZR_SESSION_SECRET` (see Security under Good to know);
-  - `NEXT_PUBLIC_LOCALE` and `BLITZR_AUTO_SYNC_MINUTES`, if you set them locally.
+  - `NEXT_PUBLIC_LOCALE` and `BLITZR_AUTO_SYNC_MINUTES`, if you set them locally;
+  - `BLITZR_TIME_ZONE`: your IANA time zone (e.g. `Europe/Madrid`). Vercel runs in UTC, so without
+    it every day (drill due dates, the streak, date filters, dates shown) starts at UTC midnight.
+    It's read at build time: redeploy after changing it. Locally, unset, the machine's zone is used.
 - **Domain**: add it to the project, then a CNAME to the target Vercel shows at your DNS provider.
 - **Deploys** come from Vercel's Git integration. `vercel.json`'s `git.deploymentEnabled` lets only
   the production branch deploy, so pull requests and Dependabot branches never build. The build
@@ -249,6 +252,7 @@ both free and both blocking rather than billing past a limit.
   reached, are kept in two tables (`analysis_summaries`, `game_material`), so lists don't download
   every analysis or replay every game. They fill themselves on first use, and refill whenever what
   they're computed from changes; the first visit after adding them takes a few seconds longer.
+  They're stored in chunks, so a first fill cut short by Vercel's timeout resumes where it stopped.
 
 ## Scripts
 

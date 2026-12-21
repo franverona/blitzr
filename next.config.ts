@@ -1,7 +1,18 @@
 import type { NextConfig } from 'next'
 
+const timeZone = process.env.BLITZR_TIME_ZONE ?? ''
+if (timeZone) {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone })
+  } catch {
+    throw new Error(`BLITZR_TIME_ZONE "${timeZone}" isn't an IANA time zone (e.g. Europe/Madrid)`)
+  }
+}
+
 const nextConfig: NextConfig = {
   serverExternalPackages: ['better-sqlite3'],
+  // Inlined into client components too, which render dates on the server and again on hydration.
+  env: { BLITZR_TIME_ZONE: timeZone },
   // CLAUDE.md already points agents at node_modules/next/dist/docs/, and Dependabot handles
   // upgrades: don't write AGENTS.md.
   agentRules: false,

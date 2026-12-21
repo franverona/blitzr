@@ -79,7 +79,13 @@ import {
 } from '@/lib/puzzlePoints'
 import { OPENING_LESSONS, countGamesReachingLine, getOpeningLesson } from '@/lib/openingTheory'
 import { ENDGAME_LESSONS, getEndgameLesson } from '@/lib/endgameTheory'
-import { findGamesReachingMaterial, PIECES_REACHED_VERSION } from '@/lib/endgameGames'
+import {
+  findGamesReachingMaterial,
+  materialMemoKey,
+  mayReachMaterial,
+  piecesReached,
+  PIECES_REACHED_VERSION,
+} from '@/lib/endgameGames'
 import { POSITION_LESSONS, getPositionLesson } from '@/lib/positionTheory'
 import {
   buildPositions,
@@ -199,6 +205,8 @@ const cachedStandardStartGames = cache(async () =>
   (await cachedListAllGames()).filter((g) => g.isMine && startsFromStandardPosition(g)),
 )
 
+const SUMMARY_FILL_CHUNK_SIZE = 100
+
 /**
  * Each analyzed standard game's `AnalysisSummary`, so lists never download every `evals`
  * (#568). Stored ones still matching their analysis are used; the rest are computed from just
@@ -222,8 +230,11 @@ const cachedAnalysisSummaries = cache(async (): Promise<Map<string, AnalysisSumm
     if (summary && isSummaryFresh(summary, game, at)) summaries.set(game.id, summary)
     else stale.set(game.id, game)
   }
-  if (stale.size > 0) {
-    const computed = (await repo.getGameAnalyses([...stale.keys()])).map((analysis) =>
+  // Stored per chunk, so a cold fill cut short by a timeout keeps what it did.
+  const staleIds = [...stale.keys()]
+  for (let i = 0; i < staleIds.length; i += SUMMARY_FILL_CHUNK_SIZE) {
+    const analyses = await repo.getGameAnalyses(staleIds.slice(i, i + SUMMARY_FILL_CHUNK_SIZE))
+    const computed = analyses.map((analysis) =>
       summarizeAnalysis(stale.get(analysis.gameId)!, analysis),
     )
     for (const summary of computed) summaries.set(summary.gameId, summary)
@@ -301,9 +312,15 @@ export async function getLessonGameStats(moves: string[]): Promise<LessonGameSta
 const endgameGamesMemo = new Map<string, Map<string, number>>()
 let endgameGamesMemoSeeded: Promise<void> | null = null
 
-/** Runs `compute` over `endgameGamesMemo`, seeded once per server from storage, and stores the
- *  entries it adds. A storage error only logs: the memo works without it. */
+const MATERIAL_FILL_CHUNK_SIZE = 100
+
+/** Runs `compute` over `endgameGamesMemo`, seeded once per server from storage. First replays
+ *  the `games` that could reach any of `fens`' pieces and aren't in it yet, storing each chunk as
+ *  it goes, so a cold fill cut short by a timeout keeps what it did. A storage error only logs:
+ *  the memo works without it. */
 async function withEndgameGamesMemo<T>(
+  games: Game[],
+  fens: string[],
   compute: (memo: Map<string, Map<string, number>>) => T,
 ): Promise<T> {
   const repo = getRepository()
@@ -317,22 +334,20 @@ async function withEndgameGamesMemo<T>(
       endgameGamesMemoSeeded = null
     })
   await endgameGamesMemoSeeded
-  const before = new Set(endgameGamesMemo.keys())
-  const result = compute(endgameGamesMemo)
-  const added = [...endgameGamesMemo].filter(([key]) => !before.has(key))
-  if (added.length > 0) {
-    await repo
-      .upsertGameMaterial(
-        PIECES_REACHED_VERSION,
-        added.map(([key, reached]) => {
-          // `${id}:${moves}`, and an id can hold a colon itself.
-          const split = key.lastIndexOf(':')
-          return { gameId: key.slice(0, split), movesCount: Number(key.slice(split + 1)), reached }
-        }),
-      )
-      .catch((err) => console.error(err))
+  const missing = games.filter(
+    (game) =>
+      !endgameGamesMemo.has(materialMemoKey(game)) &&
+      fens.some((fen) => mayReachMaterial(game, fen)),
+  )
+  for (let i = 0; i < missing.length; i += MATERIAL_FILL_CHUNK_SIZE) {
+    const rows = missing.slice(i, i + MATERIAL_FILL_CHUNK_SIZE).map((game) => {
+      const reached = piecesReached(game)
+      endgameGamesMemo.set(materialMemoKey(game), reached)
+      return { gameId: game.id, movesCount: game.movesSan!.length, reached }
+    })
+    await repo.upsertGameMaterial(PIECES_REACHED_VERSION, rows).catch((err) => console.error(err))
   }
-  return result
+  return compute(endgameGamesMemo)
 }
 
 // Each game's blunder reasons, phases and positions, keyed by its analysis; see BlunderFactsMemo.
@@ -344,7 +359,9 @@ export async function getLessonEndgameGames(slug: string): Promise<LessonEndgame
     typeof slug === 'string' ? (getEndgameLesson(slug) ?? getPositionLesson(slug)) : undefined
   if (!lesson) return null
   const games = await cachedMyStandardGames()
-  return withEndgameGamesMemo((memo) => findGamesReachingMaterial(games, lesson.initialFen, memo))
+  return withEndgameGamesMemo(games, [lesson.initialFen], (memo) =>
+    findGamesReachingMaterial(games, lesson.initialFen, memo),
+  )
 }
 
 export async function getBlunderStats(filters?: {
@@ -1493,12 +1510,16 @@ export async function getTodaySummary(): Promise<{
     OPENING_LESSONS.filter((lesson) => !isLessonDone(lessonProgress[lesson.slug], false)),
   )
   // From every own game, not just this week's: endgames are rarer than openings.
+  const materialLessons = [...ENDGAME_LESSONS, ...POSITION_LESSONS]
   const suggestedEndgame = suggestEndgameLesson(
-    await withEndgameGamesMemo((memo) =>
-      [...ENDGAME_LESSONS, ...POSITION_LESSONS].map((lesson) => ({
-        lesson,
-        games: findGamesReachingMaterial(games, lesson.initialFen, memo).games,
-      })),
+    await withEndgameGamesMemo(
+      games,
+      materialLessons.map((lesson) => lesson.initialFen),
+      (memo) =>
+        materialLessons.map((lesson) => ({
+          lesson,
+          games: findGamesReachingMaterial(games, lesson.initialFen, memo).games,
+        })),
     ),
     lessonProgress,
   )

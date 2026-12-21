@@ -1,3 +1,4 @@
+import { daysBetween } from './dates'
 import { getStrings } from './i18n/strings'
 import type { VisionAnswer, VisionMiss, VisionMode, VisionRun, VisionTimeMode } from './types'
 import { VISION_ANSWERS, VISION_MODES, VISION_TIME_LIMITS_MS, missesAreSquares } from './vision'
@@ -101,11 +102,7 @@ export function visionSummary(runs: readonly VisionRun[], now: Date): VisionSumm
     c.runs > best.runs || (c.runs === best.runs && lastPlayed(c) > lastPlayed(best)) ? c : best,
   )
   const latest = runs.reduce((a, r) => (r.createdAt > a ? r.createdAt : a), runs[0].createdAt)
-  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-  // Rounded: a day across a DST change isn't 24 hours.
-  const daysSinceLastRun = Math.round(
-    (midnight(now) - midnight(new Date(latest))) / (24 * 60 * 60 * 1000),
-  )
+  const daysSinceLastRun = daysBetween(new Date(latest), now)
   return { daysSinceLastRun, mostPlayed }
 }
 
