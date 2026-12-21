@@ -74,8 +74,10 @@ Each lives in `SettingsProvider`, in a `blitzr-*` cookie read in `app/(app)/layo
 not localStorage, because react-chessboard's square colors are inline-style props and must be right
 on first render. **Cookie names are duplicated as literals** in `layout.tsx` and the client
 modules — a constant exported from a `'use client'` module reads as `undefined` in a Server
-Component. One lives outside it: the drill's auto-advance checkbox writes
-`blitzr-drill-auto-advance` itself (`DrillSession.tsx`), read in `app/(app)/drill/page.tsx`.
+Component. Two live outside it: the drill's auto-advance checkbox writes
+`blitzr-drill-auto-advance` itself (`DrillSession.tsx`), read in `app/(app)/drill/page.tsx`, and
+the sidebar's collapse toggle writes `blitzr-sidebar-collapsed` (`Sidebar.tsx`), read in
+`app/(app)/layout.tsx`.
 
 ## Sidebar sections
 
