@@ -53,6 +53,8 @@ made only in `app/actions.ts` loads none of them: read the matching one first.
 - `toolchain.md` — Node version, pnpm install scripts, Stockfish setup, CI smoke test
 - `ui.md` — layout, phones, theme, settings cookies, sidebar, shared components, boards
 
+Per-site API quirks live in `lib/chesscom/CLAUDE.md` and `lib/lichess/CLAUDE.md`.
+
 ## Key conventions
 
 - **Comments are terse** — only where needed, stating what's really important (a non-obvious why,

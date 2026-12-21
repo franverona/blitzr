@@ -28,7 +28,8 @@ Setup (Vercel project, Turso, env vars, domain) is in README "Hosting".
   password is checked as SHA-256 against `BLITZR_AUTH_PASSWORD_HASH` (a slow hash would spend
   Vercel's CPU quota on every guess). CI's "Smoke test (hosted)" covers all of it.
 - **No page can be framed** (`X-Frame-Options: DENY`, `frame-ancestors 'none'`): a framed page's
-  clicks would reach Server Actions with Blitzr's own `Origin`.
+  clicks would reach Server Actions with Blitzr's own `Origin`. `next.config.ts` also sends
+  `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin` on every path.
 - **CSP** is set per request in `proxy.ts`; scripts need its nonce. A new external sound, script or
   font needs adding there; images already allow any `https:`.
 - `app/layout.tsx` holds only `<html>`/`<body>`, fonts and the theme; the app shell is
