@@ -39,13 +39,17 @@ function redirect(request: NextRequest, path: string): NextResponse {
   return NextResponse.redirect(new URL(path, request.url), 303)
 }
 
-// Without a session, an allowed host serves only these: the login page and its assets.
+// Without a session, an allowed host serves only these: the login page and its assets, and the
+// Stockfish build (a public npm file, no user data), so post-deploy can check the deploy has it.
 function isPublic(request: NextRequest): boolean {
   const { pathname } = request.nextUrl
   return (
     request.method === 'GET' &&
     !request.headers.has('next-action') &&
-    (pathname === '/login' || pathname === '/icon.svg' || pathname.startsWith('/_next/static/'))
+    (pathname === '/login' ||
+      pathname === '/icon.svg' ||
+      pathname.startsWith('/_next/static/') ||
+      pathname.startsWith('/stockfish/'))
   )
 }
 
