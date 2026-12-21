@@ -9,7 +9,16 @@ const nextConfig: NextConfig = {
   // A framed page could be clicked into deleting a game: its requests carry our own Origin. The
   // Content-Security-Policy (with frame-ancestors) is set per request in proxy.ts, for its nonce.
   async headers() {
-    return [{ source: '/:path*', headers: [{ key: 'X-Frame-Options', value: 'DENY' }] }]
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'same-origin' },
+        ],
+      },
+    ]
   },
 }
 
