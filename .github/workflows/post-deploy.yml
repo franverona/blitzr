@@ -27,6 +27,12 @@ jobs:
           expect '401 ' -X POST -H 'Next-Action: x' "$SITE/games"
           expect '200 ' "$SITE/login"
 
+          # The only probe that reaches past proxy.ts to the deploy's files: Vercel restores a cached
+          # node_modules, so a build that stopped copying the engine (#589) would pass the above.
+          wasm="$SITE/stockfish/stockfish-19-lite-single.wasm"
+          got=$(curl -sS -o /dev/null --max-time 20 -w '%{http_code} %{content_type}' "$wasm" || true)
+          [ "$got" = '200 application/wasm' ] || { echo "::error::$wasm answered '$got'"; exit 1; }
+
           # The deployment's own *.vercel.app URL: Vercel's deployment protection sends it to its
           # SSO login.
           got=$(hit "$DEPLOYMENT_URL/games")
