@@ -11,8 +11,8 @@ Bug reports are welcome. Please include:
 - your Node version and OS, and the browser if it's a UI problem
 - for a game that syncs, imports or analyzes wrongly, its PGN (or Chess.com or Lichess link)
 
-Feature requests are fine too, but anything that needs accounts, hosting or several users is out
-of scope (see [What this is](README.md#what-this-is)).
+Feature requests are fine too, but anything that needs accounts, several users, or hosting for
+anyone but yourself is out of scope (see [What this is](README.md#what-this-is)).
 
 ## Pull requests
 
