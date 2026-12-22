@@ -147,6 +147,7 @@ function DrillDeck({
   resumed,
   deckKey,
   prompts,
+  avatars,
   totalCards,
   dueCount,
   filtered,
@@ -158,6 +159,8 @@ function DrillDeck({
   /** The active filters; a stored session only resumes under the same ones. */
   deckKey: string
   prompts: DrillPrompt[]
+  /** Opponents' avatars by game id, arriving after the cards. */
+  avatars: Promise<Record<string, string | null>>
   totalCards: number
   /** Due cards matching the filter, before the session cap. */
   dueCount: number
@@ -208,6 +211,26 @@ function DrillDeck({
   // Created on the first non-engine answer to a blunder card.
   const engineRef = useRef<StockfishEngine | null>(null)
   useEffect(() => () => engineRef.current?.terminate(), [])
+
+  // Into the prompts, so they're stored with the session. A resumed card missing here keeps its own.
+  useEffect(() => {
+    let cancelled = false
+    avatars.then(
+      (urls) => {
+        if (cancelled) return
+        setSessionPrompts((prev) =>
+          prev.map((p) => {
+            const url = urls[p.gameId]
+            return url && url !== p.opponentAvatarUrl ? { ...p, opponentAvatarUrl: url } : p
+          }),
+        )
+      },
+      () => {}, // Decorative: the letter badges stay.
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [avatars])
 
   // An answered card counts as done, so a reload before "Next" skips it.
   useEffect(() => {

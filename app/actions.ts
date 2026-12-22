@@ -1293,6 +1293,8 @@ export async function getDrillDeck(filters?: {
   opening?: string
 }): Promise<{
   prompts: DrillPrompt[]
+  /** By game id. A promise, so the cards never wait for Chess.com. */
+  avatars: Promise<Record<string, string | null>>
   totalCards: number
   dueCount: number
 }> {
@@ -1308,7 +1310,7 @@ export async function getDrillDeck(filters?: {
   const sessionCards = selectSessionCards(filteredDue, sessionSize)
   const analysesByGameId = await analysesByGameIdOf(sessionCards.map((c) => c.gameId))
 
-  const rawPrompts = sessionCards
+  const prompts = sessionCards
     .map((card) => {
       const game = gamesById.get(card.gameId)
       return game ? buildDrillPrompt(card, game, repertoireByColor, analysesByGameId) : null
@@ -1316,20 +1318,21 @@ export async function getDrillDeck(filters?: {
     .filter((p): p is DrillPrompt => p !== null)
 
   // Fetched once per opponent; buildDrillPrompt() stays pure.
-  const avatars = new Map<string, Promise<string | null>>()
-  const prompts = await Promise.all(
-    rawPrompts.map(async (p) => {
-      const game = gamesById.get(p.gameId)!
+  const fetches = new Map<string, Promise<string | null>>()
+  const avatars = Promise.all(
+    prompts.map(async ({ gameId }) => {
+      const game = gamesById.get(gameId)!
       const account = avatarAccount(game, game.myColor === 'white' ? 'black' : 'white')
-      if (!account) return { ...p, opponentAvatarUrl: null }
+      if (!account) return [gameId, null] as const
       const key = `${account.bot}:${account.username.toLowerCase()}`
-      if (!avatars.has(key)) avatars.set(key, fetchAccountAvatar(account))
-      return { ...p, opponentAvatarUrl: await avatars.get(key)! }
+      if (!fetches.has(key)) fetches.set(key, fetchAccountAvatar(account))
+      return [gameId, await fetches.get(key)!] as const
     }),
-  )
+  ).then((entries) => Object.fromEntries(entries))
 
   return {
     prompts,
+    avatars,
     totalCards: liveCards.length,
     dueCount: filteredDue.length,
   }
