@@ -1,3 +1,5 @@
+import { getLocale } from './i18n/locale'
+
 // Every "local" date and day goes through here, in the owner's zone: `BLITZR_TIME_ZONE` (an IANA
 // name, inlined into client code by next.config.ts) or, unset, the runtime's own zone. Hosted,
 // the server runs in UTC, so without it days would start at UTC midnight and a client component
@@ -140,3 +142,12 @@ export function daysAgo(n: number, now = new Date(), timeZone = configuredTimeZo
 
 /** Today and the six days before it: /blunders' "Last week" preset and default range. */
 export const LAST_WEEK_SINCE_DAYS = 6
+
+/** "5 minutes ago", "yesterday". */
+export function timeAgo(iso: string): string {
+  const minutes = Math.round((Date.parse(iso) - Date.now()) / 60000)
+  const format = new Intl.RelativeTimeFormat(getLocale(), { numeric: 'auto' })
+  if (Math.abs(minutes) < 60) return format.format(minutes, 'minute')
+  if (Math.abs(minutes) < 60 * 24) return format.format(Math.round(minutes / 60), 'hour')
+  return format.format(Math.round(minutes / (60 * 24)), 'day')
+}

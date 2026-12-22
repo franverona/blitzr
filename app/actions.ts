@@ -434,10 +434,13 @@ export async function syncArchiveMonth(
   if (!isArchiveKey(archiveYm)) return { ok: false, error: getStrings().sync.failed }
   try {
     const gamesUpserted = await syncArchive(archiveYm)
-    // Per month, so a first sync fills the list as it goes.
-    revalidatePath('/games')
-    revalidatePath('/openings')
-    revalidatePath('/today')
+    // Per month, so a first sync fills the list as it goes. Only with new games: revalidating
+    // re-renders the open page, slow on /today and /drill.
+    if (gamesUpserted > 0) {
+      revalidatePath('/games')
+      revalidatePath('/openings')
+      revalidatePath('/today')
+    }
     return { ok: true, gamesUpserted }
   } catch (err) {
     return syncError(err)

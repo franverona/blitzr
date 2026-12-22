@@ -30,6 +30,8 @@ interface SyncContextValue {
   months: SyncMonth[]
   /** Why the last sync couldn't even list its months. */
   listError: string | null
+  /** When this tab last synced a month (ISO). */
+  lastSyncedAt: string | null
   sync: () => void
   retry: (key: string) => void
 }
@@ -63,6 +65,7 @@ export function SyncProvider({
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [months, setMonths] = useState<SyncMonth[]>([])
   const [listError, setListError] = useState<string | null>(null)
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
   // The last sync's games from BLITZR_PGN_INBOX: their import time sorts them among the rest.
   const [imported, setImported] = useState<Game[]>([])
   const importedRef = useRef<HTMLDialogElement>(null)
@@ -84,6 +87,7 @@ export function SyncProvider({
       throw new Error(result.error)
     }
     updateMonth(key, { status: 'done', games: result.gamesUpserted })
+    setLastSyncedAt(new Date().toISOString())
     return result.gamesUpserted
   }
 
@@ -187,7 +191,7 @@ export function SyncProvider({
 
   return (
     <SyncContext.Provider
-      value={{ isPending, progress, months, listError, sync: () => sync(), retry }}
+      value={{ isPending, progress, months, listError, lastSyncedAt, sync: () => sync(), retry }}
     >
       {children}
       <Dialog ref={importedRef} title={s.sync.importedTitle} className="w-auto max-w-3xl">
