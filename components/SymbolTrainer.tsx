@@ -41,6 +41,7 @@ import { useSettings } from './SettingsProvider'
 import { SideToMove } from './SideToMove'
 import { Spinner } from './Spinner'
 import { LINK_CLASS, buttonClass } from './styles'
+import { useKeepAwake } from './useKeepAwake'
 
 type Phase = 'idle' | 'loading' | 'running' | 'over'
 type EndReason = 'finished' | 'streak' | 'exhausted' | 'stopped'
@@ -69,6 +70,7 @@ export function SymbolTrainer({
   game?: { id: string; label: string }
 }) {
   const s = getStrings()
+  useKeepAwake()
   const t = s.symbols
   const boardColors = useSettings()
   const boardId = useId()

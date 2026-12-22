@@ -62,6 +62,9 @@ any way that implies endorsement.
   from runs finished since it was added), resettable there or in Settings → Data. A game's
   **Symbols quiz** link runs a set on that game's positions only (capped to what it has, no
   streaks, not saved to stats)
+- **Screen stays on** while you're on a puzzle, Board vision, Symbols or a game against
+  Stockfish, so a phone doesn't lock while you think (needs HTTPS or
+  localhost, and a browser with the Screen Wake Lock API)
 - **Today**: what's due, what's unanalyzed, how last week went, and when you last trained board
   vision and symbols, with your best in the mode you play most of each
 - **Settings**: theme, board colors, piece set, coordinates, notation, sounds, auto-play speed,
