@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import type { NextConfig } from 'next'
 
 const timeZone = process.env.BLITZR_TIME_ZONE ?? ''
@@ -9,10 +11,15 @@ if (timeZone) {
   }
 }
 
+// Which migrations this build has: a Turso database already on them skips them (migrate.ts).
+const migrationsHash = createHash('sha256')
+  .update(readFileSync('lib/db/sqlite/migrate.ts'))
+  .digest('hex')
+
 const nextConfig: NextConfig = {
   serverExternalPackages: ['better-sqlite3'],
   // Inlined into client components too, which render dates on the server and again on hydration.
-  env: { BLITZR_TIME_ZONE: timeZone },
+  env: { BLITZR_TIME_ZONE: timeZone, BLITZR_MIGRATIONS_HASH: migrationsHash },
   // CLAUDE.md already points agents at node_modules/next/dist/docs/, and Dependabot handles
   // upgrades: don't write AGENTS.md.
   agentRules: false,
