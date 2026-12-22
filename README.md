@@ -248,6 +248,8 @@ both free and both blocking rather than billing past a limit.
   and Lichess puzzles only).
 - **Free-plan budget**: Vercel's limit to watch is Active CPU (4 hours a month). All-time
   `/blunders` is the heaviest page; its usage shows on the project's Usage tab.
+- **Slow pages**: database queries and page steps over 100 ms are logged as `[slow] …` in the
+  project's runtime logs (the SQL, never your data).
 - **Stored per-game facts**: each analysis's accuracy and drill moves, and the pieces each game
   reached, are kept in two tables (`analysis_summaries`, `game_material`), so lists don't download
   every analysis or replay every game. They fill themselves on first use, and refill whenever what

@@ -10,6 +10,7 @@ import {
   type Driver,
   type QueryResult,
 } from 'kysely'
+import { logSlow } from '../../timing'
 import type { DbSchema } from '../types'
 
 // Our own over the web client (pure JS): @libsql/kysely-libsql pins a two-year-old client and its
@@ -23,10 +24,17 @@ class LibsqlConnection implements DatabaseConnection {
   }
 
   async executeQuery<R>(query: CompiledQuery): Promise<QueryResult<R>> {
+    const startedAt = performance.now()
     const result = await (this.transaction ?? this.client).execute({
       sql: query.sql,
       args: query.parameters as never,
     })
+    // Never the parameters: they're the user's data.
+    logSlow(
+      `query ${query.sql.replace(/\s+/g, ' ').trim().slice(0, 120)}`,
+      startedAt,
+      `${result.rows.length} rows`,
+    )
     return {
       rows: result.rows as R[],
       numAffectedRows: BigInt(result.rowsAffected),
