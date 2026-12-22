@@ -221,6 +221,11 @@ async function runMigrations(db: Kysely<DbSchema>): Promise<void> {
   if (!analysisColumns.rows.some((c) => c.name === 'movetime_ms')) {
     await alter(sql`ALTER TABLE game_analysis ADD COLUMN movetime_ms INTEGER`)
   }
+  // Covers listAnalysisHeads(): analyzed_at is stored after evals, so without it that reads the
+  // whole table, which took Turso seconds when cold.
+  await sql`
+    CREATE INDEX IF NOT EXISTS game_analysis_heads_idx ON game_analysis (game_id, analyzed_at)
+  `.execute(db)
 
   await sql`
     CREATE TABLE IF NOT EXISTS drill_cards (

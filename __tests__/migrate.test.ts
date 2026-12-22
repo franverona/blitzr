@@ -42,6 +42,17 @@ describe('ensureSchema on an empty database', () => {
   })
 })
 
+describe('analysis heads', () => {
+  it('are read from an index alone, never from the evals', async () => {
+    const raw = await testRawDb()
+    await (
+      await freshEnsureSchema()
+    )(raw.db)
+    const plan = await raw.all('EXPLAIN QUERY PLAN SELECT game_id, analyzed_at FROM game_analysis')
+    expect(plan.map((row) => row.detail).join()).toContain('COVERING INDEX game_analysis_heads_idx')
+  })
+})
+
 // Upgrades from old schemas, on both backends: a database imported into Turso can still be behind
 // a migration merged later.
 describe('ensureSchema upgrades', () => {
