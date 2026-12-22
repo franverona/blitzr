@@ -1,5 +1,6 @@
+import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
-import { legalDestinations, moveBetween } from '@/lib/legalMoves'
+import { legalDestinations, moveBetween, legalCaptures } from '@/lib/legalMoves'
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
@@ -63,5 +64,24 @@ describe('moveBetween', () => {
     expect(moveBetween(undefined, START_FEN)).toBeNull()
     expect(moveBetween(START_FEN, START_FEN)).toBeNull()
     expect(moveBetween('not a fen', AFTER_E4)).toBeNull()
+  })
+})
+
+describe('legalCaptures', () => {
+  // It uses a private chess.js method: this fails if an upgrade changes it.
+  it.each([
+    ['open middlegame', 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4'],
+    ['en passant', 'rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3'],
+    ['capturing promotions', '1r2k3/P7/8/8/8/8/8/4K3 w - - 0 1'],
+    ['pinned piece', 'r3k3/4r3/8/3p4/8/4N3/8/R3K3 w - - 0 1'],
+    ['in check', '4k3/8/8/8/1b6/8/3N1p2/R3K3 w - - 0 1'],
+  ])('matches the public move list: %s', (_, fen) => {
+    const chess = new Chess(fen)
+    const expected = chess
+      .moves({ verbose: true })
+      .filter((m) => m.captured)
+      .map((m) => ({ from: m.from, to: m.to, piece: m.captured }))
+    expect(expected.length).toBeGreaterThan(0)
+    expect(legalCaptures(chess)).toEqual(expected)
   })
 })
