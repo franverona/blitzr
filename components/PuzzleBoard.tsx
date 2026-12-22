@@ -21,6 +21,7 @@ import { PuzzlePoints } from './PuzzlePoints'
 import { SideToMove } from './SideToMove'
 import { NavButton, NavIcon } from './BoardNavControls'
 import { buttonClass } from './styles'
+import { useKeepAwake } from './useKeepAwake'
 
 type Feedback = 'incorrect' | null
 
@@ -41,6 +42,7 @@ export function PuzzleBoard({
   initialPoints: number
 }) {
   const s = getStrings()
+  useKeepAwake()
   const router = useRouter()
   const boardColors = useSettings()
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null)

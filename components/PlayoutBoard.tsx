@@ -16,6 +16,7 @@ import { MoveList } from './MoveList'
 import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
 import { useMoveSound, useSettings } from './SettingsProvider'
 import { buttonClass } from './styles'
+import { useKeepAwake } from './useKeepAwake'
 
 export type PlayoutOutcome = 'won' | 'drawn' | 'lost'
 
@@ -74,6 +75,7 @@ export function PlayoutBoard({
   footer?: React.ReactNode
 }) {
   const s = getStrings()
+  useKeepAwake()
   const boardColors = useSettings()
   const myTurnLetter = myColor[0]
   const startsWithMe = new Chess(initialFen).turn() === myTurnLetter
