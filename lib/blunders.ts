@@ -53,7 +53,7 @@ function gameBlunderFacts(
   const key = `${analysis.analyzedAt}|${game.myColor}|${movesSan.length}`
   const cached = memo?.get(game.id)
   if (cached?.key === key) return cached.facts
-  const positions = buildPositions(game.initialFen, movesSan)
+  const positions = buildPositions(game.initialFen, movesSan.slice(0, Math.max(...plies)))
   const facts = new Map(
     plies.map((ply) => {
       const fenBefore = positions[ply - 1]
