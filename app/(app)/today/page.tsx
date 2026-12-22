@@ -13,12 +13,11 @@ import {
   FlameIcon,
   GraduationCapIcon,
   LibraryBigIcon,
-  RefreshCwIcon,
   ScaleIcon,
   TargetIcon,
   ZapIcon,
 } from '@/components/NavIcons'
-import { daysAgo, formatDateTime } from '@/lib/dates'
+import { daysAgo, timeAgo } from '@/lib/dates'
 import { getLocale } from '@/lib/i18n/locale'
 import { getStrings } from '@/lib/i18n/strings'
 import { puzzleColorToMove, puzzleKindLabel } from '@/lib/mateProblems'
@@ -31,6 +30,7 @@ import { Card } from '@/components/Card'
 import { FocusRow } from '@/components/FocusRow'
 import { KnightIcon } from '@/components/KnightIcon'
 import { PageHeader } from '@/components/PageHeader'
+import { SyncBadge } from '@/components/SyncBadge'
 import { buttonClass, LINK_CLASS, type Tone } from '@/components/styles'
 import { visionModeName } from '@/lib/visionStats'
 
@@ -59,7 +59,11 @@ export default async function TodayPage() {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <BulkAnalyzeButton unanalyzedGames={today.unanalyzedGames} />
             {today.lastSyncedAt && (
-              <SyncBadge syncedAt={today.lastSyncedAt} fresh={today.syncIsFresh} />
+              <SyncBadge
+                syncedAt={today.lastSyncedAt}
+                ago={timeAgo(today.lastSyncedAt)}
+                fresh={today.syncIsFresh}
+              />
             )}
           </div>
         }
@@ -598,29 +602,4 @@ function StreakBadge({ streak, week }: { streak: number; week: boolean[] }) {
       </span>
     </div>
   )
-}
-
-function SyncBadge({ syncedAt, fresh }: { syncedAt: string; fresh: boolean }) {
-  const s = getStrings()
-  return (
-    <p
-      title={formatDateTime(Date.parse(syncedAt) / 1000)}
-      className="flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-2.5 py-1 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400"
-    >
-      <span
-        aria-hidden
-        className={`size-1.5 rounded-full ${fresh ? 'bg-emerald-500' : 'bg-amber-500'}`}
-      />
-      <RefreshCwIcon className="size-3.5 shrink-0" />
-      {s.today.lastSynced(timeAgo(syncedAt))}
-    </p>
-  )
-}
-
-function timeAgo(iso: string): string {
-  const minutes = Math.round((Date.parse(iso) - Date.now()) / 60000)
-  const format = new Intl.RelativeTimeFormat(getLocale(), { numeric: 'auto' })
-  if (Math.abs(minutes) < 60) return format.format(minutes, 'minute')
-  if (Math.abs(minutes) < 60 * 24) return format.format(Math.round(minutes / 60), 'hour')
-  return format.format(Math.round(minutes / (60 * 24)), 'day')
 }
