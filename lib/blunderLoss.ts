@@ -6,7 +6,7 @@ import { getLocale } from './i18n/locale'
 import type { Locale } from './i18n/locale'
 import { legalCaptures } from './legalMoves'
 import { PIECE_VALUES } from './material'
-import { pieceName, pieceWithArticle } from './san'
+import { listPieces, pieceName } from './san'
 import { describeBlunderReason } from './tactics'
 import type {
   BestMove,
@@ -135,33 +135,6 @@ export function detectBlunderLoss(
   return detectMaterialLoss(fenBefore, fenAfter, evalBefore, evalAfter, mover)
 }
 
-const PLURALS_ES: Record<PieceCount['piece'], string> = {
-  q: 'damas',
-  r: 'torres',
-  b: 'alfiles',
-  n: 'caballos',
-  p: 'peones',
-}
-const NUMBERS: Record<Locale, string[]> = {
-  en: ['', '', 'two', 'three', 'four', 'five', 'six'],
-  es: ['', '', 'dos', 'tres', 'cuatro', 'cinco', 'seis'],
-}
-
-function listPieces(pieces: PieceCount[], locale: Locale): string {
-  const names = pieces.map(({ piece, count }) => {
-    const name = pieceName(piece, locale).toLowerCase()
-    if (count > 1) {
-      const plural = locale === 'es' ? PLURALS_ES[piece] : `${name}s`
-      return `${NUMBERS[locale][count] ?? count} ${plural}`
-    }
-    if (piece === 'q') return pieceWithArticle(piece, locale)
-    if (locale === 'es') return `${piece === 'r' ? 'una' : 'un'} ${name}`
-    return `a ${name}`
-  })
-  const and = locale === 'es' ? ' y ' : ' and '
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')}${and}${names.at(-1)}` : names[0]
-}
-
 export function describeBlunderLoss(loss: BlunderLoss, locale: Locale = getLocale()): string {
   const es = locale === 'es'
   switch (loss.kind) {
@@ -194,11 +167,11 @@ export function describeBlunderLoss(loss: BlunderLoss, locale: Locale = getLocal
           ? `Con la mejor respuesta, esto permite que un peón corone y se convierta en ${piece}.`
           : `With the best reply, this lets a pawn promote to a ${piece}.`
       }
-      const lost = listPieces(loss.lost, locale)
+      const lost = listPieces(loss.lost, locale, { theQueen: true })
       const pieces =
         loss.won.length === 0
           ? lost
-          : `${lost} ${es ? 'a cambio de' : 'in exchange for'} ${listPieces(loss.won, locale)}`
+          : `${lost} ${es ? 'a cambio de' : 'in exchange for'} ${listPieces(loss.won, locale, { theQueen: true })}`
       if (missed)
         return es
           ? `Esto deja pasar la ocasión de capturar ${pieces}.`
