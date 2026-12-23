@@ -8,20 +8,16 @@ import {
 } from '@/app/actions'
 import { MiniBoard } from '@/components/MiniBoard'
 import { SideToMove } from '@/components/SideToMove'
-import {
-  PuzzleFilters,
-  type PuzzleColorFilter,
-  type PuzzleKindFilter,
-  type PuzzleStatusFilter,
-} from '@/components/PuzzleFilters'
+import { PuzzleFilters } from '@/components/PuzzleFilters'
 import { getStrings } from '@/lib/i18n/strings'
 import { parsePageParam } from '@/lib/pagination'
+import { nextPuzzle, puzzleColorToMove, puzzleKindLabel } from '@/lib/mateProblems'
 import {
-  nextPuzzle,
-  puzzleColorToMove,
-  puzzleKindLabel,
-  type MateProblem,
-} from '@/lib/mateProblems'
+  matchesPuzzleFilters,
+  matchesPuzzleTraits,
+  parsePuzzleFilters,
+  puzzleFiltersQuery,
+} from '@/lib/puzzleFilters'
 import { allMateProblems } from '@/lib/puzzleSet'
 import { getTrainingOrientation, resolveOrientation } from '@/lib/theme'
 import { Badge } from '@/components/Badge'
@@ -35,76 +31,43 @@ import { buttonClass } from '@/components/styles'
 // "Maximum update depth exceeded".
 const PAGE_SIZE = 28
 
-type PuzzlesSearchParams = {
-  page?: string
-  status?: string
-  color?: string
-  kind?: string
-  mateIn?: string
-}
-
 export default async function PuzzlesPage({
   searchParams,
 }: {
-  searchParams: Promise<PuzzlesSearchParams>
+  searchParams: Promise<{ [param: string]: string | string[] | undefined }>
 }) {
-  const {
-    page: pageParam,
-    status: statusParam,
-    color: colorParam,
-    kind: kindParam,
-    mateIn: mateInParam,
-  } = await searchParams
+  const params = await searchParams
   const s = getStrings()
   const orientation = getTrainingOrientation(
     (await cookies()).get('blitzr-training-orientation')?.value,
   )
 
-  const page = parsePageParam(pageParam)
-  const status: PuzzleStatusFilter =
-    statusParam === 'solved' || statusParam === 'all' ? statusParam : 'unsolved'
-  const color: PuzzleColorFilter =
-    colorParam === 'white' || colorParam === 'black' ? colorParam : 'all'
-  const kind: PuzzleKindFilter = kindParam === 'mate' || kindParam === 'defend' ? kindParam : 'all'
-  const mateIn = mateInParam ? Number(mateInParam) : undefined
+  const page = parsePageParam(typeof params.page === 'string' ? params.page : undefined)
+  const filters = parsePuzzleFilters(params)
 
-  const [solvedIdList, revealedIds, points, hasPointsHistory] = await Promise.all([
+  const [solvedIdList, revealedIdList, points, hasPointsHistory] = await Promise.all([
     getSolvedPuzzleIds(),
     getRevealedPuzzleIds(),
     getPuzzlePoints(),
     hasPuzzlePointsHistory(),
   ])
   const solvedIds = new Set(solvedIdList)
+  const revealedIds = new Set(revealedIdList)
   const problems = allMateProblems()
   // Progress can include puzzles missing from this set (e.g. local Polgár on another machine).
   const solvedCount = problems.filter((p) => solvedIds.has(p.id)).length
   const availableMateIns = [...new Set(problems.map((p) => p.mateIn))].sort((a, b) => a - b)
 
-  const matchesKind = (problem: MateProblem) =>
-    kind === 'all' || (kind === 'defend') === Boolean(problem.saves)
-  const filtered = problems.filter((problem) => {
-    if (status === 'solved' && !solvedIds.has(problem.id)) return false
-    if (status === 'unsolved' && solvedIds.has(problem.id)) return false
-    if (color !== 'all' && puzzleColorToMove(problem) !== color) return false
-    if (!matchesKind(problem)) return false
-    if (mateIn !== undefined && problem.mateIn !== mateIn) return false
-    return true
-  })
-  // Today's pick, narrowed by color/kind/mateIn but not by the status filter.
-  const nextUnsolved = nextPuzzle(problems, solvedIdList, revealedIds, (problem) => {
-    if (color !== 'all' && puzzleColorToMove(problem) !== color) return false
-    if (!matchesKind(problem)) return false
-    if (mateIn !== undefined && problem.mateIn !== mateIn) return false
-    return true
-  })?.problem
+  const filtered = problems.filter((p) => matchesPuzzleFilters(p, filters, solvedIds, revealedIds))
+  // Today's pick, narrowed by every filter but the status one.
+  const nextUnsolved = nextPuzzle(problems, solvedIdList, revealedIdList, (p) =>
+    matchesPuzzleTraits(p, filters),
+  )?.problem
+  const nothingToRetry =
+    filters.status === 'revealed' &&
+    !problems.some((p) => revealedIds.has(p.id) && !solvedIds.has(p.id))
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-  const pageFilters = {
-    status: statusParam,
-    color: colorParam,
-    kind: kindParam,
-    mateIn: mateInParam,
-  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -144,16 +107,12 @@ export default async function PuzzlesPage({
         <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.puzzlesPage.empty}</p>
       ) : (
         <>
-          <PuzzleFilters
-            status={status}
-            color={color}
-            kind={kind}
-            mateIn={mateIn}
-            availableMateIns={availableMateIns}
-          />
+          <PuzzleFilters filters={filters} availableMateIns={availableMateIns} />
 
           {filtered.length === 0 ? (
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.puzzlesPage.noneMatch}</p>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              {nothingToRetry ? s.puzzlesPage.noneRevealed : s.puzzlesPage.noneMatch}
+            </p>
           ) : (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
               {pageItems.map((problem) => {
@@ -219,19 +178,11 @@ export default async function PuzzlesPage({
           <Pagination
             page={page}
             totalPages={totalPages}
-            href={(p) => pageHref(p, pageFilters)}
+            href={(p) => `/puzzles${puzzleFiltersQuery(filters, p)}`}
             className="justify-center"
           />
         </>
       )}
     </div>
   )
-}
-
-function pageHref(page: number, filters: Omit<PuzzlesSearchParams, 'page'>): string {
-  const params = new URLSearchParams({ page: String(page) })
-  for (const [key, value] of Object.entries(filters)) {
-    if (value) params.set(key, value)
-  }
-  return `/puzzles?${params}`
 }

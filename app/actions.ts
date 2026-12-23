@@ -1865,5 +1865,6 @@ export async function recordLessonPlayWin(slug: string, elo: number | null): Pro
 export async function markPuzzleRevealed(puzzleId: number): Promise<void> {
   if (!Number.isInteger(puzzleId) || !getMateProblem(puzzleId)) throw new Error('Invalid puzzle')
   await getRepository().markPuzzleRevealed(puzzleId)
+  revalidatePath('/puzzles')
   revalidatePath('/today')
 }
