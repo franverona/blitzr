@@ -19,6 +19,9 @@ shape (`.claude/rules/vision.md`): runs stopped early aren't saved, Today shows 
   are offered only where the eval has `secondBest`, and a forced move (`secondBest: null`, one
   legal move) gets no rate question. Eval answers one band off score 1 of 2 points ("close") and
   don't end a streak.
+- An eval question's reveal (never the question: it'd be a hint) says the material balance, and why
+  it and the eval disagree when they do (`lib/symbolMaterial.ts`). A best move that captures or
+  promotes means the count is mid-exchange, so the position isn't credited then.
 - Sets and streaks are untimed; a saved set always has `setSize` answers (`isValidSymbolRun()`).
 - Each saved run also stores its answers as `symbol_answers` rows (`asked`, `given`, the run's
   `mode`; `run_id` cascades), at most `SYMBOL_MAX_ANSWERS`; below the cap `isValidSymbolRun()`

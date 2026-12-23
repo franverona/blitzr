@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { VisionMiss, VisionRun } from '@/lib/types'
-import { buildMissedSquares, buildVisionStats, visionSummary } from '@/lib/visionStats'
+import {
+  buildMissedSquares,
+  buildVisionStats,
+  visionModeName,
+  visionSummary,
+} from '@/lib/visionStats'
 
 let nextId = 1
 function run(partial: Partial<VisionRun>): VisionRun {
@@ -22,8 +27,8 @@ function run(partial: Partial<VisionRun>): VisionRun {
 describe('buildVisionStats', () => {
   it('lists every mode × answer × time mode, empty ones included', () => {
     const stats = buildVisionStats([])
-    // Four modes × two answers × (three time trial lengths + streak).
-    expect(stats).toHaveLength(32)
+    // Four modes × two answers, plus color mode's one × (three time trial lengths + streak).
+    expect(stats).toHaveLength(36)
     expect(stats[0]).toMatchObject({
       mode: 'squares',
       answer: 'click',
@@ -70,9 +75,31 @@ describe('buildVisionStats', () => {
     expect(best(180000)).toBe(25)
   })
 
+  it('groups color runs on their own, by length and streak', () => {
+    const color = buildVisionStats([
+      run({ score: 9 }),
+      run({ mode: 'color', score: 20 }),
+      run({ mode: 'color', score: 31, durationMs: 60000 }),
+      run({ mode: 'color', score: 7, timeMode: 'streak', durationMs: 5000 }),
+    ]).filter((c) => c.mode === 'color')
+    expect(color.map((c) => [c.answer, c.timeMode, c.timeLimitMs, c.best])).toEqual([
+      ['click', 'time', 30000, 20],
+      ['click', 'time', 60000, 31],
+      ['click', 'time', 180000, null],
+      ['click', 'streak', null, 7],
+    ])
+  })
+
   it('averages only the last ten runs', () => {
     const runs = [run({ score: 100 }), ...Array.from({ length: 10 }, () => run({ score: 5 }))]
     expect(buildVisionStats(runs)[0].recentAverage).toBe(5)
+  })
+})
+
+describe('visionModeName', () => {
+  it('has a name for color mode whichever answer is picked', () => {
+    expect(visionModeName('color', 'type')).toBe(visionModeName('color', 'click'))
+    expect(visionModeName('squares', 'type')).not.toBe(visionModeName('squares', 'click'))
   })
 })
 
@@ -145,6 +172,7 @@ describe('buildMissedSquares', () => {
       ...both('piece', 'type'),
       ...both('game', 'type'),
       ...both('middlegame', 'type'),
+      ...both('color', 'click'),
     ])
   })
 

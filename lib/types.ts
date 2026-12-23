@@ -264,6 +264,20 @@ export interface SkewerReason {
 
 export type BlunderReason = HangingPieceReason | ForkReason | PinReason | SkewerReason
 
+export interface PieceCount {
+  piece: 'q' | 'r' | 'b' | 'n' | 'p'
+  count: number
+}
+
+/** `lost` is the losing side's and `won` what it got back, less the pieces traded like for like. */
+export type MaterialOutcome =
+  { lost: PieceCount[]; won: PieceCount[] } | { promoted: PieceCount['piece'] }
+
+/** What a mistake cost by the engine's evals (`detectBlunderLoss()`). `moves` are the mating side's. */
+export type BlunderLoss =
+  | { kind: 'mate-allowed' | 'mate-missed'; moves: number }
+  | ({ kind: 'material' | 'material-missed' } & MaterialOutcome)
+
 /** `side` is the player whose piece is at risk, not the attacker. */
 export interface ChecklistFinding {
   side: MyColor
@@ -343,6 +357,8 @@ export interface WorstBlunder {
   moveDescription: string
   /** null when no simple tactical pattern explains it. */
   reason: BlunderReason | null
+  /** What it cost by the engine; the stats by reason don't count it. */
+  loss: BlunderLoss | null
   /** The position the blunder was played from; null if the game's moves don't replay. */
   fenBefore: string | null
 }
@@ -431,14 +447,16 @@ export interface DrillPrompt {
 
 export type MistakeTier = 'mistake' | 'blunder'
 
-/** /vision: name the square, move a lone piece, or play a game's moves from its notation. */
-export type VisionMode = 'squares' | 'piece' | 'game' | 'middlegame'
+/** /vision: name the square, move a lone piece, play a game's moves from its notation, or tell a
+ *  square's color from its name. */
+export type VisionMode = 'squares' | 'piece' | 'game' | 'middlegame' | 'color'
 /** `time`: most correct in 30 s; `streak`: the first miss ends the run. */
 export type VisionTimeMode = 'time' | 'streak'
-/** `both` (squares and piece modes only): each prompt picks a side at random. */
+/** `both` (squares and piece modes only): each prompt picks a side at random. Color mode is always
+ *  `white`. */
 export type VisionSide = 'white' | 'black' | 'both'
 /** `click`: the prompt names a square, found on the board; `type`: the board shows it, its name is
- *  typed. */
+ *  typed. Color mode, answered on two buttons, is always `click`. */
 export type VisionAnswer = 'click' | 'type'
 
 export interface VisionRunInput {

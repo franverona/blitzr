@@ -329,6 +329,19 @@ describe('isValidVisionRun', () => {
     expect(isValidVisionRun({ ...run, timeMode: 'streak', mistakes: 2 })).toBe(false)
   })
 
+  it('takes a color run only as clicked from White, with its missed squares', () => {
+    const color = {
+      ...run,
+      mode: 'color',
+      side: 'white',
+      missedSquares: [{ square: 'f5', color: 'white' }],
+    }
+    expect(isValidVisionRun(color)).toBe(true)
+    expect(isValidVisionRun({ ...color, answer: 'type' })).toBe(false)
+    expect(isValidVisionRun({ ...color, side: 'black', missedSquares: [] })).toBe(false)
+    expect(isValidVisionRun({ ...color, side: 'both' })).toBe(false)
+  })
+
   it('needs a time trial to last one of the offered lengths', () => {
     expect(isValidVisionRun({ ...run, durationMs: 180000 })).toBe(true)
     expect(isValidVisionRun({ ...run, durationMs: 45000 })).toBe(false)

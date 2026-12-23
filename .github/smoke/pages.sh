@@ -73,6 +73,7 @@ check /vision/stats 'Find the square · Time trial · 1 min'
 check /vision/stats "Find the square, From White's side: misses per square"
 check /vision/stats "Name the game's moves · Streak"
 check /vision/stats "Name the game's moves, From Black's side: misses per square"
+check /vision/stats 'Light or dark? · Streak'
 check /symbols/stats 'Rate the move · Set · 10'
 # 2.Bc4 threw the win: White's blunder, glyphed in the move list (the legend uses <dt>s).
 check /games/smoke-thrown '<span aria-hidden="true">??</span>'

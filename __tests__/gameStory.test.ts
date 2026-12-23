@@ -47,6 +47,7 @@ describe('buildGameStory', () => {
         size: 'swing',
         before: 'equal',
         after: 'lost',
+        loss: { kind: 'mate-allowed', moves: 1 },
         bestSan: 'Qe7',
         missedChance: false,
       }),

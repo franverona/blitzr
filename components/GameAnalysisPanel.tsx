@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { saveGameAnalysis } from '@/app/actions'
+import { explainBlunder } from '@/lib/blunderLoss'
 import { getStrings } from '@/lib/i18n/strings'
 import { findRetryPlies } from '@/lib/drill'
 import { buildGameStory, type TurningPoint } from '@/lib/gameStory'
@@ -11,7 +12,6 @@ import { MOVE_QUALITY_TIERS, summarizeMoveQuality } from '@/lib/moveQuality'
 import { buildPositions } from '@/lib/positions'
 import { moveNumberOfPly, plyLabel } from '@/lib/san'
 import { ANALYSIS_STRENGTHS, type AnalysisStrength, analyzeGame } from '@/lib/stockfish/analyze'
-import { describeBlunderReason } from '@/lib/tactics'
 import type { GameAnalysis, MyColor, MyResult } from '@/lib/types'
 import { useBoardContext } from './BoardContext'
 import type { BadMoveTier } from './MoveQualityBadge'
@@ -432,7 +432,7 @@ export function GameStoryPanel({
                 <p>
                   {tp.missedChance && `${t.missedChance} `}
                   {t.shift(t.standing[tp.before], t.standing[tp.after])}
-                  {tp.reason && ` ${describeBlunderReason(tp.reason)}`}
+                  {(tp.reason || tp.loss) && ` ${explainBlunder(tp.reason, tp.loss)}`}
                   {tp.mine && tp.bestSan && ` ${t.better(formatSan(tp.bestSan))}`}
                 </p>
               </li>

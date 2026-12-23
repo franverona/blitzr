@@ -256,6 +256,22 @@ describe('buildBlunderStats', () => {
     expect(stats.worst[0].moveDescription).toBe('Queen to h5')
   })
 
+  it('says what a worst-list blunder cost without counting it as a reason', () => {
+    const game = makeGame({ movesSan: ['f3', 'e5', 'g4'] })
+    const analyses = new Map([
+      [game.id, makeAnalysis(game.id, [cp(0), cp(-50), cp(-50), mate(-1)])],
+    ])
+    const memo: BlunderFactsMemo = new Map()
+
+    for (const stats of [
+      buildBlunderStats([game], analyses, 'en', undefined, memo),
+      buildBlunderStats([game], analyses, 'en', undefined, memo),
+    ]) {
+      expect(stats.worst[0].loss).toEqual({ kind: 'mate-allowed', moves: 1 })
+      expect(stats.byReason.map((g) => g.key)).toEqual(['none'])
+    }
+  })
+
   it('translates piece labels and move descriptions when the locale is es', () => {
     const game = makeGame({ ecoCode: null, ecoName: null, movesSan: ['e4', 'e5', 'Qh5??'] })
     const analyses = new Map([[game.id, makeAnalysis(game.id, [cp(20), cp(30), cp(40), cp(-260)])]])

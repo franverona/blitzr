@@ -55,7 +55,7 @@ export function localizeSan(san: string, locale: Locale = getLocale()): string {
     .replace(/=([QRBN])/, (_, p: SanPiece) => `=${letters[p]}`)
 }
 
-const FEMININE_PIECES_ES: ReadonlySet<PieceSymbol> = new Set(['r', 'q'])
+export const FEMININE_PIECES_ES: ReadonlySet<PieceSymbol> = new Set(['r', 'q'])
 
 /** e.g. `n` -> "the knight" / "el caballo", `r` -> "the rook" / "la torre". */
 export function pieceWithArticle(piece: PieceSymbol, locale: Locale = getLocale()): string {

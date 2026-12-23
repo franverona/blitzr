@@ -25,8 +25,8 @@ any way that implies endorsement.
 - **Games list** with search by opponent or note text, filters (result, color, rated, site, time
   class, accuracy, favorites, games with a note) and sorting by date, rating, accuracy or errors
 - **Game page**: replay with player strips and clocks, in-browser Stockfish analysis (blunders with
-  plain-English tactical explanations, move quality, accuracy by phase, eval graph, a written
-  summary), standard annotation symbols on both sides' moves (`!`, `□`, `?!`, `?`, `??`, `⨁` for
+  plain-English explanations: the tactic, or the mate or material it cost; move quality, accuracy by
+  phase, eval graph, a written summary), standard annotation symbols on both sides' moves (`!`, `□`, `?!`, `?`, `??`, `⨁` for
   time trouble) and evals (`=`, `⩲`, `±`, `+−`…) with a legend, threat highlights (hanging pieces,
   forks, pins and skewers on the board, shown even with engine hints hidden), live engine lines,
   free exploration, playing any position out against Stockfish (~800–2500 Elo), a note of your own
@@ -55,14 +55,15 @@ any way that implies endorsement.
 - **Board vision**: drills for reading the board — find a named square, move a lone piece to a
   square, or play your side of one of your games (from the start or mid-game) from each move's
   notation. Or the other way round: the board shows a square, a piece's move or each move of one
-  of your games, and you type the square's name (coordinates hidden). Time trial (30 s, 1 min or 3 min, after a 3-2-1 countdown) or streak (one miss ends it); every run played to its end is saved,
+  of your games, and you type the square's name (coordinates hidden). Or tell whether a named square
+  is light or dark, on buttons or keys (in a time trial each mistake takes a point away). Time trial (30 s, 1 min or 3 min, after a 3-2-1 countdown) or streak (one miss ends it); every run played to its end is saved,
   with best, recent average and a score chart per mode and type on `/vision/stats`, plus a heatmap
   of the squares you miss most (all but playing a game's moves), one board per side you viewed it from
   (resettable there or in Settings → Data)
 - **Symbols**: practise reading annotation symbols on positions from your own analyzed games —
   rate a played move (`!`, `□`, fine, `?!`, `?`, `??`) or mark a position (`=`, `⩲`, `±`, `+−`…),
-  with the engine's answer, the evals and its best move shown after each one. Untimed sets of 10 or
-  20, or a streak; finished runs are saved, with stats on `/symbols/stats`, including what you pick
+  with the engine's answer, the evals and its best move shown after each one, plus the material count
+  for a position. Untimed sets of 10 or 20, or a streak; finished runs are saved, with stats on `/symbols/stats`, including what you pick
   instead of each right answer (e.g. how often you mark a blunder `??` as dubious `?!`, counted
   from runs finished since it was added), resettable there or in Settings → Data. A game's
   **Symbols quiz** link runs a set on that game's positions only (capped to what it has, no

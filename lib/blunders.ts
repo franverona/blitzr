@@ -1,5 +1,6 @@
 import type { PieceSymbol } from 'chess.js'
 import { findBlunders } from './analysis'
+import { detectBlunderLoss } from './blunderLoss'
 import {
   clockIncrementSeconds,
   clockShareBeforePly,
@@ -19,6 +20,7 @@ import { describeMove, pieceName, splitSanPiece } from './san'
 import { detectBlunderReason } from './tactics'
 import type {
   BlunderGroupStat,
+  BlunderLoss,
   BlunderRateStat,
   BlunderReason,
   BlunderStats,
@@ -35,6 +37,8 @@ interface BlunderFacts {
   fenAfter: string
   reason: BlunderReason | null
   phase: GamePhase
+  /** Filled in only for the worst list's blunders: it replays two engine lines. */
+  loss?: BlunderLoss | null
 }
 
 /**
@@ -74,7 +78,7 @@ function gameBlunderFacts(
 }
 
 /** Descriptions are only computed for the entries that make the worst list. */
-type BlunderCandidate = Omit<WorstBlunder, 'moveDescription' | 'reason' | 'fenBefore'>
+type BlunderCandidate = Omit<WorstBlunder, 'moveDescription' | 'reason' | 'loss' | 'fenBefore'>
 
 interface GroupAcc {
   label: string
@@ -290,10 +294,15 @@ export function buildBlunderStats(
   const topWorst: WorstBlunder[] = worst.slice(0, WORST_LIST_SIZE).map((entry) => {
     // `worst` only holds the user's own moves, so each has its facts.
     const fact = factsByGame.get(entry.gameId)?.get(entry.ply)
+    if (fact && fact.loss === undefined) {
+      const { evalBefore, evalAfter, myColor } = entry
+      fact.loss = detectBlunderLoss(fact.fenBefore, fact.fenAfter, evalBefore, evalAfter, myColor)
+    }
     return {
       ...entry,
       moveDescription: fact ? describeMove(fact.fenBefore, entry.moveSan, locale) : entry.moveSan,
       reason: fact?.reason ?? null,
+      loss: fact?.loss ?? null,
       fenBefore: fact ? fact.fenBefore : null,
     }
   })
