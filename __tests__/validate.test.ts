@@ -401,6 +401,19 @@ describe('isValidSymbolRun', () => {
     expect(isValidSymbolRun({ ...streak, correct: 3 })).toBe(false)
   })
 
+  it('has no partial points for who is better', () => {
+    const answers = [
+      { asked: 'white', given: 'white' },
+      { asked: 'black', given: 'equal' },
+    ]
+    const side = { ...streak, mode: 'side', score: 2, answered: 2, correct: 1, answers }
+    expect(isValidSymbolRun(side)).toBe(true)
+    expect(isValidSymbolRun({ ...side, score: 3 })).toBe(false)
+    expect(
+      isValidSymbolRun({ ...side, answers: [answers[0], { asked: 'black', given: '=' }] }),
+    ).toBe(false)
+  })
+
   it("needs one answer per question, each one of the mode's choices", () => {
     expect(isValidSymbolRun({ ...set, answers: undefined })).toBe(false)
     expect(isValidSymbolRun({ ...set, answers: rateAnswers.slice(1) })).toBe(false)

@@ -19,7 +19,10 @@ shape (`.claude/rules/vision.md`): runs stopped early aren't saved, Today shows 
   are offered only where the eval has `secondBest`, and a forced move (`secondBest: null`, one
   legal move) gets no rate question. Eval answers one band off score 1 of 2 points ("close") and
   don't end a streak.
-- An eval question's reveal (never the question: it'd be a hint) says the material balance, and why
+- The `side` mode ("Who's better?", the warm-up for `eval`) asks for `white`/`equal`/`black`, its own
+  answer ids, so its stats stay apart. Slight edges (`⩲`, `⩱`) are never asked, and grading is exact
+  or miss. A side has no glyph (`symbolOf()` is null); the reveal adds the position's real symbol.
+- A position question's reveal (never the question: it'd be a hint) says the material balance, and why
   it and the eval disagree when they do (`lib/symbolMaterial.ts`). A best move that captures or
   promotes means the count is mid-exchange, so the position isn't credited then.
 - Sets and streaks are untimed; a saved set always has `setSize` answers (`isValidSymbolRun()`).

@@ -75,6 +75,8 @@ check /vision/stats "Name the game's moves · Streak"
 check /vision/stats "Name the game's moves, From Black's side: misses per square"
 check /vision/stats 'Light or dark? · Streak'
 check /symbols/stats 'Rate the move · Set · 10'
+check /symbols/stats 'Who’s better? · Streak'
+check /symbols/stats 'White is better'
 # 2.Bc4 threw the win: White's blunder, glyphed in the move list (the legend uses <dt>s).
 check /games/smoke-thrown '<span aria-hidden="true">??</span>'
 # A puzzle from each bundled Lichess set (the real-game one is in the loop above), and a filter.

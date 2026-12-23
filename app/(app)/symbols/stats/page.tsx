@@ -104,7 +104,8 @@ export default async function SymbolStatsPage() {
 
 function ConfusionTable({ confusion }: { confusion: SymbolConfusion }) {
   const t = getStrings().symbols
-  const label = (a: SymbolAnswer) => `${t.choices[a]} (${symbolOf(a)})`
+  const label = (a: SymbolAnswer) =>
+    symbolOf(a) ? `${t.choices[a]} (${symbolOf(a)})` : t.choices[a]
   const top = topConfusion(confusion)
   return (
     <div className="flex flex-col gap-2">
@@ -127,7 +128,9 @@ function ConfusionTable({ confusion }: { confusion: SymbolConfusion }) {
         {confusion.rows.map((row) => (
           <tr key={row.asked}>
             <td className="px-3 py-2">
-              <span className="inline-block w-7 font-bold">{symbolOf(row.asked)}</span>
+              {symbolOf(row.asked) && (
+                <span className="inline-block w-7 font-bold">{symbolOf(row.asked)}</span>
+              )}
               {t.choices[row.asked]}
             </td>
             <td className="px-3 py-2 text-right tabular-nums">{row.total}</td>
@@ -145,7 +148,7 @@ function ConfusionTable({ confusion }: { confusion: SymbolConfusion }) {
                       title={`${t.choices[w.given]}: ${t.stats.pickedCount(w.count, row.total)}`}
                       className="whitespace-nowrap"
                     >
-                      <span className="font-bold">{symbolOf(w.given)}</span>{' '}
+                      <span className="font-bold">{symbolOf(w.given) ?? t.choices[w.given]}</span>{' '}
                       <span className="text-zinc-600 tabular-nums dark:text-zinc-400">
                         {w.share}%
                       </span>

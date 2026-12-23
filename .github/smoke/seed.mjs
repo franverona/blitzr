@@ -164,6 +164,15 @@ const data = [
     `INSERT INTO symbol_runs (mode, format, set_size, score, answered, correct, created_at)
       VALUES ('rate', 'set', 10, 14, 10, 7, '1970-01-01T00:00:00.000Z')`,
   ],
+  // A who's-better streak ended by its only answer, whose sides have words but no glyph.
+  [
+    `INSERT INTO symbol_runs (mode, format, set_size, score, answered, correct, created_at)
+      VALUES ('side', 'streak', NULL, 0, 1, 0, '1970-01-01T00:00:00.000Z')`,
+  ],
+  [
+    `INSERT INTO symbol_answers (run_id, mode, asked, given)
+      SELECT id, 'side', 'white', 'equal' FROM symbol_runs WHERE mode = 'side'`,
+  ],
   // The app fills these on write (foldForSearch()); the seeds are ASCII, so lower() agrees.
   [
     `UPDATE games SET white_folded = lower(white_username), black_folded = lower(black_username),

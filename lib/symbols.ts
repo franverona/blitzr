@@ -4,7 +4,7 @@ import { findGoodMoves, summarizeMoveQuality, type MoveQualityTier } from './mov
 import { buildPositions } from './positions'
 import type { Game, PositionEval, SymbolFormat, SymbolMode } from './types'
 
-export const SYMBOL_MODES: readonly SymbolMode[] = ['rate', 'eval']
+export const SYMBOL_MODES: readonly SymbolMode[] = ['rate', 'side', 'eval']
 export const SYMBOL_FORMATS: readonly SymbolFormat[] = ['set', 'streak']
 export const SYMBOL_SET_SIZES: readonly number[] = [10, 20]
 
@@ -19,7 +19,8 @@ export const SYMBOL_MAX_ANSWERS = 500
 const SKIP_PLIES = 8
 
 export type MoveRating = 'good' | 'only' | 'fine' | 'inaccuracy' | 'mistake' | 'blunder'
-export type SymbolAnswer = MoveRating | EvalSymbol
+export type SideAnswer = 'white' | 'equal' | 'black'
+export type SymbolAnswer = MoveRating | EvalSymbol | SideAnswer
 
 /** Display order of each mode's choices. */
 export const MOVE_RATINGS: readonly MoveRating[] = [
@@ -32,6 +33,18 @@ export const MOVE_RATINGS: readonly MoveRating[] = [
 ]
 // White's best to Black's best, so a band's neighbours are one step away.
 export const EVAL_SYMBOLS: readonly EvalSymbol[] = ['+−', '±', '⩲', '=', '⩱', '∓', '−+']
+export const SIDE_ANSWERS: readonly SideAnswer[] = ['white', 'equal', 'black']
+
+/** Who's better; null for a slight edge, too fine a call to ask about. */
+const SIDE_FROM_SYMBOL: Record<EvalSymbol, SideAnswer | null> = {
+  '+−': 'white',
+  '±': 'white',
+  '⩲': null,
+  '=': 'equal',
+  '⩱': null,
+  '∓': 'black',
+  '−+': 'black',
+}
 
 const MOVE_RATING_SYMBOLS: Record<MoveRating, string> = {
   good: '!',
@@ -42,14 +55,21 @@ const MOVE_RATING_SYMBOLS: Record<MoveRating, string> = {
   blunder: '??',
 }
 
-/** The glyph shown for an answer: a move rating's symbol, or the eval symbol itself. */
-export function symbolOf(answer: SymbolAnswer): string {
+/** An answer's glyph: a move rating's symbol or the eval symbol itself; a side has none. */
+export function symbolOf(answer: SymbolAnswer): string | null {
+  if (SIDE_ANSWERS.includes(answer as SideAnswer)) return null
   return MOVE_RATING_SYMBOLS[answer as MoveRating] ?? answer
+}
+
+const ANSWERS: Record<SymbolMode, readonly SymbolAnswer[]> = {
+  rate: MOVE_RATINGS,
+  side: SIDE_ANSWERS,
+  eval: EVAL_SYMBOLS,
 }
 
 /** A mode's answers in display order. */
 export function symbolAnswersFor(mode: SymbolMode): readonly SymbolAnswer[] {
-  return mode === 'rate' ? MOVE_RATINGS : EVAL_SYMBOLS
+  return ANSWERS[mode]
 }
 
 const RATING_FROM_TIER: Record<MoveQualityTier, MoveRating> = {
@@ -89,7 +109,7 @@ export interface SymbolQuestion {
   orientation: 'white' | 'black'
   choices: SymbolAnswer[]
   answer: SymbolAnswer
-  /** Rate: the position before the move; eval: the position asked about. */
+  /** Rate: the position before the move; otherwise the position asked about. */
   evalBefore: Score
   /** Rate only: after the move. */
   evalAfter?: Score
@@ -106,7 +126,7 @@ interface Candidate {
 
 const score = ({ cp, mate }: Score): Score => ({ cp, mate })
 
-// The mode is part of it: a rate question's ply is the move, an eval question's the position.
+// The mode is part of it: a rate question's ply is the move, the others' the position.
 const questionKey = (mode: SymbolMode, gameId: string, ply: number) => `${mode}:${gameId}:${ply}`
 
 function isDecided(evaluation: Score): boolean {
@@ -130,10 +150,13 @@ function candidatesByAnswer(
 
   sources.forEach(({ initialFen, movesSan, evals }, source) => {
     if (evals.length !== movesSan.length + 1) return
-    if (mode === 'eval') {
+    if (mode !== 'rate') {
       for (let ply = SKIP_PLIES; ply <= movesSan.length; ply++) {
         // No best move: the game is over there (mate or stalemate).
-        if (evals[ply].bestMove) add(evalSymbol(evals[ply]), { source, ply })
+        if (!evals[ply].bestMove) continue
+        const symbol = evalSymbol(evals[ply])
+        const answer = mode === 'side' ? SIDE_FROM_SYMBOL[symbol] : symbol
+        if (answer) add(answer, { source, ply })
       }
       return
     }
@@ -170,14 +193,14 @@ function buildQuestion(
       ? { san: evaluation.bestMove.san, from: evaluation.bestMove.from, to: evaluation.bestMove.to }
       : null
 
-  if (mode === 'eval') {
+  if (mode !== 'rate') {
     return {
       key: questionKey(mode, gameId, ply),
       gameId,
       ply,
       fen: positions[ply],
       orientation: 'white',
-      choices: [...EVAL_SYMBOLS],
+      choices: [...symbolAnswersFor(mode)],
       answer,
       evalBefore: score(evals[ply]),
       bestMove: best(evals[ply]),
@@ -238,14 +261,14 @@ export function chooseSymbolQuestions(
 
 export type SymbolGrade = 'exact' | 'close' | 'miss'
 
-/** Eval answers one band off (`±` for `⩲`, `=` for `⩱`) are close; a move's rating is exact or not. */
+/** Eval answers one band off (`±` for `⩲`, `=` for `⩱`) are close; other modes are exact or not. */
 export function gradeSymbolAnswer(
   mode: SymbolMode,
   answer: SymbolAnswer,
   guess: SymbolAnswer,
 ): SymbolGrade {
   if (answer === guess) return 'exact'
-  if (mode === 'rate') return 'miss'
+  if (mode !== 'eval') return 'miss'
   const distance = Math.abs(
     EVAL_SYMBOLS.indexOf(answer as EvalSymbol) - EVAL_SYMBOLS.indexOf(guess as EvalSymbol),
   )

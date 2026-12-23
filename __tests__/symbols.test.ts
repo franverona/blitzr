@@ -3,9 +3,11 @@ import { buildPositions, START_FEN } from '@/lib/positions'
 import {
   chooseSymbolQuestions,
   gradeSymbolAnswer,
+  symbolOf,
   toSymbolSource,
   type SymbolSource,
 } from '@/lib/symbols'
+import type { EvalSymbol } from '@/lib/analysis'
 import type { PositionEval } from '@/lib/types'
 
 const MOVES = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd4', 'exd4', 'cxd4', 'Bb4+']
@@ -107,6 +109,37 @@ describe('chooseSymbolQuestions', () => {
     expect(questions[0].choices).toHaveLength(7)
   })
 
+  it('asks who is better, mapping each clear verdict to a side', () => {
+    const evals = [...EVALS]
+    evals[8] = { ...at(0), cp: null, mate: 3 }
+    evals[9] = at(200)
+    evals[10] = at(0)
+    evals[11] = at(-200)
+    evals[12] = { ...at(0), cp: null, mate: -2 }
+    const questions = chooseSymbolQuestions([source(evals)], 'side', 10)
+    expect(Object.fromEntries(questions.map((q) => [q.key, q.answer]))).toEqual({
+      'side:g:8': 'white',
+      'side:g:9': 'white',
+      'side:g:10': 'equal',
+      'side:g:11': 'black',
+      'side:g:12': 'black',
+    })
+    expect(questions[0]).toMatchObject({
+      choices: ['white', 'equal', 'black'],
+      orientation: 'white',
+    })
+    expect(questions[0].move).toBeUndefined()
+  })
+
+  it('leaves slight edges out of who is better, even with nothing else to ask', () => {
+    const slight = MOVES.map((_, i) => at(i % 2 ? 100 : -100)).concat(at(100))
+    const symbols: EvalSymbol[] = ['⩲', '⩱']
+    const evalQuestions = chooseSymbolQuestions([source(slight)], 'eval', 10)
+    expect(evalQuestions.every((q) => symbols.includes(q.answer as EvalSymbol))).toBe(true)
+    expect(evalQuestions).toHaveLength(5)
+    expect(chooseSymbolQuestions([source(slight)], 'side', 10)).toEqual([])
+  })
+
   it('ignores games whose analysis doesn’t match their moves', () => {
     expect(chooseSymbolQuestions([source(EVALS.slice(1))], 'eval', 10)).toEqual([])
   })
@@ -124,6 +157,20 @@ describe('gradeSymbolAnswer', () => {
   it('rates moves exactly', () => {
     expect(gradeSymbolAnswer('rate', 'mistake', 'mistake')).toBe('exact')
     expect(gradeSymbolAnswer('rate', 'mistake', 'blunder')).toBe('miss')
+  })
+
+  it('never calls the wrong side close', () => {
+    expect(gradeSymbolAnswer('side', 'equal', 'equal')).toBe('exact')
+    expect(gradeSymbolAnswer('side', 'white', 'equal')).toBe('miss')
+    expect(gradeSymbolAnswer('side', 'white', 'black')).toBe('miss')
+  })
+})
+
+describe('symbolOf', () => {
+  it('has a glyph for ratings and evals, and none for a side', () => {
+    expect(symbolOf('blunder')).toBe('??')
+    expect(symbolOf('±')).toBe('±')
+    expect(symbolOf('white')).toBeNull()
   })
 })
 
