@@ -30,13 +30,16 @@ import {
   movePrompt,
   parseSquareInput,
   piecePromptFen,
+  randomAttackPrompt,
   randomColorSquare,
   randomPiecePrompt,
   randomSquare,
   resolveSide,
+  shuffledAttackPieces,
   sidesFor,
   squareColor,
   visionScore,
+  type AttackPrompt,
   type MovePrompt,
   type PiecePrompt,
   type SquareColor,
@@ -72,6 +75,7 @@ type Prompt =
   | { kind: 'square'; square: string; orientation: Color }
   | { kind: 'piece'; piece: PiecePrompt; orientation: Color }
   | { kind: 'color'; square: string; orientation: Color }
+  | { kind: 'attacks'; attack: AttackPrompt; orientation: Color }
 
 interface GameState {
   line: VisionGameLine
@@ -127,6 +131,8 @@ export function VisionTrainer({
   const [game, setGame] = useState<GameState | null>(null)
   const [loadingGame, setLoadingGame] = useState(false)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
+  /** Attacks mode: the current prompt's squares found so far. */
+  const [found, setFound] = useState<string[]>([])
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null)
   // A correct click on the empty board, briefly green; keyed so the same square twice restarts it.
   const [hitFlash, setHitFlash] = useState<{ square: string; key: number } | null>(null)
@@ -146,6 +152,7 @@ export function VisionTrainer({
   // Set while a game loads after the clock has started; the load's time isn't counted.
   const pausedAtRef = useRef(0)
   const runIdRef = useRef(0)
+  const attackPiecesRef = useRef<PieceSymbol[]>([])
   const recentGameIdsRef = useRef<string[]>([])
   const timeoutsRef = useRef(new Set<ReturnType<typeof setTimeout>>())
   const lastRunRef = useRef<VisionRunInput | null>(null)
@@ -160,6 +167,7 @@ export function VisionTrainer({
   const inRun = running || phase === 'countdown'
   const gameMode = isGameMode(mode)
   const colorMode = mode === 'color'
+  const attacksMode = mode === 'attacks'
   const tooFewWeak = mode === 'weak' && !hasEnoughWeakSquares(weakSquares[answerBy], side)
   // The board shows the answer and it's typed, so the board itself takes no input.
   const typing = answerBy === 'type'
@@ -207,8 +215,10 @@ export function VisionTrainer({
     ? (game?.positions[shownPly] ?? START_FEN)
     : prompt?.kind === 'piece'
       ? piecePromptFen(typing ? { ...prompt.piece, from: prompt.piece.to } : prompt.piece)
-      : EMPTY_FEN
-  useMoveSound(isSquareMode(mode) ? EMPTY_FEN : boardFen)
+      : prompt?.kind === 'attacks'
+        ? prompt.attack.fen
+        : EMPTY_FEN
+  useMoveSound(isSquareMode(mode) || attacksMode ? EMPTY_FEN : boardFen)
 
   const orientation: Color = gameMode
     ? userColor
@@ -242,6 +252,17 @@ export function VisionTrainer({
         square: randomColorSquare(last?.kind === 'color' ? last.square : null),
         orientation: color,
       }))
+      return
+    }
+    if (mode === 'attacks') {
+      if (attackPiecesRef.current.length === 0) attackPiecesRef.current = shuffledAttackPieces()
+      const piece = attackPiecesRef.current.pop()!
+      setFound([])
+      setPrompt({
+        kind: 'attacks',
+        attack: randomAttackPrompt(piece, color),
+        orientation: color,
+      })
       return
     }
     if (mode === 'weak') {
@@ -319,6 +340,7 @@ export function VisionTrainer({
     mistakesRef.current = 0
     missedSquaresRef.current = []
     lastRunRef.current = null
+    attackPiecesRef.current = []
     pausedAtRef.current = 0
     setScore(0)
     setMistakes(0)
@@ -333,6 +355,7 @@ export function VisionTrainer({
     setLoadingGame(false)
     setGame(null)
     setPrompt(null)
+    setFound([])
     if (timeMode !== 'time') {
       launch()
       return
@@ -443,7 +466,14 @@ export function VisionTrainer({
       hitsRef.current += 1
       setScore(visionScore(mode, timeMode, hitsRef.current, mistakesRef.current))
       if (gameMode) advanceGame(runId)
-      else nextPrompt()
+      else if (attacksMode) {
+        // The whole set stays up for a moment: nothing else says it's complete.
+        setFeedback(shown)
+        schedule(() => {
+          setFeedback(null)
+          nextPrompt()
+        }, ATTACKS_DONE_SHOWN_MS)
+      } else nextPrompt()
       return
     }
     mistakesRef.current += 1
@@ -464,7 +494,11 @@ export function VisionTrainer({
           nextPrompt()
         }
       },
-      gameMode || colorMode ? MISSED_MOVE_SHOWN_MS : MISSED_SQUARE_SHOWN_MS,
+      attacksMode
+        ? MISSED_ATTACKS_SHOWN_MS
+        : gameMode || colorMode
+          ? MISSED_MOVE_SHOWN_MS
+          : MISSED_SQUARE_SHOWN_MS,
     )
   }
 
@@ -476,6 +510,25 @@ export function VisionTrainer({
     answer(correct, COLOR_FEEDBACK, { square, color: seenFrom })
   }
 
+  function clickAttacked(square: string) {
+    if (prompt?.kind !== 'attacks') return
+    const { from, squares } = prompt.attack
+    if (square === from || found.includes(square)) return
+    if (boardColors.moveSounds) playMoveSound('move-self')
+    if (!squares.includes(square)) {
+      answer(false, { wrong: [square], answer: squares })
+      return
+    }
+    const next = [...found, square]
+    setFound(next)
+    if (next.length === squares.length) answer(true, { wrong: [], answer: squares })
+  }
+
+  function showTheRest() {
+    if (locked || prompt?.kind !== 'attacks') return
+    answer(false, { wrong: [], answer: prompt.attack.squares })
+  }
+
   /** Typing: the square named for the square, piece or move shown. */
   function submitSquare(typed: string) {
     if (locked) return
@@ -483,7 +536,9 @@ export function VisionTrainer({
       ? movePromptNow?.to
       : prompt?.kind === 'piece'
         ? prompt.piece.to
-        : prompt?.square
+        : prompt?.kind === 'square'
+          ? prompt.square
+          : null
     if (!asked) return
     const color = gameMode ? userColor : (prompt?.orientation ?? userColor)
     const correct = typed === asked
@@ -548,6 +603,10 @@ export function VisionTrainer({
       )
       return
     }
+    if (prompt?.kind === 'attacks') {
+      clickAttacked(square)
+      return
+    }
     if (selectedSquare) {
       if (selectedSquare === square) {
         setSelectedSquare(null)
@@ -588,8 +647,10 @@ export function VisionTrainer({
     setGame(null)
     setPrompt(null)
     setFeedback(null)
+    setFound([])
   }
 
+  const attackedFrom = prompt?.kind === 'attacks' ? prompt.attack.from : null
   const markedOrigin = typing
     ? running && prompt?.kind === 'square' && !feedback
       ? prompt.square
@@ -619,28 +680,35 @@ export function VisionTrainer({
                 id: boardId,
                 position: boardFen,
                 boardOrientation: orientation,
-                allowDragging: !boardLocked && !isSquareMode(mode) && !pendingPromotion,
+                allowDragging:
+                  !boardLocked && !isSquareMode(mode) && !attacksMode && !pendingPromotion,
                 canDragPiece: ({ square }) =>
                   gameMode
                     ? pieceColorAt(fen, square ?? '') === userColor
                     : square === (prompt?.kind === 'piece' ? prompt.piece.from : null),
                 onPieceDrop: handleDrop,
                 onSquareClick: handleSquareClick,
-                animationDurationInMs: BOARD_ANIMATION_DURATION_MS,
+                // Each attacks prompt is an unrelated position.
+                animationDurationInMs: attacksMode ? 0 : BOARD_ANIMATION_DURATION_MS,
                 squareRenderer: ({ square, children }) => (
                   <LegalMoveSquare
                     isSelected={square === selectedSquare}
                     isLegalMove={legalMoveMap.has(square)}
                     isCapture={legalMoveMap.get(square) ?? false}
                     isWrongMove={feedback?.wrong.includes(square)}
-                    isAnswer={feedback?.answer.includes(square) || square === hitFlash?.square}
-                    isHintOrigin={square === markedOrigin}
+                    isAnswer={
+                      feedback?.answer.includes(square) ||
+                      found.includes(square) ||
+                      square === hitFlash?.square
+                    }
+                    isHintOrigin={square === markedOrigin || square === attackedFrom}
                     isLastMove={square === lastMove?.from || square === lastMove?.to}
                   >
                     {children}
                     {marksSquares && square === hitFlash?.square && (
                       <SquareMark key={hitFlash.key} correct />
                     )}
+                    {found.includes(square) && <SquareMark correct />}
                     {marksSquares && feedback?.wrong.includes(square) && (
                       <SquareMark correct={false} />
                     )}
@@ -826,6 +894,17 @@ export function VisionTrainer({
                 onSubmit={submitColor}
               />
             )}
+            {attacksMode && running && (
+              // aria-disabled, not disabled, so it keeps keyboard focus between prompts.
+              <button
+                type="button"
+                aria-disabled={locked}
+                onClick={showTheRest}
+                className={`${buttonClass()} self-start aria-disabled:opacity-40`}
+              >
+                {t.showTheRest}
+              </button>
+            )}
             {typing && running && <SquareInput readOnly={locked} onSubmit={submitSquare} />}
             {gameMode && game && !loadingGame && (
               <p className="text-xs text-zinc-600 dark:text-zinc-400">
@@ -861,7 +940,9 @@ export function VisionTrainer({
               <p className="text-sm text-zinc-700 dark:text-zinc-300">
                 {prompt?.kind === 'color'
                   ? t.squareColorIs(prompt.square, squareColor(prompt.square))
-                  : t.correctWas(answerLabel(mode, typing, prompt, movePromptNow))}
+                  : prompt?.kind === 'attacks'
+                    ? t.attacksWere([...prompt.attack.squares].sort())
+                    : t.correctWas(answerLabel(mode, typing, prompt, movePromptNow))}
               </p>
             )}
             {newBest ? (
@@ -925,6 +1006,9 @@ const OPPONENT_REPLY_DELAY_MS = 250
 const MISSED_SQUARE_SHOWN_MS = 600
 const HIT_FLASH_MS = 300
 const MISSED_MOVE_SHOWN_MS = 900
+/** Long enough to compare a whole set, and that skipping a long one saves nothing. */
+const MISSED_ATTACKS_SHOWN_MS = 2000
+const ATTACKS_DONE_SHOWN_MS = 300
 
 function pieceColorAt(fen: string | null, square: string): Color | null {
   if (!fen || !/^[a-h][1-8]$/.test(square)) return null
@@ -1064,6 +1148,25 @@ function PromptView({
           {t.findSquare}
         </span>
         <span className="text-5xl font-semibold tabular-nums">{prompt.square}</span>
+      </div>
+    )
+  }
+  if (prompt.kind === 'attacks') {
+    const { piece, color } = prompt.attack
+    return (
+      <div className="flex flex-col gap-1">
+        <ViewFrom color={prompt.orientation} />
+        <span className="text-xs tracking-wide text-zinc-600 uppercase dark:text-zinc-400">
+          {t.modes.attacks}
+        </span>
+        <span className="inline-flex items-center gap-2 text-3xl font-semibold">
+          <PieceGlyph
+            piece={piece.toUpperCase() as SanPiece | 'P'}
+            color={color}
+            className="size-10 shrink-0"
+          />
+          {pieceName(piece)}
+        </span>
       </div>
     )
   }

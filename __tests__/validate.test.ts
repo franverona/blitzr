@@ -350,6 +350,22 @@ describe('isValidVisionRun', () => {
     expect(isValidVisionRun({ ...color, side: 'both' })).toBe(false)
   })
 
+  it('takes an attacks run only as clicked, from any side, with no missed squares', () => {
+    const attacks = { ...run, mode: 'attacks', missedSquares: [] }
+    for (const side of ['white', 'black', 'both']) {
+      expect(isValidVisionRun({ ...attacks, side })).toBe(true)
+    }
+    expect(isValidVisionRun({ ...attacks, answer: 'type' })).toBe(false)
+    expect(
+      isValidVisionRun({
+        ...attacks,
+        side: 'white',
+        mistakes: 1,
+        missedSquares: [{ square: 'e4', color: 'white' }],
+      }),
+    ).toBe(false)
+  })
+
   it('needs a time trial to last one of the offered lengths', () => {
     expect(isValidVisionRun({ ...run, durationMs: 180000 })).toBe(true)
     expect(isValidVisionRun({ ...run, durationMs: 45000 })).toBe(false)

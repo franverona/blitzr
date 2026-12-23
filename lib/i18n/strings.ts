@@ -1273,6 +1273,7 @@ const en = {
       game: 'Play the game',
       middlegame: 'From the middlegame',
       color: 'Light or dark?',
+      attacks: 'What does it attack?',
     },
     modeHelp: {
       squares: 'Click the named square on an empty board.',
@@ -1281,6 +1282,8 @@ const en = {
       game: 'Play your side of one of your games, move by move, from its notation.',
       middlegame: 'Like Play the game, starting in the middle of a game.',
       color: "A square is named; say whether it's light or dark without looking at a board.",
+      attacks:
+        "Click every square the marked piece attacks, meaning it could capture there (a pawn: only diagonally). The first piece in its way counts, nothing behind it does. You move on once you've found them all; a wrong square, or showing the rest, is a mistake.",
     },
     weakList: (side: string): string => `${side}, mostly:`,
     weakTooFew: (min: number): string =>
@@ -1304,6 +1307,9 @@ const en = {
     squareColorKeys: { light: 'L', dark: 'D' },
     squareColorIs: (square: string, color: 'light' | 'dark'): string => `${square} is ${color}`,
     colorTimeHelp: 'Each mistake takes a point away, so guessing gets you nowhere.',
+    showTheRest: 'Show the rest',
+    attacksWere: (squares: readonly string[]): string =>
+      `It attacks ${squares.length} square${squares.length === 1 ? '' : 's'}: ${squares.join(', ')}`,
     moveThePiece: 'Move the piece',
     viewFrom: (color: 'white' | 'black'): string =>
       color === 'white' ? "From White's side" : "From Black's side",
@@ -1342,7 +1348,7 @@ const en = {
       chartLabel: (mode: string, type: string) => `${mode} — ${type}: score per run`,
       missedTitle: 'Most missed squares',
       missedIntro:
-        "Each miss counts the square you were asked for: in Move the piece, and when naming a move, where the piece went. White's and Black's side are kept apart, since the board is flipped. Playing a game's moves misses moves, not squares, so those aren't counted.",
+        "Each miss counts the square you were asked for: in Move the piece, and when naming a move, where the piece went. White's and Black's side are kept apart, since the board is flipped. Playing a game's moves and What does it attack? aren't counted: a miss there is a move or a piece's reach, not one square.",
       practiseWeak: 'Practise your weak squares',
       missedNone: 'No misses yet.',
       mostMissed: 'Most missed',
@@ -2781,6 +2787,7 @@ const es: Strings = {
       game: 'Juega la partida',
       middlegame: 'Desde el medio juego',
       color: '¿Clara u oscura?',
+      attacks: '¿Qué casillas ataca?',
     },
     modeHelp: {
       squares: 'Pulsa la casilla indicada en un tablero vacío.',
@@ -2789,6 +2796,8 @@ const es: Strings = {
       game: 'Juega tu bando de una de tus partidas, jugada a jugada, a partir de su notación.',
       middlegame: 'Como Juega la partida, empezando a mitad de partida.',
       color: 'Se nombra una casilla; di si es clara u oscura sin mirar un tablero.',
+      attacks:
+        'Pulsa todas las casillas que ataca la pieza marcada, es decir, donde podría capturar (un peón: solo en diagonal). La primera pieza en su camino cuenta; lo que hay detrás, no. Pasas a la siguiente al encontrarlas todas; una casilla equivocada, o ver las que faltan, es un fallo.',
     },
     weakList: (side: string): string => `${side}, sobre todo:`,
     weakTooFew: (min: number): string =>
@@ -2813,6 +2822,9 @@ const es: Strings = {
     squareColorIs: (square: string, color: 'light' | 'dark'): string =>
       `${square} es ${color === 'light' ? 'clara' : 'oscura'}`,
     colorTimeHelp: 'Cada fallo resta un punto, así que adivinar no sirve de nada.',
+    showTheRest: 'Ver las que faltan',
+    attacksWere: (squares: readonly string[]): string =>
+      `Ataca ${squares.length} casilla${squares.length === 1 ? '' : 's'}: ${squares.join(', ')}`,
     moveThePiece: 'Mueve la pieza',
     viewFrom: (color: 'white' | 'black'): string =>
       color === 'white' ? 'Desde las blancas' : 'Desde las negras',
@@ -2851,7 +2863,7 @@ const es: Strings = {
       chartLabel: (mode: string, type: string) => `${mode} — ${type}: puntuación por partida`,
       missedTitle: 'Casillas más falladas',
       missedIntro:
-        'Cada fallo cuenta la casilla que se pedía: en Mueve la pieza, y al nombrar una jugada, adonde fue la pieza. El lado de las blancas y el de las negras van por separado, ya que el tablero está girado. Jugar las jugadas de una partida falla jugadas, no casillas, así que no cuentan.',
+        'Cada fallo cuenta la casilla que se pedía: en Mueve la pieza, y al nombrar una jugada, adonde fue la pieza. El lado de las blancas y el de las negras van por separado, ya que el tablero está girado. Jugar las jugadas de una partida y ¿Qué casillas ataca? no cuentan: ahí se falla una jugada o el alcance de una pieza, no una casilla.',
       practiseWeak: 'Practica tus casillas débiles',
       missedNone: 'Aún no hay fallos.',
       mostMissed: 'Más falladas',

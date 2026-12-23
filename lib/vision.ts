@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import type { PieceSymbol } from 'chess.js'
+import type { PieceSymbol, Square } from 'chess.js'
 import { START_FEN, startsFromStandardPosition } from './positions'
 import type { Game, VisionAnswer, VisionMode, VisionSide, VisionTimeMode } from './types'
 
@@ -13,6 +13,7 @@ export const VISION_MODES: readonly VisionMode[] = [
   'game',
   'middlegame',
   'color',
+  'attacks',
 ]
 const VISION_ANSWERS: readonly VisionAnswer[] = ['click', 'type']
 export const VISION_TIME_MODES: readonly VisionTimeMode[] = ['time', 'streak']
@@ -38,9 +39,10 @@ export function isGameMode(mode: VisionMode): boolean {
   return mode === 'game' || mode === 'middlegame'
 }
 
-/** Whether a miss is a square, saved for the heatmap; a game mode's click miss is a move. */
+/** Whether a miss is a square, saved for the heatmap; a game mode's click miss is a move, and an
+ *  attacks one a piece's reach. */
 export function missesAreSquares(mode: VisionMode, answer: VisionAnswer): boolean {
-  return answer === 'type' || !isGameMode(mode)
+  return answer === 'type' || !(isGameMode(mode) || mode === 'attacks')
 }
 
 /** Whether `input` names a square, case ignored; it's then lowercased. */
@@ -49,9 +51,9 @@ export function parseSquareInput(input: string): string | null {
   return /^[a-h][1-8]$/.test(square) ? square : null
 }
 
-/** Color mode has its own two buttons, saved as `click`. */
+/** Color mode has its own two buttons, saved as `click`; attacks mode only clicks. */
 export function answersFor(mode: VisionMode): readonly VisionAnswer[] {
-  return mode === 'color' ? ['click'] : VISION_ANSWERS
+  return mode === 'color' || mode === 'attacks' ? ['click'] : VISION_ANSWERS
 }
 
 /** A game is played from one side, so `both` is only for squares and piece modes. A square's color
@@ -222,6 +224,75 @@ export function piecePromptFen({ piece, color, from }: PiecePrompt): string {
     else rows.push(`${f > 0 ? f : ''}${letter}${7 - f > 0 ? 7 - f : ''}`)
   }
   return `${rows.join('/')} ${color === 'white' ? 'w' : 'b'} - - 0 1`
+}
+
+export interface AttackPrompt {
+  piece: PieceSymbol
+  color: Color
+  from: string
+  /** Display-only, like `piecePromptFen()`'s. */
+  fen: string
+  /** Every square the piece attacks. */
+  squares: string[]
+}
+
+/** No king: its squares take many clicks and little thought. */
+const ATTACK_PIECES: readonly PieceSymbol[] = ['p', 'n', 'b', 'r', 'q']
+/** More would make a prompt a clicking race; a queen has 8 directions, so it can't go below 8. */
+export const MAX_ATTACKED_SQUARES = 10
+const ATTACK_EXTRA_PIECES: readonly PieceSymbol[] = ['p', 'p', 'n', 'b', 'r']
+
+/** The pieces to ask about, one of each: dealing them in rounds gives every run the same mix. */
+export function shuffledAttackPieces(random: Random = Math.random): PieceSymbol[] {
+  const left = [...ATTACK_PIECES]
+  return ATTACK_PIECES.map(() => left.splice(randomInt(left.length, random), 1)[0])
+}
+
+/** The squares the piece on `from` attacks: up to and including the first piece in its way, of
+ *  either color. */
+export function attackedSquares(chess: Chess, from: string): string[] {
+  const color = chess.get(from as Square)?.color
+  return ALL_SQUARES.filter((s) => chess.attackers(s as Square, color).includes(from as Square))
+}
+
+/** The other pieces are all the opponent's, so a piece defending its own never comes up. */
+export function randomAttackPrompt(
+  piece: PieceSymbol,
+  color: Color,
+  random: Random = Math.random,
+): AttackPrompt {
+  const [own, enemy] = color === 'white' ? (['w', 'b'] as const) : (['b', 'w'] as const)
+  const chess = new Chess()
+  chess.clear()
+  const from =
+    piece === 'p' ? square(randomInt(8, random), randomInt(6, random) + 1) : randomSquare(random)
+  chess.put({ type: piece, color: own }, from as Square)
+
+  const isEmpty = (s: string) => !chess.get(s as Square)
+  const pick = <T>(from: readonly T[]): T => from[randomInt(from.length, random)]
+  const addEnemy = (at: string) => {
+    const type = /[18]$/.test(at) ? 'n' : pick(ATTACK_EXTRA_PIECES)
+    chess.put({ type, color: enemy }, at as Square)
+  }
+
+  const extras = 2 + randomInt(2, random)
+  for (let i = 0; i < extras; i++) {
+    const attacked = attackedSquares(chess, from).filter(isEmpty)
+    addEnemy(pick(i % 2 === 0 && attacked.length > 0 ? attacked : ALL_SQUARES.filter(isEmpty)))
+  }
+
+  let squares = attackedSquares(chess, from)
+  let candidates = squares.filter(isEmpty)
+  while (squares.length > MAX_ATTACKED_SQUARES) {
+    const at = pick(candidates)
+    addEnemy(at)
+    const next = attackedSquares(chess, from)
+    // At the end of a line it hides nothing.
+    if (next.length === squares.length) chess.remove(at as Square)
+    squares = next
+    candidates = candidates.filter((s) => s !== at && next.includes(s))
+  }
+  return { piece, color, from, fen: chess.fen(), squares }
 }
 
 export interface MovePrompt {

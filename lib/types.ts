@@ -447,16 +447,16 @@ export interface DrillPrompt {
 
 export type MistakeTier = 'mistake' | 'blunder'
 
-/** /vision: name the square (any, or mostly the most missed), move a lone piece, play a game's moves from its notation, or tell a
- *  square's color from its name. */
-export type VisionMode = 'squares' | 'weak' | 'piece' | 'game' | 'middlegame' | 'color'
+/** /vision: name the square (any, or mostly the most missed), move a lone piece, play a game's moves from its notation, tell a
+ *  square's color from its name, or find every square a piece attacks. */
+export type VisionMode = 'squares' | 'weak' | 'piece' | 'game' | 'middlegame' | 'color' | 'attacks'
 /** `time`: most correct in 30 s; `streak`: the first miss ends the run. */
 export type VisionTimeMode = 'time' | 'streak'
 /** `both` (not in game modes): each prompt picks a side at random. Color mode is always
  *  `white`. */
 export type VisionSide = 'white' | 'black' | 'both'
 /** `click`: the prompt names a square, found on the board; `type`: the board shows it, its name is
- *  typed. Color mode, answered on two buttons, is always `click`. */
+ *  typed. Color mode, answered on two buttons, and attacks mode are always `click`. */
 export type VisionAnswer = 'click' | 'type'
 
 export interface VisionRunInput {
@@ -467,7 +467,7 @@ export interface VisionRunInput {
   score: number
   mistakes: number
   durationMs: number
-  /** The square asked for, once per miss. Empty in game modes, unless typing. */
+  /** The square asked for, once per miss. Empty in game modes, unless typing, and in attacks mode. */
   missedSquares: VisionMissedSquare[]
 }
 
