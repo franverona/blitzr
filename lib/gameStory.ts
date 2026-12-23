@@ -1,10 +1,11 @@
 import { EVAL_BANDS_CP, evalBarPercent, moveWinDrop, whiteToMove } from './analysis'
+import { detectBlunderLoss } from './blunderLoss'
 import { gameEndReason, type GameEndReason } from './gameEnd'
 import { gamePhase, type GamePhase } from './material'
 import { classifyMoveQuality, summarizeMoveQuality } from './moveQuality'
 import { detectBlunderReason } from './tactics'
 import { WINNING_WIN_PCT } from './thrownWins'
-import type { BlunderReason, MyColor, PositionEval } from './types'
+import type { BlunderLoss, BlunderReason, MyColor, PositionEval } from './types'
 
 /** How the position stood for the user: describeEval()'s bands, so the summary agrees with the
  *  eval text under the board. */
@@ -54,6 +55,8 @@ export interface TurningPoint {
   before: Standing
   after: Standing
   reason: BlunderReason | null
+  /** What it cost by the engine, worded with `reason` by `explainBlunder()`. */
+  loss: BlunderLoss | null
   /** The engine's move instead, if it differs. */
   bestSan: string | null
   /** The user's move right after an opponent's turning point, giving it back. */
@@ -114,6 +117,9 @@ export function buildGameStory(
       before: standingBefore,
       after: standingAfter,
       reason: positions[i + 1] ? detectBlunderReason(positions[i], positions[i + 1], mover) : null,
+      loss: positions[i + 1]
+        ? detectBlunderLoss(positions[i], positions[i + 1], before, after, mover)
+        : null,
       bestSan: before.bestMove && before.bestMove.san !== movesSan[i] ? before.bestMove.san : null,
       missedChance: mine && previous !== undefined && !previous.mine && previous.ply === i,
     })
