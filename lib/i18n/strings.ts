@@ -572,6 +572,8 @@ const en = {
     copied: 'Copied!',
     openInLichess: 'Lichess ↗',
     playFromHere: 'Play from here',
+    practiceHere: 'From here',
+    practiceAll: 'Practice games',
   },
   moveExplanation: {
     startingPosition: 'Starting position.',
@@ -1354,9 +1356,10 @@ const en = {
       'Practise reading annotation symbols on positions from your own analyzed games: judge a move, or weigh up a position.',
     statsLink: 'Stats',
     modeLabel: 'Mode',
-    modes: { rate: 'Rate the move', eval: 'Evaluate the position' },
+    modes: { rate: 'Rate the move', side: 'Who’s better?', eval: 'Evaluate the position' },
     modeHelp: {
       rate: 'The arrow shows the move that was played. Was it good, fine or a mistake?',
+      side: 'White, Black or neither? Slight edges are left out: a warm-up for the symbols.',
       eval: 'Who stands better, and by how much? Symbols are always from White’s side.',
     },
     formatLabel: 'Format',
@@ -1369,6 +1372,7 @@ const en = {
     setSize: (n: number) => `${n}`,
     scoringHelp: {
       rate: '2 points per right answer.',
+      side: '2 points per right answer.',
       eval: '2 points for the exact symbol, 1 for one band off (“close”).',
     },
     start: 'Start',
@@ -1385,8 +1389,11 @@ const en = {
     retrySave: 'Retry',
     question: (n: number, total: number | null) =>
       total === null ? `Question ${n}` : `Question ${n} of ${total}`,
-    promptRate: 'How would you mark this move?',
-    promptEval: 'How would you mark this position?',
+    prompts: {
+      rate: 'How would you mark this move?',
+      side: 'Who is better here?',
+      eval: 'How would you mark this position?',
+    },
     choices: {
       good: 'Good move',
       only: 'Only move',
@@ -1394,6 +1401,9 @@ const en = {
       inaccuracy: 'Dubious',
       mistake: 'Mistake',
       blunder: 'Blunder',
+      white: 'White is better',
+      equal: 'Equal',
+      black: 'Black is better',
       '=': 'Equal',
       '⩲': 'White slightly better',
       '⩱': 'Black slightly better',
@@ -1404,6 +1414,7 @@ const en = {
     },
     grades: { exact: 'Right!', close: 'Close', miss: 'Not quite' },
     answerWas: 'Answer:',
+    symbolIs: 'Its symbol:',
     evalChange: (before: string, after: string) => `Eval ${before} → ${after}`,
     evalIs: (value: string) => `Eval ${value}`,
     engineBest: 'Engine’s best:',
@@ -2046,6 +2057,8 @@ const es: Strings = {
     copied: '¡Copiado!',
     openInLichess: 'Lichess ↗',
     playFromHere: 'Jugar desde aquí',
+    practiceHere: 'Desde aquí',
+    practiceAll: 'Partidas de práctica',
   },
   moveExplanation: {
     startingPosition: 'Posición inicial.',
@@ -2852,9 +2865,10 @@ const es: Strings = {
       'Practica a leer los símbolos de anotación con posiciones de tus propias partidas analizadas: juzga una jugada o valora una posición.',
     statsLink: 'Estadísticas',
     modeLabel: 'Modo',
-    modes: { rate: 'Valora la jugada', eval: 'Valora la posición' },
+    modes: { rate: 'Valora la jugada', side: '¿Quién está mejor?', eval: 'Valora la posición' },
     modeHelp: {
       rate: 'La flecha muestra la jugada que se hizo. ¿Fue buena, normal o un error?',
+      side: '¿Blancas, negras o ninguno? Las ventajas ligeras no salen: es un calentamiento para los símbolos.',
       eval: '¿Quién está mejor, y por cuánto? Los símbolos son siempre desde el lado de las blancas.',
     },
     formatLabel: 'Formato',
@@ -2867,6 +2881,7 @@ const es: Strings = {
     setSize: (n: number) => `${n}`,
     scoringHelp: {
       rate: '2 puntos por respuesta correcta.',
+      side: '2 puntos por respuesta correcta.',
       eval: '2 puntos por el símbolo exacto, 1 si te quedas a una banda («cerca»).',
     },
     start: 'Empezar',
@@ -2883,8 +2898,11 @@ const es: Strings = {
     retrySave: 'Reintentar',
     question: (n: number, total: number | null) =>
       total === null ? `Pregunta ${n}` : `Pregunta ${n} de ${total}`,
-    promptRate: '¿Cómo marcarías esta jugada?',
-    promptEval: '¿Cómo marcarías esta posición?',
+    prompts: {
+      rate: '¿Cómo marcarías esta jugada?',
+      side: '¿Quién está mejor aquí?',
+      eval: '¿Cómo marcarías esta posición?',
+    },
     choices: {
       good: 'Buena jugada',
       only: 'Jugada única',
@@ -2892,6 +2910,9 @@ const es: Strings = {
       inaccuracy: 'Dudosa',
       mistake: 'Error',
       blunder: 'Error grave',
+      white: 'Las blancas están mejor',
+      equal: 'Igualada',
+      black: 'Las negras están mejor',
       '=': 'Igualada',
       '⩲': 'Blancas algo mejor',
       '⩱': 'Negras algo mejor',
@@ -2902,6 +2923,7 @@ const es: Strings = {
     },
     grades: { exact: '¡Correcto!', close: 'Cerca', miss: 'No exactamente' },
     answerWas: 'Respuesta:',
+    symbolIs: 'Su símbolo:',
     evalChange: (before: string, after: string) => `Evaluación ${before} → ${after}`,
     evalIs: (value: string) => `Evaluación ${value}`,
     engineBest: 'Lo mejor según el motor:',

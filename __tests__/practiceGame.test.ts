@@ -4,6 +4,7 @@ import {
   buildPracticeGame,
   practiceBotElo,
   practiceRecords,
+  practiceTotal,
 } from '@/lib/practiceGame'
 import type { Game } from '@/lib/types'
 
@@ -131,6 +132,7 @@ describe('practiceRecords', () => {
       { ply: 10, played: 1, won: 0, drawn: 0, lost: 1, bestWinElo: null },
       { ply: 24, played: 3, won: 2, drawn: 1, lost: 0, bestWinElo: 1800 },
     ])
+    expect(practiceTotal(records)).toEqual({ won: 2, drawn: 1, lost: 1 })
     expect(practiceBotElo(practice(1, 'win', 'Stockfish 2500'))).toBe(2500)
     expect(practiceBotElo(practice(1, 'win', 'someone'))).toBeUndefined()
   })

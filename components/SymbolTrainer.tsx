@@ -440,7 +440,7 @@ export function SymbolTrainer({
               </span>
             </div>
             <SideToMove color={sideToMove} />
-            <p className="text-sm font-medium">{question.move ? t.promptRate : t.promptEval}</p>
+            <p className="text-sm font-medium">{t.prompts[mode]}</p>
             {question.move && (
               <p className="text-lg font-semibold">
                 <PieceMoveLabel san={question.move.san} />
@@ -464,7 +464,9 @@ export function SymbolTrainer({
                           : 'border-zinc-300 bg-white hover:bg-zinc-100 disabled:hover:bg-white dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:disabled:hover:bg-zinc-900'
                     }`}
                   >
-                    <span className="w-7 shrink-0 text-center font-bold">{symbolOf(choice)}</span>
+                    {symbolOf(choice) && (
+                      <span className="w-7 shrink-0 text-center font-bold">{symbolOf(choice)}</span>
+                    )}
                     <span className="min-w-0 flex-1">{t.choices[choice]}</span>
                   </button>
                 )
@@ -568,11 +570,13 @@ function Reveal({
 }) {
   const s = getStrings()
   const t = s.symbols
-  const symbol = symbolOf(question.answer)
+  const before = toEval(question.evalBefore)
+  // A side answer has no symbol of its own: show the position's, to link the two.
+  const side = symbolOf(question.answer) === null
+  const symbol = symbolOf(question.answer) ?? evalSymbol(before)
   const meaning = [...s.annotations.moves, ...s.annotations.positions].find((entry) =>
     entry.symbol.split(' / ').includes(symbol),
   )
-  const before = toEval(question.evalBefore)
   const note = materialNote(question.fen, question.evalBefore, question.bestMove?.san)
   return (
     <div className="flex flex-col gap-1.5 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
@@ -591,8 +595,14 @@ function Reveal({
         )}
       </div>
       <p>
-        {t.answerWas} <span className="font-bold">{symbol}</span> {t.choices[question.answer]}
+        {t.answerWas} {!side && <span className="font-bold">{symbol}</span>}{' '}
+        {t.choices[question.answer]}
       </p>
+      {side && (
+        <p>
+          {t.symbolIs} <span className="font-bold">{symbol}</span> {t.choices[evalSymbol(before)]}
+        </p>
+      )}
       {meaning && <p className="text-xs text-zinc-600 dark:text-zinc-400">{meaning.body}</p>}
       <p className="text-xs text-zinc-600 dark:text-zinc-400">
         {question.evalAfter
