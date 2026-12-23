@@ -2,6 +2,7 @@ import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import { forcedMateWithin, isForcedMate } from '@/lib/forcedMate'
 import {
+  lineAfterMove,
   nextPuzzle,
   nextPuzzleByRating,
   puzzleColorToMove,
@@ -123,6 +124,56 @@ describe('bundled puzzle content', () => {
     console.info(`Forced-mate sample (${checked.length}): ${checked.join(', ')}`)
     // Worst case on CI: three slow puzzles (~20s each), or the budget plus one past it.
   }, 120_000)
+})
+
+describe('lineAfterMove', () => {
+  /** Plays `move` (chess.js input) after the first `ply` moves, as the board does. */
+  function play(problem: Pick<MateProblem, 'fen' | 'moves' | 'saves'>, ply: number, move: string) {
+    const chess = new Chess(problem.fen)
+    for (const san of problem.moves.slice(0, ply)) chess.move(san)
+    return lineAfterMove(problem, ply, chess.move(move).san)
+  }
+
+  it('keeps the stored line for the stored move', () => {
+    const problem = getMateProblem(6)!
+    expect(play(problem, 0, 'Qxd7+')).toBe(problem.moves)
+    expect(play(problem, 2, 'Bb5#')).toBe(problem.moves)
+  })
+
+  it('accepts another mating last move, and puts it in the line', () => {
+    expect(play(getMateProblem(6)!, 2, 'Bf5')).toEqual(['Qxd7+', 'Kxd7', 'Bf5#'])
+    expect(play(getMateProblem(197)!, 2, 'g3')).toEqual(['Bxf2+', 'Bxh6', 'g3#'])
+  })
+
+  it('rejects a move that does not mate, a check included', () => {
+    const problem = getMateProblem(6)!
+    expect(play(problem, 0, 'Bb5')).toBeNull()
+    expect(play(problem, 2, 'Bc4+')).toBeNull()
+    expect(play(problem, 2, 'Kg2')).toBeNull()
+  })
+
+  it('tells promotion pieces apart', () => {
+    const backRank = { fen: '7k/P5pp/8/8/8/8/8/K7 w - - 0 1', moves: ['a8=Q#'] }
+    expect(play(backRank, 0, 'a8=R')).toEqual(['a8=R#'])
+    expect(play(backRank, 0, 'a8=N')).toBeNull()
+
+    // Paulsen's mate is by a knight only.
+    const knight = getMateProblem(2)!
+    expect(play(knight, 2, 'cxb8=N')).toBe(knight.moves)
+    expect(play(knight, 2, 'cxb8=Q')).toBeNull()
+  })
+
+  it('ends the line at a mate played before the last move', () => {
+    const problem = { fen: '7k/P5pp/8/8/8/8/8/K7 w - - 0 1', moves: ['Kb2', 'h6', 'a8=Q+'] }
+    expect(play(problem, 0, 'a8=Q')).toEqual(['a8=Q#'])
+  })
+
+  it('takes only the listed saves on a defence puzzle', () => {
+    const problem = { moves: ['Kh1', 'Qg2#'], saves: ['g3', 'Qxh2#'] }
+    expect(lineAfterMove(problem, 0, 'g3')).toEqual(['g3'])
+    expect(lineAfterMove(problem, 0, 'Kh1')).toBeNull()
+    expect(lineAfterMove(problem, 0, 'Re8#')).toBeNull()
+  })
 })
 
 describe('nextPuzzleByRating', () => {
