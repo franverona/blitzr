@@ -113,6 +113,8 @@ export interface SymbolQuestion {
   evalBefore: Score
   /** Rate only: after the move. */
   evalAfter?: Score
+  /** Rate only, for a `!` or `□` answer: the runner-up's score. */
+  secondBest?: Score
   /** Rate only: the move to judge. */
   move?: { san: string; from: string; to: string }
   /** The engine's choice in the position shown. */
@@ -221,6 +223,8 @@ function buildQuestion(
     answer,
     evalBefore: score(before),
     evalAfter: score(evals[ply]),
+    ...(before.secondBest &&
+      (answer === 'good' || answer === 'only') && { secondBest: score(before.secondBest) }),
     move: { san: played.san, from: played.from, to: played.to },
     bestMove: best(before),
   }

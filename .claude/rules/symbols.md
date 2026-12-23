@@ -19,6 +19,8 @@ shape (`.claude/rules/vision.md`): runs stopped early aren't saved, Today shows 
   are offered only where the eval has `secondBest`, and a forced move (`secondBest: null`, one
   legal move) gets no rate question. Eval answers one band off score 1 of 2 points ("close") and
   don't end a streak.
+- A `!`/`□` answer's reveal compares the move with the runner-up (`lib/symbolRunnerUp.ts`). Analyses
+  store only the runner-up's score, so never name that move or say what it loses.
 - The `side` mode ("Who's better?", the warm-up for `eval`) asks for `white`/`equal`/`black`, its own
   answer ids, so its stats stay apart. Slight edges (`⩲`, `⩱`) are never asked, and grading is exact
   or miss. A side has no glyph (`symbolOf()` is null); the reveal adds the position's real symbol.
