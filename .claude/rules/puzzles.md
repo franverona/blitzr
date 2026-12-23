@@ -21,3 +21,8 @@ only there. It's client-safe, so it never imports `lib/puzzleSet.ts`. "Next unso
 filter but the status. "Revealed" means revealed and still unsolved, what Today retries: a
 `puzzle_reveals` row outlives the solve, so check `puzzle_progress` too. Only Lichess puzzles have a
 `rating`; the rest are "unrated".
+
+`/puzzles/:id` carries the same params, so Previous/Next, auto-advance and "back to list" stay in the
+list it was opened from. A bare URL (Today, bookmarks) means the default filters, i.e. unsolved.
+`puzzleNeighbors()` works from the full list, since the open puzzle may stop matching (just solved)
+while `PuzzleBoard` is mounted: its neighbours must not change on that refresh.

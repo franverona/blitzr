@@ -6,6 +6,10 @@ const STATUSES = ['all', 'unsolved', 'revealed', 'solved'] as const
 const COLORS = ['all', 'white', 'black'] as const
 const KINDS = ['all', 'mate', 'defend'] as const
 
+// Each card is a live react-chessboard; rendering 200+ at once hit
+// "Maximum update depth exceeded".
+export const PUZZLES_PER_PAGE = 28
+
 /** Lichess rating bands, `min` included and `max` not. */
 export const PUZZLE_RATING_BANDS = [
   { id: 'easy', min: 0, max: 1200 },
@@ -90,6 +94,27 @@ export function matchesPuzzleFilters(
     matchesStatus(problem.id, filters.status, solvedIds, revealedIds) &&
     matchesPuzzleTraits(problem, filters)
   )
+}
+
+/**
+ * The nearest matches on either side of a puzzle, and the filtered list's page around it.
+ * `problems` is the full list: the puzzle itself may not match (just solved, say).
+ */
+export function puzzleNeighbors(
+  problems: readonly MateProblem[],
+  id: number,
+  matches: (problem: MateProblem) => boolean,
+): { previousId: number | null; nextId: number | null; page: number } {
+  const index = problems.findIndex((p) => p.id === id)
+  const before = problems.slice(0, index).filter(matches)
+  const next = problems.slice(index + 1).find(matches)
+  // With no match from here on, the last page is the one holding the previous match.
+  const position = next || matches(problems[index]) ? before.length : before.length - 1
+  return {
+    previousId: before.at(-1)?.id ?? null,
+    nextId: next?.id ?? null,
+    page: Math.floor(Math.max(0, position) / PUZZLES_PER_PAGE) + 1,
+  }
 }
 
 function matchesStatus(
