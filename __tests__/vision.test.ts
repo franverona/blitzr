@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { START_FEN } from '@/lib/positions'
 import {
   MIDDLEGAME_MIN_PLIES,
+  answersFor,
   chooseVisionLine,
   matchesPrompt,
   missesAreSquares,
@@ -11,11 +12,14 @@ import {
   pickStartPly,
   pieceDestinations,
   piecePromptFen,
+  randomColorSquare,
   randomGameMoves,
   randomPiecePrompt,
   randomSquare,
   resolveSide,
   sidesFor,
+  squareColor,
+  visionScore,
 } from '@/lib/vision'
 
 /** A seeded generator, so random picks are reproducible. */
@@ -44,6 +48,54 @@ describe('randomSquare / resolveSide / sidesFor', () => {
   it('offers both only outside game modes', () => {
     expect(sidesFor('squares')).toContain('both')
     expect(sidesFor('middlegame')).toEqual(['white', 'black'])
+  })
+
+  it('has one side and one answer for color mode', () => {
+    expect(sidesFor('color')).toEqual(['white'])
+    expect(answersFor('color')).toEqual(['click'])
+    expect(answersFor('squares')).toEqual(['click', 'type'])
+  })
+})
+
+describe('squareColor / randomColorSquare / visionScore', () => {
+  const squares = [...'abcdefgh'].flatMap((f) => [...'12345678'].map((r) => f + r))
+
+  it('is right on all 64 squares', () => {
+    const chess = new Chess()
+    for (const s of squares) expect(squareColor(s), s).toBe(chess.squareColor(s as 'a1'))
+    expect(squareColor('a1')).toBe('dark')
+    expect(squareColor('h1')).toBe('light')
+    expect(squareColor('f5')).toBe('light')
+  })
+
+  it('never repeats a square and reaches all of them', () => {
+    const random = seeded(7)
+    const seen = new Set<string>()
+    let previous: string | null = null
+    for (let i = 0; i < 3000; i++) {
+      const next = randomColorSquare(previous, random)
+      expect(next).not.toBe(previous)
+      seen.add(next)
+      previous = next
+    }
+    expect(seen.size).toBe(64)
+    expect(randomColorSquare('h8', () => 0.999)).toBe('g8')
+  })
+
+  it("doesn't give the next color away: it's near even whatever came before", () => {
+    for (const previous of squares) {
+      const same = Array.from({ length: 63 }, (_, i) =>
+        randomColorSquare(previous, () => (i + 0.5) / 63),
+      ).filter((s) => squareColor(s) === squareColor(previous))
+      expect(same).toHaveLength(31)
+    }
+  })
+
+  it("takes a point per miss only in color mode's time trials", () => {
+    expect(visionScore('color', 'time', 10, 4)).toBe(6)
+    expect(visionScore('color', 'time', 3, 5)).toBe(0)
+    expect(visionScore('color', 'streak', 10, 1)).toBe(10)
+    expect(visionScore('squares', 'time', 10, 4)).toBe(10)
   })
 })
 
@@ -213,6 +265,7 @@ describe('typing the square', () => {
   it("counts square misses everywhere but clicking a game's moves", () => {
     expect(missesAreSquares('squares', 'click')).toBe(true)
     expect(missesAreSquares('piece', 'click')).toBe(true)
+    expect(missesAreSquares('color', 'click')).toBe(true)
     expect(missesAreSquares('game', 'click')).toBe(false)
     expect(missesAreSquares('middlegame', 'click')).toBe(false)
     expect(missesAreSquares('game', 'type')).toBe(true)

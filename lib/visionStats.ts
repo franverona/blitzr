@@ -1,14 +1,14 @@
 import { daysBetween } from './dates'
 import { getStrings } from './i18n/strings'
 import type { VisionAnswer, VisionMiss, VisionMode, VisionRun, VisionTimeMode } from './types'
-import { VISION_ANSWERS, VISION_MODES, VISION_TIME_LIMITS_MS, missesAreSquares } from './vision'
+import { VISION_MODES, VISION_TIME_LIMITS_MS, answersFor, missesAreSquares } from './vision'
 
 const RECENT_RUNS = 10
 
 /** A mode's name: typing the square has its own, since the board shows what clicking asks for. */
 export function visionModeName(mode: VisionMode, answer: VisionAnswer): string {
   const t = getStrings().vision
-  return (answer === 'type' ? t.typeModes : t.modes)[mode]
+  return (answer === 'type' ? { ...t.modes, ...t.typeModes } : t.modes)[mode]
 }
 
 export interface VisionCategoryStats {
@@ -40,12 +40,12 @@ const CATEGORIES: { timeMode: VisionTimeMode; timeLimitMs: number | null }[] = [
   { timeMode: 'streak', timeLimitMs: null },
 ]
 
-/** One entry per mode × answer × time trial length or streak, in display order, empty ones
+/** One entry per mode × answer it takes × time trial length or streak, in display order, empty ones
  *  included. Time trials of different lengths aren't comparable, so each length is its own
  *  category. */
 export function buildVisionStats(runs: readonly VisionRun[]): VisionCategoryStats[] {
   return VISION_MODES.flatMap((mode) =>
-    VISION_ANSWERS.flatMap((answer) =>
+    answersFor(mode).flatMap((answer) =>
       CATEGORIES.map(({ timeMode, timeLimitMs }) =>
         categoryStats(runs, mode, answer, timeMode, timeLimitMs),
       ),
@@ -124,10 +124,9 @@ export interface MissedSquareStats {
 /** Every mode × answer whose misses are squares, in display order. */
 export const SQUARE_MISS_CATEGORIES: readonly { mode: VisionMode; answer: VisionAnswer }[] =
   VISION_MODES.flatMap((mode) =>
-    VISION_ANSWERS.filter((answer) => missesAreSquares(mode, answer)).map((answer) => ({
-      mode,
-      answer,
-    })),
+    answersFor(mode)
+      .filter((answer) => missesAreSquares(mode, answer))
+      .map((answer) => ({ mode, answer })),
   )
 
 /** One entry per square-miss category and side, in display order, empty ones included. */

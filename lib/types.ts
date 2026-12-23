@@ -431,14 +431,16 @@ export interface DrillPrompt {
 
 export type MistakeTier = 'mistake' | 'blunder'
 
-/** /vision: name the square, move a lone piece, or play a game's moves from its notation. */
-export type VisionMode = 'squares' | 'piece' | 'game' | 'middlegame'
+/** /vision: name the square, move a lone piece, play a game's moves from its notation, or tell a
+ *  square's color from its name. */
+export type VisionMode = 'squares' | 'piece' | 'game' | 'middlegame' | 'color'
 /** `time`: most correct in 30 s; `streak`: the first miss ends the run. */
 export type VisionTimeMode = 'time' | 'streak'
-/** `both` (squares and piece modes only): each prompt picks a side at random. */
+/** `both` (squares and piece modes only): each prompt picks a side at random. Color mode is always
+ *  `white`. */
 export type VisionSide = 'white' | 'black' | 'both'
 /** `click`: the prompt names a square, found on the board; `type`: the board shows it, its name is
- *  typed. */
+ *  typed. Color mode, answered on two buttons, is always `click`. */
 export type VisionAnswer = 'click' | 'type'
 
 export interface VisionRunInput {

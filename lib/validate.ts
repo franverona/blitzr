@@ -21,11 +21,11 @@ import type {
   VisionRunInput,
 } from './types'
 import {
-  VISION_ANSWERS,
   VISION_MAX_MISSED_SQUARES,
   VISION_MODES,
   VISION_TIME_LIMITS_MS,
   VISION_TIME_MODES,
+  answersFor,
   missesAreSquares,
   sidesFor,
 } from './vision'
@@ -260,7 +260,7 @@ export function isValidVisionRun(v: unknown): v is VisionRunInput {
   >
   return (
     VISION_MODES.includes(mode as VisionRunInput['mode']) &&
-    VISION_ANSWERS.includes(answer as VisionRunInput['answer']) &&
+    answersFor(mode as VisionRunInput['mode']).includes(answer as VisionRunInput['answer']) &&
     sidesFor(mode as VisionRunInput['mode']).includes(side as VisionRunInput['side']) &&
     VISION_TIME_MODES.includes(timeMode as VisionRunInput['timeMode']) &&
     isCountUpTo(score, VISION_MAX_COUNT) &&
