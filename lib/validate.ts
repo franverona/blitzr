@@ -304,7 +304,7 @@ export function isValidSymbolRun(v: unknown): v is SymbolRunInput {
   if (format === 'set' && answered !== setSize) return false
   // Only an eval answer one band off scores without counting as correct.
   const exactPoints = (correct as number) * SYMBOL_POINTS.exact
-  if (mode === 'rate' ? score !== exactPoints : (score as number) < exactPoints) return false
+  if (mode === 'eval' ? (score as number) < exactPoints : score !== exactPoints) return false
 
   const choices = symbolAnswersFor(mode as SymbolRunInput['mode'])
   const isChoice = (a: unknown) => choices.includes(a as SymbolAnswer)

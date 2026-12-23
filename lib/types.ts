@@ -488,8 +488,8 @@ export interface VisionMiss extends VisionMissedSquare {
   answer: VisionAnswer
 }
 
-/** /symbols: rate a played move (`!` … `??`) or evaluate a position (`=` … `+−`). */
-export type SymbolMode = 'rate' | 'eval'
+/** /symbols: rate a played move (`!` … `??`), say who's better, or evaluate a position (`=` … `+−`). */
+export type SymbolMode = 'rate' | 'side' | 'eval'
 /** `set`: a fixed number of questions; `streak`: until the first miss. Both untimed. */
 export type SymbolFormat = 'set' | 'streak'
 
