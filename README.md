@@ -61,7 +61,8 @@ any way that implies endorsement.
   of the squares you miss most (all but playing a game's moves), one board per side you viewed it from
   (resettable there or in Settings → Data)
 - **Symbols**: practise reading annotation symbols on positions from your own analyzed games —
-  rate a played move (`!`, `□`, fine, `?!`, `?`, `??`) or mark a position (`=`, `⩲`, `±`, `+−`…),
+  rate a played move (`!`, `□`, fine, `?!`, `?`, `??`), mark a position (`=`, `⩲`, `±`, `+−`…), or
+  warm up by just saying who's better: White, Black or neither (slight edges are left out),
   with the engine's answer, the evals and its best move shown after each one, plus the material count
   for a position. Untimed sets of 10 or 20, or a streak; finished runs are saved, with stats on `/symbols/stats`, including what you pick
   instead of each right answer (e.g. how often you mark a blunder `??` as dubious `?!`, counted
