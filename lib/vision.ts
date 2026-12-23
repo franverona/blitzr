@@ -6,8 +6,14 @@ import type { Game, VisionAnswer, VisionMode, VisionSide, VisionTimeMode } from 
 type Random = () => number
 type Color = 'white' | 'black'
 
-export const VISION_MODES: readonly VisionMode[] = ['squares', 'piece', 'game', 'middlegame']
-export const VISION_ANSWERS: readonly VisionAnswer[] = ['click', 'type']
+export const VISION_MODES: readonly VisionMode[] = [
+  'squares',
+  'piece',
+  'game',
+  'middlegame',
+  'color',
+]
+const VISION_ANSWERS: readonly VisionAnswer[] = ['click', 'type']
 export const VISION_TIME_MODES: readonly VisionTimeMode[] = ['time', 'streak']
 /** A time trial's length; a saved time trial's `durationMs` is exactly one of these. */
 export const VISION_TIME_LIMITS_MS: readonly number[] = [30_000, 60_000, 180_000]
@@ -37,8 +43,15 @@ export function parseSquareInput(input: string): string | null {
   return /^[a-h][1-8]$/.test(square) ? square : null
 }
 
-/** A game is played from one side, so `both` is only for squares and piece modes. */
+/** Color mode has its own two buttons, saved as `click`. */
+export function answersFor(mode: VisionMode): readonly VisionAnswer[] {
+  return mode === 'color' ? ['click'] : VISION_ANSWERS
+}
+
+/** A game is played from one side, so `both` is only for squares and piece modes. A square's color
+ *  is the same from either side, so color mode has just one. */
 export function sidesFor(mode: VisionMode): VisionSide[] {
+  if (mode === 'color') return ['white']
   return isGameMode(mode) ? ['white', 'black'] : ['white', 'black', 'both']
 }
 
@@ -57,6 +70,32 @@ function square(file: number, rank: number): string {
 
 export function randomSquare(random: Random = Math.random): string {
   return square(randomInt(8, random), randomInt(8, random))
+}
+
+export type SquareColor = 'light' | 'dark'
+
+export function squareColor(name: string): SquareColor {
+  return (FILES.indexOf(name[0]) + Number(name[1])) % 2 === 0 ? 'light' : 'dark'
+}
+
+/** Never `previous` again. The color stays a near-even pick after any run of the same one: capping
+ *  runs would give the next answer away. */
+export function randomColorSquare(previous: string | null, random: Random = Math.random): string {
+  const squares = Array.from({ length: 64 }, (_, i) => square(i % 8, Math.floor(i / 8))).filter(
+    (s) => s !== previous,
+  )
+  return squares[randomInt(squares.length, random)]
+}
+
+/** A run's score. A color guess is right half the time, so in a time trial each miss takes a point
+ *  away; otherwise a miss only costs the time it's shown. */
+export function visionScore(
+  mode: VisionMode,
+  timeMode: VisionTimeMode,
+  hits: number,
+  misses: number,
+): number {
+  return mode === 'color' && timeMode === 'time' ? Math.max(0, hits - misses) : hits
 }
 
 const KNIGHT_STEPS = [

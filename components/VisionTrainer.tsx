@@ -19,22 +19,26 @@ import type {
   VisionTimeMode,
 } from '@/lib/types'
 import {
-  VISION_ANSWERS,
   VISION_MAX_MISSED_SQUARES,
   VISION_MODES,
   VISION_TIME_LIMITS_MS,
   VISION_TIME_MODES,
+  answersFor,
   isGameMode,
   matchesPrompt,
   movePrompt,
   parseSquareInput,
   piecePromptFen,
+  randomColorSquare,
   randomPiecePrompt,
   randomSquare,
   resolveSide,
   sidesFor,
+  squareColor,
+  visionScore,
   type MovePrompt,
   type PiecePrompt,
+  type SquareColor,
   type VisionGameLine,
 } from '@/lib/vision'
 import { visionCategoryKey, visionModeName } from '@/lib/visionStats'
@@ -58,6 +62,7 @@ type EndReason = 'time' | 'streak' | 'stopped'
 type Prompt =
   | { kind: 'square'; square: string; orientation: Color }
   | { kind: 'piece'; piece: PiecePrompt; orientation: Color }
+  | { kind: 'color'; square: string; orientation: Color }
 
 interface GameState {
   line: VisionGameLine
@@ -73,6 +78,12 @@ interface Feedback {
 
 const EMPTY_FEN = '8/8/8/8/8/8/8/8 w - - 0 1'
 const RECENT_GAMES = 10
+const COLOR_FEEDBACK: Feedback = { wrong: [], answer: [] }
+/** Color mode's board while it's asking: a grid with both square colors alike. */
+const BLANK_SQUARE_STYLE = {
+  backgroundColor: '#a1a1aa',
+  boxShadow: 'inset 0 0 0 0.5px rgb(0 0 0 / 0.25)',
+}
 
 export function VisionTrainer({ initialBests }: { initialBests: Record<string, number> }) {
   const s = getStrings()
@@ -82,8 +93,8 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   const boardId = useId()
 
   const [mode, setMode] = useState<VisionMode>('squares')
-  const [answerBy, setAnswerBy] = useState<VisionAnswer>('click')
-  const [side, setSide] = useState<VisionSide>('white')
+  const [chosenAnswer, setChosenAnswer] = useState<VisionAnswer>('click')
+  const [chosenSide, setChosenSide] = useState<VisionSide>('white')
   const [timeMode, setTimeMode] = useState<VisionTimeMode>('time')
   const [timeLimitMs, setTimeLimitMs] = useState(VISION_TIME_LIMITS_MS[0])
   const [showCoords, setShowCoords] = useState(false)
@@ -111,7 +122,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   const [saveError, setSaveError] = useState<string | null>(null)
 
   // Read from timers, so kept in refs alongside their state.
-  const scoreRef = useRef(0)
+  const hitsRef = useRef(0)
   const mistakesRef = useRef(0)
   const missedSquaresRef = useRef<VisionMissedSquare[]>([])
   const startedAtRef = useRef(0)
@@ -122,9 +133,16 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   const timeoutsRef = useRef(new Set<ReturnType<typeof setTimeout>>())
   const lastRunRef = useRef<VisionRunInput | null>(null)
 
+  // A choice the mode doesn't offer is kept, for the modes that do.
+  const answers = answersFor(mode)
+  const answerBy = answers.includes(chosenAnswer) ? chosenAnswer : answers[0]
+  const sides = sidesFor(mode)
+  const side = sides.includes(chosenSide) ? chosenSide : sides[0]
+
   const running = phase === 'running'
   const inRun = running || phase === 'countdown'
   const gameMode = isGameMode(mode)
+  const colorMode = mode === 'color'
   // The board shows the answer and it's typed, so the board itself takes no input.
   const typing = answerBy === 'type'
   const userColor: Color = side === 'black' ? 'black' : 'white'
@@ -190,7 +208,8 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   }, [gameMode, typing, prompt, game, shownPly])
 
   const locked = !running || feedback !== null || loadingGame || opponentToMove
-  const boardLocked = locked || typing
+  const boardLocked = locked || typing || colorMode
+  const blankBoard = colorMode && inRun && !feedback
 
   const legalMoveMap = useMemo(() => {
     if (!gameMode || !fen || !selectedSquare || boardLocked) return new Map<string, boolean>()
@@ -199,6 +218,14 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
 
   function nextPrompt() {
     const color = resolveSide(side)
+    if (mode === 'color') {
+      setPrompt((last) => ({
+        kind: 'color',
+        square: randomColorSquare(last?.kind === 'color' ? last.square : null),
+        orientation: color,
+      }))
+      return
+    }
     setPrompt(
       mode === 'squares'
         ? { kind: 'square', square: randomSquare(), orientation: color }
@@ -259,7 +286,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   function start() {
     clearScheduled()
     runIdRef.current += 1
-    scoreRef.current = 0
+    hitsRef.current = 0
     mistakesRef.current = 0
     missedSquaresRef.current = []
     lastRunRef.current = null
@@ -320,7 +347,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       answer: answerBy,
       side,
       timeMode,
-      score: scoreRef.current,
+      score: visionScore(mode, timeMode, hitsRef.current, mistakesRef.current),
       mistakes: mistakesRef.current,
       // A finished time trial lasted its limit, which is how stats tell lengths apart.
       durationMs: timeMode === 'time' ? timeLimitMs : Math.round(now() - startedAtRef.current),
@@ -384,8 +411,8 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   ) {
     const runId = runIdRef.current
     if (correct) {
-      scoreRef.current += 1
-      setScore(scoreRef.current)
+      hitsRef.current += 1
+      setScore(visionScore(mode, timeMode, hitsRef.current, mistakesRef.current))
       if (gameMode) advanceGame(runId)
       else nextPrompt()
       return
@@ -393,6 +420,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     mistakesRef.current += 1
     if (missedSquare) missedSquaresRef.current.push(missedSquare)
     setMistakes(mistakesRef.current)
+    setScore(visionScore(mode, timeMode, hitsRef.current, mistakesRef.current))
     setFeedback(shown)
     if (timeMode === 'streak') {
       finish('streak')
@@ -407,8 +435,16 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
           nextPrompt()
         }
       },
-      gameMode ? MISSED_MOVE_SHOWN_MS : MISSED_SQUARE_SHOWN_MS,
+      gameMode || colorMode ? MISSED_MOVE_SHOWN_MS : MISSED_SQUARE_SHOWN_MS,
     )
+  }
+
+  function submitColor(color: SquareColor) {
+    if (locked || prompt?.kind !== 'color') return
+    const { square, orientation: seenFrom } = prompt
+    const correct = color === squareColor(square)
+    setHitFlash(correct ? (f) => ({ square, key: (f?.key ?? 0) + 1 }) : null)
+    answer(correct, COLOR_FEEDBACK, { square, color: seenFrom })
   }
 
   /** Typing: the square named for the square, piece or move shown. */
@@ -416,9 +452,9 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     if (locked) return
     const asked = gameMode
       ? movePromptNow?.to
-      : prompt?.kind === 'square'
-        ? prompt.square
-        : prompt?.piece.to
+      : prompt?.kind === 'piece'
+        ? prompt.piece.to
+        : prompt?.square
     if (!asked) return
     const color = gameMode ? userColor : (prompt?.orientation ?? userColor)
     const correct = typed === asked
@@ -497,7 +533,8 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       return
     }
     if (!piece) return
-    if (gameMode ? pieceColorAt(fen, square) === userColor : square === prompt?.piece.from) {
+    const origin = prompt?.kind === 'piece' ? prompt.piece.from : null
+    if (gameMode ? pieceColorAt(fen, square) === userColor : square === origin) {
       setSelectedSquare(square)
     }
   }
@@ -509,12 +546,11 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
 
   function changeMode(next: VisionMode) {
     setMode(next)
-    if (!sidesFor(next).includes(side)) setSide('white')
     resetToIdle()
   }
 
   function changeAnswer(next: VisionAnswer) {
-    setAnswerBy(next)
+    setChosenAnswer(next)
     resetToIdle()
   }
 
@@ -541,9 +577,13 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       {/* lg+: 3.5rem ≈ chrome around the board (padding, coordinates). */}
       <div className="flex w-full max-w-160 shrink-0 flex-col gap-3 lg:max-w-[min(52rem,calc(100dvh-3.5rem))] xl:max-w-[min(56rem,calc(100dvh-3.5rem))] 2xl:max-w-[min(60rem,calc(100dvh-3.5rem))]">
         {/* Coordinates would give a typed answer away. */}
-        <BoardCoordinates show={showCoords && !typing} orientation={orientation} className="w-full">
+        <BoardCoordinates
+          show={colorMode || (showCoords && !typing)}
+          orientation={orientation}
+          className="w-full"
+        >
           <div
-            className={`relative w-full overflow-hidden rounded shadow-lg ${gameMode || typing ? '' : 'cursor-pointer'}`}
+            className={`relative w-full overflow-hidden rounded shadow-lg ${gameMode || typing || colorMode ? '' : 'cursor-pointer'}`}
           >
             <Chessboard
               options={{
@@ -575,10 +615,21 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
                     {marksSquares && feedback?.wrong.includes(square) && (
                       <SquareMark correct={false} />
                     )}
+                    {/* A ring, not a tint: the square's own color is the answer. */}
+                    {colorMode &&
+                      feedback &&
+                      prompt?.kind === 'color' &&
+                      square === prompt.square && (
+                        <span className="pointer-events-none absolute inset-0 ring-6 ring-rose-600 ring-inset" />
+                      )}
                   </LegalMoveSquare>
                 ),
-                darkSquareStyle: { backgroundColor: boardColors.dark },
-                lightSquareStyle: { backgroundColor: boardColors.light },
+                darkSquareStyle: blankBoard
+                  ? BLANK_SQUARE_STYLE
+                  : { backgroundColor: boardColors.dark },
+                lightSquareStyle: blankBoard
+                  ? BLANK_SQUARE_STYLE
+                  : { backgroundColor: boardColors.light },
                 pieces: boardColors.pieces,
                 showNotation: false,
               }}
@@ -627,13 +678,6 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
         {!inRun && (
           <>
             <fieldset className="flex flex-col gap-3">
-              <Segmented
-                label={t.answerLabel}
-                options={VISION_ANSWERS.map((id) => ({ id, label: t.answers[id] }))}
-                selected={answerBy}
-                onSelect={changeAnswer}
-                help={t.answerHelp[answerBy]}
-              />
               <label className="flex flex-col gap-1 text-sm">
                 <span className="font-medium">{t.modeLabel}</span>
                 <Select
@@ -643,23 +687,34 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
                 >
                   {VISION_MODES.map((m) => (
                     <option key={m} value={m}>
-                      {visionModeName(m, answerBy)}
+                      {visionModeName(m, chosenAnswer)}
                     </option>
                   ))}
                 </Select>
                 <span className="text-zinc-600 dark:text-zinc-400">
-                  {(typing ? t.typeModeHelp : t.modeHelp)[mode]}
+                  {(typing ? { ...t.modeHelp, ...t.typeModeHelp } : t.modeHelp)[mode]}
                 </span>
               </label>
-              <Segmented
-                label={t.sideLabel}
-                options={sidesFor(mode).map((id) => ({ id, label: t.sides[id] }))}
-                selected={side}
-                onSelect={(id) => {
-                  setSide(id)
-                  if (phase === 'over') setPhase('idle')
-                }}
-              />
+              {answers.length > 1 && (
+                <Segmented
+                  label={t.answerLabel}
+                  options={answers.map((id) => ({ id, label: t.answers[id] }))}
+                  selected={answerBy}
+                  onSelect={changeAnswer}
+                  help={t.answerHelp[answerBy]}
+                />
+              )}
+              {sides.length > 1 && (
+                <Segmented
+                  label={t.sideLabel}
+                  options={sides.map((id) => ({ id, label: t.sides[id] }))}
+                  selected={side}
+                  onSelect={(id) => {
+                    setChosenSide(id)
+                    if (phase === 'over') setPhase('idle')
+                  }}
+                />
+              )}
               <Segmented
                 label={t.timeModeLabel}
                 options={VISION_TIME_MODES.map((id) => ({ id, label: t.timeModes[id] }))}
@@ -668,7 +723,11 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
                   setTimeMode(id)
                   if (phase === 'over') setPhase('idle')
                 }}
-                help={t.timeModeHelp[timeMode]}
+                help={
+                  colorMode && timeMode === 'time'
+                    ? `${t.timeModeHelp.time} ${t.colorTimeHelp}`
+                    : t.timeModeHelp[timeMode]
+                }
               />
               {timeMode === 'time' && (
                 <Segmented
@@ -686,7 +745,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
               )}
             </fieldset>
 
-            {!typing && (
+            {!typing && !colorMode && (
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -711,6 +770,14 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
                 movePrompt={movePromptNow}
                 loading={loadingGame}
                 opponentToMove={opponentToMove}
+                missed={feedback !== null}
+              />
+            )}
+            {colorMode && running && (
+              <ColorButtons
+                locked={locked}
+                reveal={feedback && prompt?.kind === 'color' ? squareColor(prompt.square) : null}
+                onSubmit={submitColor}
               />
             )}
             {typing && running && <SquareInput readOnly={locked} onSubmit={submitSquare} />}
@@ -746,7 +813,9 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
             )}
             {endReason === 'streak' && feedback && (
               <p className="text-sm text-zinc-700 dark:text-zinc-300">
-                {t.correctWas(answerLabel(mode, typing, prompt, movePromptNow))}
+                {prompt?.kind === 'color'
+                  ? t.squareColorIs(prompt.square, squareColor(prompt.square))
+                  : t.correctWas(answerLabel(mode, typing, prompt, movePromptNow))}
               </p>
             )}
             {newBest ? (
@@ -870,6 +939,7 @@ function PromptView({
   movePrompt,
   loading,
   opponentToMove,
+  missed,
 }: {
   mode: VisionMode
   typing: boolean
@@ -877,6 +947,7 @@ function PromptView({
   movePrompt: MovePrompt | null
   loading: boolean
   opponentToMove: boolean
+  missed: boolean
 }) {
   const t = getStrings().vision
   if (isGameMode(mode)) {
@@ -901,6 +972,18 @@ function PromptView({
     )
   }
   if (!prompt) return null
+  if (prompt.kind === 'color') {
+    return (
+      <div className="flex flex-col gap-1" aria-live="polite" aria-atomic>
+        <span className="text-xs tracking-wide text-zinc-600 uppercase dark:text-zinc-400">
+          {t.lightOrDark}
+        </span>
+        <span className="text-5xl font-semibold whitespace-nowrap tabular-nums">
+          {missed ? t.squareColorIs(prompt.square, squareColor(prompt.square)) : prompt.square}
+        </span>
+      </div>
+    )
+  }
   if (typing && prompt.kind === 'square') {
     return (
       <div className="flex flex-col gap-1">
@@ -949,6 +1032,59 @@ function PromptView({
         />
         {t.moveTo(pieceName(piece.piece), piece.to)}
       </span>
+    </div>
+  )
+}
+
+const SQUARE_COLORS: readonly SquareColor[] = ['light', 'dark']
+
+function ColorButtons({
+  locked,
+  reveal,
+  onSubmit,
+}: {
+  locked: boolean
+  /** The right answer, after a miss. */
+  reveal: SquareColor | null
+  onSubmit: (color: SquareColor) => void
+}) {
+  const t = getStrings().vision
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+    if ((e.target as HTMLElement | null)?.closest('input, textarea, select, dialog')) return
+    const color = SQUARE_COLORS.find((c) => t.squareColorKeys[c] === e.key.toUpperCase())
+    if (color) onSubmit(color)
+  })
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => onKey(e)
+    window.addEventListener('keydown', listener)
+    return () => window.removeEventListener('keydown', listener)
+  }, [])
+  return (
+    <div role="group" aria-label={t.lightOrDark} className="grid grid-cols-2 gap-2">
+      {SQUARE_COLORS.map((color) => (
+        // aria-disabled, not disabled: a disabled button would drop keyboard focus on every miss.
+        <button
+          key={color}
+          type="button"
+          aria-disabled={locked}
+          aria-keyshortcuts={t.squareColorKeys[color]}
+          onClick={() => onSubmit(color)}
+          className={`flex h-16 touch-manipulation items-center justify-center gap-2 rounded-lg border text-lg font-semibold ${
+            reveal === color
+              ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-700'
+              : 'border-zinc-300 bg-white hover:bg-zinc-100 aria-disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700'
+          }`}
+        >
+          {t.squareColors[color]}
+          <kbd
+            aria-hidden
+            className="rounded border border-zinc-300 px-1.5 font-sans text-xs font-normal text-zinc-600 dark:border-zinc-600 dark:text-zinc-300 pointer-coarse:hidden"
+          >
+            {t.squareColorKeys[color]}
+          </kbd>
+        </button>
+      ))}
     </div>
   )
 }

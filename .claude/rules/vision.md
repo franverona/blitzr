@@ -8,8 +8,8 @@ paths:
 
 # Board vision
 
-`/vision` (`components/VisionTrainer.tsx`, pure logic in `lib/vision.ts`): four modes × two answers
-× time trial or streak, each finished run a `vision_runs` row (`saveVisionRun()`).
+`/vision` (`components/VisionTrainer.tsx`, pure logic in `lib/vision.ts`): five modes × two answers
+(color mode has one) × time trial or streak, each finished run a `vision_runs` row (`saveVisionRun()`).
 
 - **A run stopped early isn't saved** (a streak ends only on a miss), so a saved time trial's
   `durationMs` is exactly its length: that's how stats and bests keep 30 s, 1 min and 3 min apart
@@ -27,6 +27,12 @@ paths:
   characters). Coordinates are hidden and the board takes no input. Typing names every move of a
   game, both sides', so there's no opponent step; `shownPly` is one past `game.ply`, the move
   named.
+- **Color mode** ("Light or dark?") has its own buttons and keys, so `answersFor()` and `sidesFor()`
+  leave it one of each: runs are saved as `click` from `white`, and the setup hides both options.
+  The board has both square colors alike until a miss, which shows the real ones with a ring
+  (never a tint: the color is the answer). Guessing is right half the time, so a time trial's score
+  is hits minus misses, never below 0 (`visionScore()`). `randomColorSquare()` doesn't cap runs of
+  one color: a cap would give the next answer away.
 - Today shows `visionSummary()` (days since the last run, the most-played category's best). Runs
   don't count toward Today's streak: it sits on the Drill card and means days with a drill review.
 - **Misses:** each miss's asked-for square (the piece's target) and the side the board was seen
