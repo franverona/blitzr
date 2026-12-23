@@ -42,6 +42,20 @@ export function puzzleColorToMove(problem: MateProblem): 'white' | 'black' {
 }
 
 /**
+ * The line on the board once the solver plays `san` at `ply`, or null if it's wrong. Any checkmate
+ * solves the puzzle and ends the line there, whether or not it's the stored one.
+ */
+export function lineAfterMove(
+  { moves, saves }: Pick<MateProblem, 'moves' | 'saves'>,
+  ply: number,
+  san: string,
+): string[] | null {
+  if (saves) return saves.includes(san) ? [san] : null
+  if (san === moves[ply]) return moves
+  return san.endsWith('#') ? [...moves.slice(0, ply), san] : null
+}
+
+/**
  * The puzzle Today and /puzzles both offer next: a revealed, never-solved one comes back first
  * (oldest reveal first), then `nextPuzzleByRating()`. `matches` narrows the candidates only.
  */

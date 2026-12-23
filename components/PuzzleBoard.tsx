@@ -9,7 +9,7 @@ import { BoardCoordinates } from './BoardCoordinates'
 import { markPuzzleRevealed, markPuzzleSolved, recordPuzzleFail } from '@/app/actions'
 import { getStrings } from '@/lib/i18n/strings'
 import { legalDestinations, moveBetween } from '@/lib/legalMoves'
-import { puzzleColorToMove, type MateProblem } from '@/lib/mateProblems'
+import { lineAfterMove, puzzleColorToMove, type MateProblem } from '@/lib/mateProblems'
 import type { PuzzlePointsChange } from '@/lib/puzzlePoints'
 import { BOARD_ANIMATION_DURATION_MS, resolveOrientation } from '@/lib/theme'
 import { useSettings, useMoveSound } from './SettingsProvider'
@@ -63,11 +63,11 @@ export function PuzzleBoard({
     null,
   )
 
-  const [playedSave, setPlayedSave] = useState<string | null>(null)
+  const [playedLine, setPlayedLine] = useState<string[] | null>(null)
   const { saves } = problem
   const line = useMemo(
-    () => (saves ? [playedSave ?? saves[0]] : problem.moves),
-    [saves, playedSave, problem.moves],
+    () => playedLine ?? (saves ? [saves[0]] : problem.moves),
+    [playedLine, saves, problem.moves],
   )
 
   const solved = ply >= line.length
@@ -194,13 +194,14 @@ export function PuzzleBoard({
     if (!move) return false
 
     setPendingPromotion(null)
-    if (saves ? saves.includes(move.san) : move.san === line[ply]) {
+    const nextLine = lineAfterMove(problem, ply, move.san)
+    if (nextLine) {
       setFeedback(null)
-      if (saves) setPlayedSave(move.san)
+      setPlayedLine(nextLine)
       const nextPly = ply + 1
       setPly(nextPly)
       setViewPly(nextPly)
-      if (nextPly >= line.length) {
+      if (nextPly >= nextLine.length) {
         saveSolved()
       }
     } else {
