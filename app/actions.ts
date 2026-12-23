@@ -60,6 +60,7 @@ import {
   summaryDrillCandidates,
   type AnalysisSummary,
 } from '@/lib/analysisSummary'
+import { explainBlunder } from '@/lib/blunderLoss'
 import { isBotElo, type BotElo } from '@/lib/botStrength'
 import {
   findDuplicateGame,
@@ -105,7 +106,6 @@ import {
 } from '@/lib/repertoire'
 import { repertoirePgn } from '@/lib/repertoirePgn'
 import { isArchiveKey, isSyncStale, listPendingArchives, syncArchive } from '@/lib/sync'
-import { describeBlunderReason } from '@/lib/tactics'
 import { findThrownWins } from '@/lib/thrownWins'
 import {
   drillStreak,
@@ -1662,7 +1662,7 @@ export async function getTodaySummary(): Promise<{
           moveLabel: plyLabel(worst.ply, worst.initialFen),
           moveSan: worst.moveSan,
           label: worst.gameLabel,
-          why: worst.reason ? describeBlunderReason(worst.reason) : worst.moveDescription,
+          why: explainBlunder(worst.reason, worst.loss) ?? worst.moveDescription,
         }
       : null,
     losses: lossReasons(recentGames),

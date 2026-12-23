@@ -1,10 +1,10 @@
 ---
 paths:
   - lib/stockfish/**
-  - lib/{analysis,blunders,moveQuality,tactics,hangingPiece,checklist,gameStory,annotatedPgn,material,endgameGames,drill}.ts
+  - lib/{analysis,blunders,blunderLoss,moveQuality,tactics,hangingPiece,checklist,gameStory,annotatedPgn,material,endgameGames,drill}.ts
   - components/{GameAnalysisPanel,LiveAnalysis,LiveAnalysisPanel,BulkAnalysisProvider,BulkAnalysisIndicator,BulkAnalyzeButton,EvalGraph,EvalBar,BlunderStats,MoveQualityBadge,BoardContext}.tsx
   - app/*/blunders/**
-  - __tests__/{analysis,blunders,moveQuality,tactics,hangingPiece,checklist,gameStory,annotatedPgn,material,endgameGames,drill}.test.ts
+  - __tests__/{analysis,blunders,blunderLoss,moveQuality,tactics,hangingPiece,checklist,gameStory,annotatedPgn,material,endgameGames,drill}.test.ts
 ---
 
 # Engine analysis
@@ -23,6 +23,10 @@ paths:
   navigation; cancel is checked between games.
 - Tactical explanations (`lib/tactics.ts`, `lib/hangingPiece.ts`) are deliberately narrow:
   one-ply lookback, no exchange evaluation, absolute pins only.
+- **What a blunder cost** (`lib/blunderLoss.ts`): a mate allowed or missed, else material, from the
+  stored evals and lines only. Material is compared with the position before the mistake, and says
+  nothing unless the line ends quietly and the eval drop agrees. `explainBlunder()` words it with
+  the tactical reason. It isn't a `BlunderReason`, so `/blunders`' reason counts don't include it.
 - **Threat highlights:** `BoardView` marks squares and draws arrows for `buildPositionChecklist()`
   (`lib/checklist.ts`): hanging pieces, forks, skewers and pins against each side in the shown
   game position, at most 3 per side. It's static detection, no engine, so "Hide engine hints"

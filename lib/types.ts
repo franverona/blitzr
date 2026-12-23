@@ -264,6 +264,20 @@ export interface SkewerReason {
 
 export type BlunderReason = HangingPieceReason | ForkReason | PinReason | SkewerReason
 
+export interface PieceCount {
+  piece: 'q' | 'r' | 'b' | 'n' | 'p'
+  count: number
+}
+
+/** `lost` is the losing side's and `won` what it got back, less the pieces traded like for like. */
+export type MaterialOutcome =
+  { lost: PieceCount[]; won: PieceCount[] } | { promoted: PieceCount['piece'] }
+
+/** What a mistake cost by the engine's evals (`detectBlunderLoss()`). `moves` are the mating side's. */
+export type BlunderLoss =
+  | { kind: 'mate-allowed' | 'mate-missed'; moves: number }
+  | ({ kind: 'material' | 'material-missed' } & MaterialOutcome)
+
 /** `side` is the player whose piece is at risk, not the attacker. */
 export interface ChecklistFinding {
   side: MyColor
@@ -343,6 +357,8 @@ export interface WorstBlunder {
   moveDescription: string
   /** null when no simple tactical pattern explains it. */
   reason: BlunderReason | null
+  /** What it cost by the engine; the stats by reason don't count it. */
+  loss: BlunderLoss | null
   /** The position the blunder was played from; null if the game's moves don't replay. */
   fenBefore: string | null
 }

@@ -1,12 +1,13 @@
 'use client'
 
 import { Fragment, useEffect, useMemo, useRef } from 'react'
+import { detectBlunderLoss, explainBlunder } from '@/lib/blunderLoss'
 import { describeEval, evalSymbol, findBlunders, formatEval, formatSwing } from '@/lib/analysis'
 import { whiteToMove } from '@/lib/drill'
 import { getStrings } from '@/lib/i18n/strings'
 import { findGoodMoves, summarizeMoveQuality } from '@/lib/moveQuality'
 import { describeMove, moveNumberOfPly } from '@/lib/san'
-import { describeBetterMove, describeBlunderReason, detectBlunderReason } from '@/lib/tactics'
+import { describeBetterMove, detectBlunderReason } from '@/lib/tactics'
 import type { Blunder, MyColor, PositionEval } from '@/lib/types'
 import { AnnotationLegend } from './AnnotationLegend'
 import { MoveQualityBadge, type BadMoveTier, type MoveGlyph } from './MoveQualityBadge'
@@ -59,7 +60,10 @@ export function BlunderDetail({
   myColor: MyColor
 }) {
   const s = getStrings()
-  const reason = detectBlunderReason(fenBefore, fenAfter, myColor)
+  const explanation = explainBlunder(
+    detectBlunderReason(fenBefore, fenAfter, myColor),
+    detectBlunderLoss(fenBefore, fenAfter, blunder.evalBefore, blunder.evalAfter, myColor),
+  )
   const bestMove = blunder.evalBefore.bestMove
   // The inline text drops the plan sentence since MoveSequence below already shows the line.
   const formatSan = useFormatSan()
@@ -81,11 +85,7 @@ export function BlunderDetail({
       <div className="text-sm text-zinc-700 dark:text-zinc-300">
         {describeMove(fenBefore, blunder.moveSan)}
       </div>
-      {reason && (
-        <div className="text-xs text-zinc-600 dark:text-zinc-400">
-          {describeBlunderReason(reason)}
-        </div>
-      )}
+      {explanation && <div className="text-xs text-zinc-600 dark:text-zinc-400">{explanation}</div>}
       {betterMoveHead && (
         <div className="text-xs text-zinc-600 dark:text-zinc-400">
           {s.common.betterWas} {betterMoveHead}

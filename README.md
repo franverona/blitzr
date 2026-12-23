@@ -25,8 +25,8 @@ any way that implies endorsement.
 - **Games list** with search by opponent or note text, filters (result, color, rated, site, time
   class, accuracy, favorites, games with a note) and sorting by date, rating, accuracy or errors
 - **Game page**: replay with player strips and clocks, in-browser Stockfish analysis (blunders with
-  plain-English tactical explanations, move quality, accuracy by phase, eval graph, a written
-  summary), standard annotation symbols on both sides' moves (`!`, `□`, `?!`, `?`, `??`, `⨁` for
+  plain-English explanations: the tactic, or the mate or material it cost; move quality, accuracy by
+  phase, eval graph, a written summary), standard annotation symbols on both sides' moves (`!`, `□`, `?!`, `?`, `??`, `⨁` for
   time trouble) and evals (`=`, `⩲`, `±`, `+−`…) with a legend, threat highlights (hanging pieces,
   forks, pins and skewers on the board, shown even with engine hints hidden), live engine lines,
   free exploration, playing any position out against Stockfish (~800–2500 Elo), a note of your own

@@ -2,10 +2,11 @@
 
 import Link from 'next/link'
 import { blunderSeverity, evalForSide, formatEval, formatSwing } from '@/lib/analysis'
+import { explainBlunder } from '@/lib/blunderLoss'
 import { getStrings } from '@/lib/i18n/strings'
 import { plyLabel } from '@/lib/san'
 import type { SanPiece } from '@/lib/san'
-import { describeBetterMove, describeBlunderReason } from '@/lib/tactics'
+import { describeBetterMove } from '@/lib/tactics'
 import type { BlunderGroupStat, BlunderStats as BlunderStatsData } from '@/lib/types'
 import { BlunderSeverityBadge } from './BlunderSeverityBadge'
 import { SectionLabel } from './Card'
@@ -212,7 +213,7 @@ export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
                 </td>
                 <td className="px-3 py-2 text-xs text-zinc-600 dark:text-zinc-400">
                   <div>{b.moveDescription}</div>
-                  {b.reason && <div>{describeBlunderReason(b.reason)}</div>}
+                  {(b.reason || b.loss) && <div>{explainBlunder(b.reason, b.loss)}</div>}
                   {betterMove && (
                     <div>
                       {s.common.betterWas} {betterMove}
