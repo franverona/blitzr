@@ -335,7 +335,7 @@ curl -s https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc |
 - **`!` and `□`** need the engine's second-best move, which analysis records since they were added:
   re-analyze an older game to see them.
 - **Practice games** (played against the bot) are kept only if you press "Save game" when one ends,
-  and never count in your stats.
+  and never count in your stats. The game they started from shows their results by "Play from here".
 - **Polgár mates** (_5334 Problems_) are copyrighted, so they live in the gitignored
   `data/polgar-mates.json`: `node scripts/import-polgar-mates.mjs --from-git` restores it from git
   history; without the flag it imports your own `polgar.pgn`. Restart to load it. A hosted site

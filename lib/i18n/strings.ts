@@ -572,6 +572,8 @@ const en = {
     copied: 'Copied!',
     openInLichess: 'Lichess ↗',
     playFromHere: 'Play from here',
+    practiceHere: 'From here',
+    practiceAll: 'Practice games',
   },
   moveExplanation: {
     startingPosition: 'Starting position.',
@@ -2047,6 +2049,8 @@ const es: Strings = {
     copied: '¡Copiado!',
     openInLichess: 'Lichess ↗',
     playFromHere: 'Jugar desde aquí',
+    practiceHere: 'Desde aquí',
+    practiceAll: 'Partidas de práctica',
   },
   moveExplanation: {
     startingPosition: 'Posición inicial.',

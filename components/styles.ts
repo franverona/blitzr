@@ -89,6 +89,9 @@ export function tabClass(active: boolean, vertical = false): string {
   }`
 }
 
+/** The game page's practice games card, which `PositionActions` scrolls to. */
+export const PRACTICE_CARD_ID = 'practice-games'
+
 export const LINK_CLASS = 'text-blue-600 hover:underline dark:text-blue-400'
 
 export const INPUT_CLASS =
