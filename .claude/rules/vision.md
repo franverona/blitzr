@@ -8,8 +8,8 @@ paths:
 
 # Board vision
 
-`/vision` (`components/VisionTrainer.tsx`, pure logic in `lib/vision.ts`): six modes × two answers
-(color mode has one) × time trial or streak, each finished run a `vision_runs` row (`saveVisionRun()`).
+`/vision` (`components/VisionTrainer.tsx`, pure logic in `lib/vision.ts`): seven modes × two answers
+(color and attacks modes have one) × time trial or streak, each finished run a `vision_runs` row (`saveVisionRun()`).
 
 - **A run stopped early isn't saved** (a streak ends only on a miss), so a saved time trial's
   `durationMs` is exactly its length: that's how stats and bests keep 30 s, 1 min and 3 min apart
@@ -35,13 +35,21 @@ paths:
   one color: a cap would give the next answer away.
 - **Weak mode** (`lib/visionWeak.ts`) is square mode with weighted prompts: a mode of its own, so its
   easier-or-harder runs keep their own bests, stats and heatmap. 7 prompts in 10 come from up to ten
-  weak squares of the same answer and side (every mode's square misses but color's), the rest from
+  weak squares of the same answer and side (every mode's square misses but color's; attacks runs are left out too), the rest from
   any other square. Hits aren't stored per square, so a miss halves in weight every 100 prompts
   answered since with that answer and side, and is dropped below 1/4. A square counts once per run:
   weak runs ask it more, which mustn't make it weaker. Under 4 weak squares on a side the run shows,
   Start is disabled: a run on all squares would be saved as a weak one. `getWeakSquares()` reads only
   the last 100 runs. `/vision?mode=&answer=&side=` preselects the setup (`parseVisionSetup()`), as
   the heatmaps' links do.
+- **Attacks mode** ("What does it attack?", `randomAttackPrompt()`): click every square the marked
+  piece attacks. The last one found moves on by itself, a wrong one is a miss, and "Show the rest"
+  (also a miss) is the way out when stuck; how many are left is never said, since counting them is
+  the exercise. Clicks on the piece or a found square do nothing. A point is a whole set, so sets
+  stay comparable: at most `MAX_ATTACKED_SQUARES`, and pieces are dealt in rounds of one each (no
+  king). The rule is chess.js `attackers()`: the first piece in the way counts, either color. All
+  the other pieces are the opponent's, so whether a defended piece is "attacked" never comes up. A
+  miss is about a piece's reach, not a square, so it saves none and has no heatmap.
 - Today shows `visionSummary()` (days since the last run, the most-played category's best). Runs
   don't count toward Today's streak: it sits on the Drill card and means days with a drill review.
 - **Misses:** each miss's asked-for square (the piece's target) and the side the board was seen

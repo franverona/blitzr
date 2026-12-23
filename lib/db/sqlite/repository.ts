@@ -1089,8 +1089,8 @@ export class SqliteGameRepository {
     }))
   }
 
-  /** The last `limit` runs whose misses are squares, newest first; not color mode's, which don't
-   *  test finding or naming a square. */
+  /** The last `limit` runs whose misses are squares, newest first; not color or attacks
+   *  mode's, which don't test finding or naming a square. */
   async listRecentMissRuns(limit: number): Promise<VisionMissRun[]> {
     const db = await this.ready()
     const rows = await db
@@ -1098,7 +1098,7 @@ export class SqliteGameRepository {
         eb
           .selectFrom('vision_runs')
           .select(['id', 'answer', 'side', 'score', 'mistakes'])
-          .where('mode', '!=', 'color')
+          .where('mode', 'not in', ['color', 'attacks'])
           .where((w) =>
             w.or([w('answer', '=', 'type'), w('mode', 'not in', VISION_MODES.filter(isGameMode))]),
           )

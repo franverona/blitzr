@@ -27,8 +27,8 @@ function run(partial: Partial<VisionRun>): VisionRun {
 describe('buildVisionStats', () => {
   it('lists every mode × answer × time mode, empty ones included', () => {
     const stats = buildVisionStats([])
-    // Five modes × two answers, plus color mode's one × (three time trial lengths + streak).
-    expect(stats).toHaveLength(44)
+    // Five modes × two answers, plus color and attacks modes' one × (three time trial lengths + streak).
+    expect(stats).toHaveLength(48)
     expect(stats[0]).toMatchObject({
       mode: 'squares',
       answer: 'click',
@@ -178,7 +178,7 @@ describe('buildMissedSquares', () => {
       { mode, answer, color: 'white', ...empty },
       { mode, answer, color: 'black', ...empty },
     ]
-    // Clicking in a game mode misses a move, not a square.
+    // Clicking in a game mode misses a move, and an attacks one a piece's reach, not a square.
     expect(buildMissedSquares([])).toEqual([
       ...both('squares', 'click'),
       ...both('squares', 'type'),

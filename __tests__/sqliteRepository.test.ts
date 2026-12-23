@@ -631,6 +631,13 @@ describe('SqliteGameRepository vision runs', () => {
     })
     await repo.addVisionRun({
       ...base,
+      mode: 'attacks',
+      answer: 'click',
+      side: 'white',
+      missedSquares: [],
+    })
+    await repo.addVisionRun({
+      ...base,
       mode: 'game',
       answer: 'click',
       side: 'white',
