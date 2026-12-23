@@ -1369,6 +1369,13 @@ const en = {
     evalChange: (before: string, after: string) => `Eval ${before} → ${after}`,
     evalIs: (value: string) => `Eval ${value}`,
     engineBest: 'Engine’s best:',
+    materialNotes: {
+      mate: 'With a forced mate, material doesn’t decide.',
+      unsettled: 'The engine’s best move changes the count right away, so it isn’t settled yet.',
+      position: 'The advantage comes from the position, not from extra material.',
+      compensated: 'The position makes up for the difference.',
+      outweighed: 'The position outweighs it: the other side is better.',
+    },
     openGame: 'Open in game',
     score: 'Score',
     correct: (correct: number, answered: number) => `${correct} of ${answered} exact`,
@@ -2821,6 +2828,14 @@ const es: Strings = {
     evalChange: (before: string, after: string) => `Evaluación ${before} → ${after}`,
     evalIs: (value: string) => `Evaluación ${value}`,
     engineBest: 'Lo mejor según el motor:',
+    materialNotes: {
+      mate: 'Con un mate forzado, el material no decide.',
+      unsettled:
+        'La mejor jugada del motor cambia el recuento enseguida, así que aún no es definitivo.',
+      position: 'La ventaja viene de la posición, no de tener más material.',
+      compensated: 'La posición compensa la diferencia.',
+      outweighed: 'La posición pesa más: el otro bando está mejor.',
+    },
     openGame: 'Abrir en la partida',
     score: 'Puntuación',
     correct: (correct: number, answered: number) => `${correct} de ${answered} exactas`,

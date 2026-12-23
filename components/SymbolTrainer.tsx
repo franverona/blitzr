@@ -19,6 +19,7 @@ import {
   type SymbolGrade,
   type SymbolQuestion,
 } from '@/lib/symbols'
+import { describeMaterial, materialNote } from '@/lib/symbolMaterial'
 import { symbolCategoryKey } from '@/lib/symbolStats'
 import {
   BOARD_ANIMATION_DURATION_MS,
@@ -572,6 +573,7 @@ function Reveal({
     entry.symbol.split(' / ').includes(symbol),
   )
   const before = toEval(question.evalBefore)
+  const note = materialNote(question.fen, question.evalBefore, question.bestMove?.san)
   return (
     <div className="flex flex-col gap-1.5 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
       {/* Next sits beside the grade, so it's in view however long the card gets. */}
@@ -600,6 +602,11 @@ function Reveal({
             )
           : `${t.evalIs(formatEval(before))} · ${describeEval(before)}`}
       </p>
+      {!question.move && (
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          {describeMaterial(question.fen)}.{note && ` ${t.materialNotes[note]}`}
+        </p>
+      )}
       {question.bestMove && (
         <p className="text-xs text-zinc-600 dark:text-zinc-400">
           {t.engineBest} <PieceMoveLabel san={question.bestMove.san} />

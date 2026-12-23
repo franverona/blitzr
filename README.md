@@ -61,8 +61,8 @@ any way that implies endorsement.
   (resettable there or in Settings → Data)
 - **Symbols**: practise reading annotation symbols on positions from your own analyzed games —
   rate a played move (`!`, `□`, fine, `?!`, `?`, `??`) or mark a position (`=`, `⩲`, `±`, `+−`…),
-  with the engine's answer, the evals and its best move shown after each one. Untimed sets of 10 or
-  20, or a streak; finished runs are saved, with stats on `/symbols/stats`, including what you pick
+  with the engine's answer, the evals and its best move shown after each one, plus the material count
+  for a position. Untimed sets of 10 or 20, or a streak; finished runs are saved, with stats on `/symbols/stats`, including what you pick
   instead of each right answer (e.g. how often you mark a blunder `??` as dubious `?!`, counted
   from runs finished since it was added), resettable there or in Settings → Data. A game's
   **Symbols quiz** link runs a set on that game's positions only (capped to what it has, no
