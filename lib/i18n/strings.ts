@@ -1,6 +1,7 @@
 import type { GameEndReason } from '../gameEnd'
 import type { Standing } from '../gameStory'
 import type { GamePhase } from '../material'
+import type { Refutation } from '../puzzleRefutation'
 import type { LossReason } from '../today'
 import { getLocale, Locale } from './locale'
 
@@ -1066,6 +1067,28 @@ const en = {
     savesLabel: 'Moves that stop the mate',
     inTheGameLabel: 'What happened in the game',
     incorrect: 'Not quite — try again.',
+    refutation: (r: Refutation, formatSan: (san: string) => string): string => {
+      if (r.kind === 'stalemate') return "That's stalemate, so a draw."
+      if (r.kind === 'draw') return 'There isn’t enough material left to mate, so it’s a draw.'
+      if (r.kind === 'noCheck') return "That isn't check, so it can't be mate."
+      const san = formatSan(r.reply.san)
+      if (r.kind === 'mated')
+        return r.immediate
+          ? `Your opponent mates with ${san}.`
+          : `After ${san} you can't stop the mate.`
+      if (r.mateIn > 0) {
+        const lost = r.mateIn === 1 ? 'mate next move' : `force mate in ${r.mateIn}`
+        return r.how === 'capture'
+          ? `${san} takes the piece you moved, and you can't ${lost}.`
+          : `After ${san} you can't ${lost}.`
+      }
+      return {
+        capture: `${san} takes the piece you moved.`,
+        king: `The king escapes with ${san}.`,
+        block: `${san} blocks the check.`,
+        other: `${san} gets out of check.`,
+      }[r.how]
+    },
     solved: 'Solved!',
     saveFailed: "Couldn't save your progress, so this puzzle will show as unsolved after a reload.",
     retrySave: 'Try again',
@@ -2528,6 +2551,29 @@ const es: Strings = {
     savesLabel: 'Jugadas que evitan el mate',
     inTheGameLabel: 'Lo que pasó en la partida',
     incorrect: 'No exactamente — inténtalo de nuevo.',
+    refutation: (r: Refutation, formatSan: (san: string) => string) => {
+      if (r.kind === 'stalemate') return 'Es ahogado, o sea, tablas.'
+      if (r.kind === 'draw') return 'No queda material suficiente para dar mate: son tablas.'
+      if (r.kind === 'noCheck') return 'No es jaque, así que no puede ser mate.'
+      const san = formatSan(r.reply.san)
+      if (r.kind === 'mated')
+        return r.immediate
+          ? `Tu rival da mate con ${san}.`
+          : `Después de ${san} ya no puedes evitar el mate.`
+      if (r.mateIn > 0) {
+        const lost =
+          r.mateIn === 1 ? 'dar mate en la siguiente jugada' : `forzar mate en ${r.mateIn}`
+        return r.how === 'capture'
+          ? `${san} captura la pieza que moviste y no puedes ${lost}.`
+          : `Después de ${san} no puedes ${lost}.`
+      }
+      return {
+        capture: `${san} captura la pieza que moviste.`,
+        king: `El rey escapa con ${san}.`,
+        block: `${san} tapa el jaque.`,
+        other: `${san} evita el jaque.`,
+      }[r.how]
+    },
     solved: '¡Resuelto!',
     saveFailed:
       'No se pudo guardar tu progreso, así que este problema aparecerá sin resolver al recargar.',
