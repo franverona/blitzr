@@ -8,6 +8,7 @@ type Color = 'white' | 'black'
 
 export const VISION_MODES: readonly VisionMode[] = [
   'squares',
+  'weak',
   'piece',
   'game',
   'middlegame',
@@ -27,6 +28,11 @@ const RANDOM_GAME_PLIES = 120
 const GENERATED_GAME_RETRIES = 20
 
 const FILES = 'abcdefgh'
+
+/** Modes asking one square at a time on an empty board. */
+export function isSquareMode(mode: VisionMode): boolean {
+  return mode === 'squares' || mode === 'weak'
+}
 
 export function isGameMode(mode: VisionMode): boolean {
   return mode === 'game' || mode === 'middlegame'
@@ -55,6 +61,23 @@ export function sidesFor(mode: VisionMode): VisionSide[] {
   return isGameMode(mode) ? ['white', 'black'] : ['white', 'black', 'both']
 }
 
+/** /vision's options as its query names them; anything unknown is left out. */
+export interface VisionSetup {
+  mode?: VisionMode
+  answer?: VisionAnswer
+  side?: VisionSide
+}
+
+export function parseVisionSetup(params: Record<string, unknown>): VisionSetup {
+  const mode = VISION_MODES.find((m) => m === params.mode)
+  if (!mode) return {}
+  return {
+    mode,
+    answer: answersFor(mode).find((a) => a === params.answer),
+    side: sidesFor(mode).find((s) => s === params.side),
+  }
+}
+
 function randomInt(n: number, random: Random): number {
   return Math.min(n - 1, Math.floor(random() * n))
 }
@@ -67,6 +90,10 @@ export function resolveSide(side: VisionSide, random: Random = Math.random): Col
 function square(file: number, rank: number): string {
   return `${FILES[file]}${rank + 1}`
 }
+
+export const ALL_SQUARES: readonly string[] = Array.from({ length: 64 }, (_, i) =>
+  square(i % 8, Math.floor(i / 8)),
+)
 
 export function randomSquare(random: Random = Math.random): string {
   return square(randomInt(8, random), randomInt(8, random))
@@ -81,9 +108,7 @@ export function squareColor(name: string): SquareColor {
 /** Never `previous` again. The color stays a near-even pick after any run of the same one: capping
  *  runs would give the next answer away. */
 export function randomColorSquare(previous: string | null, random: Random = Math.random): string {
-  const squares = Array.from({ length: 64 }, (_, i) => square(i % 8, Math.floor(i / 8))).filter(
-    (s) => s !== previous,
-  )
+  const squares = ALL_SQUARES.filter((s) => s !== previous)
   return squares[randomInt(squares.length, random)]
 }
 

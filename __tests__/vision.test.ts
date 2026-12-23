@@ -9,6 +9,7 @@ import {
   missesAreSquares,
   movePrompt,
   parseSquareInput,
+  parseVisionSetup,
   pickStartPly,
   pieceDestinations,
   piecePromptFen,
@@ -30,6 +31,21 @@ function seeded(seed: number): () => number {
     return state / 2 ** 32
   }
 }
+
+describe('parseVisionSetup', () => {
+  it('reads the options a link names, leaving out what it or the mode lacks', () => {
+    expect(parseVisionSetup({ mode: 'weak', answer: 'type', side: 'black' })).toEqual({
+      mode: 'weak',
+      answer: 'type',
+      side: 'black',
+    })
+    expect(parseVisionSetup({ mode: 'weak', answer: 'x', side: ['white'] })).toEqual({
+      mode: 'weak',
+    })
+    expect(parseVisionSetup({ mode: 'game', side: 'both' })).toEqual({ mode: 'game' })
+    expect(parseVisionSetup({ mode: 'nope', side: 'black' })).toEqual({})
+  })
+})
 
 describe('randomSquare / resolveSide / sidesFor', () => {
   it('returns valid squares, covering the edges', () => {

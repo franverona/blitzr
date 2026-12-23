@@ -162,6 +162,7 @@ import {
   type VisionCategoryStats,
   type VisionSummary,
 } from '@/lib/visionStats'
+import { WEAK_RUNS_READ, buildWeakSquares, type WeakSquares } from '@/lib/visionWeak'
 import type {
   ArchiveSyncStatus,
   BlunderStats,
@@ -1871,6 +1872,10 @@ export async function getVisionStats(): Promise<VisionCategoryStats[]> {
 
 export async function getVisionMissedSquares(): Promise<MissedSquareStats[]> {
   return buildMissedSquares(await getRepository().listVisionMisses())
+}
+
+export async function getWeakSquares(): Promise<WeakSquares> {
+  return buildWeakSquares(await getRepository().listRecentMissRuns(WEAK_RUNS_READ))
 }
 
 /** Solved puzzles in the current set, as /puzzles counts them. */

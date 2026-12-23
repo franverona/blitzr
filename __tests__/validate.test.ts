@@ -329,6 +329,14 @@ describe('isValidVisionRun', () => {
     expect(isValidVisionRun({ ...run, timeMode: 'streak', mistakes: 2 })).toBe(false)
   })
 
+  it('takes a weak-squares run with either answer, from any side', () => {
+    const weak = { ...run, mode: 'weak' }
+    expect(isValidVisionRun(weak)).toBe(true)
+    expect(isValidVisionRun({ ...weak, answer: 'type' })).toBe(true)
+    expect(isValidVisionRun({ ...weak, side: 'white' })).toBe(false)
+    expect(isValidVisionRun({ ...weak, mode: 'weakest' })).toBe(false)
+  })
+
   it('takes a color run only as clicked from White, with its missed squares', () => {
     const color = {
       ...run,
