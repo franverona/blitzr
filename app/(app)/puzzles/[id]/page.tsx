@@ -1,29 +1,52 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { getPuzzlePoints, getSolvedPuzzleIds } from '@/app/actions'
+import { getPuzzlePoints, getRevealedPuzzleIds, getSolvedPuzzleIds } from '@/app/actions'
 import { PuzzleBoard } from '@/components/PuzzleBoard'
 import { getStrings } from '@/lib/i18n/strings'
 import { puzzleKindLabel } from '@/lib/mateProblems'
+import {
+  matchesPuzzleFilters,
+  parsePuzzleFilters,
+  puzzleFiltersQuery,
+  puzzleNeighbors,
+} from '@/lib/puzzleFilters'
 import { allMateProblems, getMateProblem } from '@/lib/puzzleSet'
 import { Badge } from '@/components/Badge'
 import { LINK_CLASS } from '@/components/styles'
 
-export default async function PuzzlePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PuzzlePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ [param: string]: string | string[] | undefined }>
+}) {
   const { id } = await params
   const problem = getMateProblem(Number(id))
   if (!problem) notFound()
 
   const s = getStrings()
-  const [solvedIds, points] = await Promise.all([getSolvedPuzzleIds(), getPuzzlePoints()])
-  const solved = solvedIds.includes(problem.id)
-  const problems = allMateProblems()
-  const index = problems.findIndex((p) => p.id === problem.id)
-  const previous = index > 0 ? problems[index - 1] : null
-  const next = index < problems.length - 1 ? problems[index + 1] : null
+  const filters = parsePuzzleFilters(await searchParams)
+  const [solvedIdList, revealedIdList, points] = await Promise.all([
+    getSolvedPuzzleIds(),
+    getRevealedPuzzleIds(),
+    getPuzzlePoints(),
+  ])
+  const solvedIds = new Set(solvedIdList)
+  const revealedIds = new Set(revealedIdList)
+  const solved = solvedIds.has(problem.id)
+  const { previousId, nextId, page } = puzzleNeighbors(allMateProblems(), problem.id, (p) =>
+    matchesPuzzleFilters(p, filters, solvedIds, revealedIds),
+  )
+  const query = puzzleFiltersQuery(filters)
+  const hrefFor = (id: number | null) => (id === null ? null : `/puzzles/${id}${query}`)
 
   const header = (
     <div className="flex flex-col gap-1">
-      <Link href="/puzzles" className={`w-fit text-sm ${LINK_CLASS}`}>
+      <Link
+        href={`/puzzles${puzzleFiltersQuery(filters, page)}`}
+        className={`w-fit text-sm ${LINK_CLASS}`}
+      >
         {s.puzzlesPage.backToList}
       </Link>
       <div className="flex flex-wrap items-center gap-2">
@@ -65,8 +88,8 @@ export default async function PuzzlePage({ params }: { params: Promise<{ id: str
       key={problem.id}
       problem={problem}
       header={header}
-      previousId={previous?.id ?? null}
-      nextId={next?.id ?? null}
+      previousHref={hrefFor(previousId)}
+      nextHref={hrefFor(nextId)}
       initialPoints={points}
     />
   )

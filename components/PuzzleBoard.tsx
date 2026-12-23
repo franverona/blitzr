@@ -30,15 +30,15 @@ type Feedback = 'incorrect' | null
 export function PuzzleBoard({
   problem,
   header,
-  previousId,
-  nextId,
+  previousHref,
+  nextHref,
   initialPoints,
 }: {
   problem: MateProblem
   /** Title and meta, at the top of the sidebar (no header row, so the board gets the room). */
   header: React.ReactNode
-  previousId: number | null
-  nextId: number | null
+  previousHref: string | null
+  nextHref: string | null
   initialPoints: number
 }) {
   const s = getStrings()
@@ -152,10 +152,10 @@ export function PuzzleBoard({
     if (delta !== 0) setPointsDelta((d) => ({ value: delta, key: (d?.key ?? 0) + 1 }))
   }
 
-  const autoAdvanceTo = saved && boardColors.autoAdvancePuzzles ? nextId : null
+  const autoAdvanceTo = saved && boardColors.autoAdvancePuzzles ? nextHref : null
   useEffect(() => {
     if (autoAdvanceTo === null) return
-    const timer = setTimeout(() => router.push(`/puzzles/${autoAdvanceTo}`), AUTO_ADVANCE_DELAY_MS)
+    const timer = setTimeout(() => router.push(autoAdvanceTo), AUTO_ADVANCE_DELAY_MS)
     return () => clearTimeout(timer)
   }, [autoAdvanceTo, router])
 
@@ -306,8 +306,8 @@ export function PuzzleBoard({
 
       <div className="flex w-full flex-col gap-3 lg:max-w-xs lg:flex-1 xl:max-w-sm">
         <div className="flex flex-wrap gap-2">
-          <PuzzleLink id={previousId} label={s.puzzlesPage.previous} direction="previous" />
-          <PuzzleLink id={nextId} label={s.puzzlesPage.next} direction="next" />
+          <PuzzleLink href={previousHref} label={s.puzzlesPage.previous} direction="previous" />
+          <PuzzleLink href={nextHref} label={s.puzzlesPage.next} direction="next" />
         </div>
         {header}
         <div className="flex items-center gap-2">
@@ -439,11 +439,11 @@ function Chevron({ d, className = 'size-5' }: { d: string; className?: string })
 }
 
 function PuzzleLink({
-  id,
+  href,
   label,
   direction,
 }: {
-  id: number | null
+  href: string | null
   label: string
   direction: 'previous' | 'next'
 }) {
@@ -463,7 +463,7 @@ function PuzzleLink({
       </>
     )
   const className = `flex items-center gap-1 ${buttonClass({ size: 'xs' })}`
-  if (id === null) {
+  if (href === null) {
     return (
       <span role="link" aria-disabled className={`${className} pointer-events-none opacity-40`}>
         {content}
@@ -471,7 +471,7 @@ function PuzzleLink({
     )
   }
   return (
-    <Link href={`/puzzles/${id}`} className={className}>
+    <Link href={href} className={className}>
       {content}
     </Link>
   )

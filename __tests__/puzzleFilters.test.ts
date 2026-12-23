@@ -7,6 +7,8 @@ import {
   parsePuzzleFilters,
   puzzleDifficulty,
   puzzleFiltersQuery,
+  puzzleNeighbors,
+  PUZZLES_PER_PAGE,
   type PuzzleFilterValues,
 } from '@/lib/puzzleFilters'
 
@@ -144,5 +146,60 @@ describe('matchesPuzzleFilters', () => {
     expect(match(1000)).toBe(true)
     expect(match(2000)).toBe(false)
     expect(match()).toBe(false)
+  })
+})
+
+describe('puzzleNeighbors', () => {
+  // Display order isn't id order.
+  const problems = [10, 30, 20, 50, 40].map((id) => puzzle({ id }))
+  const neighbors = (
+    id: number,
+    f: PuzzleFilterValues,
+    { solved = [], revealed = [] }: { solved?: number[]; revealed?: number[] } = {},
+  ) => {
+    const solvedIds = new Set(solved)
+    const revealedIds = new Set(revealed)
+    const { previousId, nextId } = puzzleNeighbors(problems, id, (p) =>
+      matchesPuzzleFilters(p, f, solvedIds, revealedIds),
+    )
+    return [previousId, nextId]
+  }
+
+  it('follows display order when everything matches', () => {
+    expect(neighbors(20, filters({ status: 'all' }))).toEqual([30, 50])
+  })
+
+  it('skips puzzles that do not match', () => {
+    expect(neighbors(20, filters(), { solved: [30, 50] })).toEqual([10, 40])
+  })
+
+  it('keeps the same neighbors once the open puzzle stops matching', () => {
+    expect(neighbors(20, filters(), { solved: [30] })).toEqual([10, 50])
+    expect(neighbors(20, filters(), { solved: [30, 20] })).toEqual([10, 50])
+  })
+
+  it('has none past the ends or when nothing else matches', () => {
+    expect(neighbors(10, filters())).toEqual([null, 30])
+    expect(neighbors(40, filters())).toEqual([50, null])
+    expect(neighbors(20, filters(), { solved: [10, 30] })).toEqual([null, 50])
+    expect(neighbors(20, filters({ status: 'solved' }), { solved: [20] })).toEqual([null, null])
+  })
+
+  it('steps through revealed puzzles, leaving out those solved since', () => {
+    const progress = { revealed: [10, 30, 50, 40], solved: [30, 50] }
+    expect(neighbors(20, filters({ status: 'revealed' }), progress)).toEqual([10, 40])
+  })
+
+  it('gives the page of the filtered list around the puzzle', () => {
+    const many = Array.from({ length: 2 * PUZZLES_PER_PAGE + 1 }, (_, i) => puzzle({ id: i + 1 }))
+    const page = (id: number, matches: (p: MateProblem) => boolean = () => true) =>
+      puzzleNeighbors(many, id, matches).page
+    expect(page(1)).toBe(1)
+    expect(page(PUZZLES_PER_PAGE)).toBe(1)
+    expect(page(PUZZLES_PER_PAGE + 1)).toBe(2)
+    expect(page(many.length)).toBe(3)
+    // Solving the last page's only puzzle removes that page.
+    expect(page(many.length, (p) => p.id !== many.length)).toBe(2)
+    expect(page(5, () => false)).toBe(1)
   })
 })

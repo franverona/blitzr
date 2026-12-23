@@ -50,7 +50,8 @@ any way that implies endorsement.
   puzzle's first solve, −5 per wrong move, never below 0) shown while solving, on the puzzle list
   (click it for a chart of the total at the end of each day you played) and on Today. The list
   filters by progress (including those whose solution you revealed and haven't solved since), side,
-  goal, mate length and difficulty (bands of Lichess rating; the others are unrated)
+  goal, mate length and difficulty (bands of Lichess rating; the others are unrated). Previous/Next and
+  auto-advance stay within those filters (unsolved puzzles by default)
 - **Board vision**: drills for reading the board — find a named square, move a lone piece to a
   square, or play your side of one of your games (from the start or mid-game) from each move's
   notation. Or the other way round: the board shows a square, a piece's move or each move of one

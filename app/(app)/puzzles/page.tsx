@@ -16,6 +16,7 @@ import {
   matchesPuzzleFilters,
   matchesPuzzleTraits,
   parsePuzzleFilters,
+  PUZZLES_PER_PAGE,
   puzzleFiltersQuery,
 } from '@/lib/puzzleFilters'
 import { allMateProblems } from '@/lib/puzzleSet'
@@ -26,10 +27,6 @@ import { Pagination } from '@/components/Pagination'
 import { PuzzlePoints } from '@/components/PuzzlePoints'
 import { PuzzlePointsButton } from '@/components/PuzzlePointsButton'
 import { buttonClass } from '@/components/styles'
-
-// Each card is a live react-chessboard; rendering 200+ at once hit
-// "Maximum update depth exceeded".
-const PAGE_SIZE = 28
 
 export default async function PuzzlesPage({
   searchParams,
@@ -44,6 +41,7 @@ export default async function PuzzlesPage({
 
   const page = parsePageParam(typeof params.page === 'string' ? params.page : undefined)
   const filters = parsePuzzleFilters(params)
+  const query = puzzleFiltersQuery(filters)
 
   const [solvedIdList, revealedIdList, points, hasPointsHistory] = await Promise.all([
     getSolvedPuzzleIds(),
@@ -66,8 +64,8 @@ export default async function PuzzlesPage({
   const nothingToRetry =
     filters.status === 'revealed' &&
     !problems.some((p) => revealedIds.has(p.id) && !solvedIds.has(p.id))
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PUZZLES_PER_PAGE))
+  const pageItems = filtered.slice((page - 1) * PUZZLES_PER_PAGE, page * PUZZLES_PER_PAGE)
 
   return (
     <div className="flex flex-col gap-4">
@@ -94,7 +92,10 @@ export default async function PuzzlesPage({
                 </span>
               </div>
               {nextUnsolved && (
-                <Link href={`/puzzles/${nextUnsolved.id}`} className={buttonClass({ size: 'sm' })}>
+                <Link
+                  href={`/puzzles/${nextUnsolved.id}${puzzleFiltersQuery({ ...filters, status: 'unsolved' })}`}
+                  className={buttonClass({ size: 'sm' })}
+                >
                   {s.puzzlesPage.nextUnsolved}
                 </Link>
               )}
@@ -120,7 +121,7 @@ export default async function PuzzlesPage({
                 return (
                   <Link
                     key={problem.id}
-                    href={`/puzzles/${problem.id}`}
+                    href={`/puzzles/${problem.id}${query}`}
                     className={`flex min-w-0 flex-col gap-0.5 rounded-lg border bg-white p-2 shadow-sm hover:bg-zinc-50 dark:bg-transparent dark:shadow-none dark:hover:bg-zinc-900 ${
                       isSolved
                         ? 'border-emerald-500 dark:border-emerald-800'
