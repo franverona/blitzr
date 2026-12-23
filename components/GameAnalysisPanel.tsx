@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useId, useMemo, useRef, useState 
 import Link from 'next/link'
 import { saveGameAnalysis } from '@/app/actions'
 import { getStrings } from '@/lib/i18n/strings'
+import { findRetryPlies } from '@/lib/drill'
 import { buildGameStory, type TurningPoint } from '@/lib/gameStory'
 import type { GamePhase } from '@/lib/material'
 import { MOVE_QUALITY_TIERS, summarizeMoveQuality } from '@/lib/moveQuality'
@@ -21,7 +22,7 @@ import { FlagIcon, TargetIcon } from './NavIcons'
 import { RESULT_TONES } from './ResultBadge'
 import { scrollWithin } from './scrollWithin'
 import { PieceMoveLabel, useFormatSan } from './PieceMoveLabel'
-import { accuracyTone, chipClass, LINK_CLASS, TONE_TEXT_CLASS } from './styles'
+import { accuracyTone, buttonClass, chipClass, LINK_CLASS, TONE_TEXT_CLASS } from './styles'
 import { TableShell } from './TableShell'
 
 interface AnalysisContextValue {
@@ -302,10 +303,13 @@ export function GameStoryPanel({
   ecoName,
   myResult,
   finalResults,
+  retryGameId,
 }: {
   ecoName: string | null
   myResult: MyResult
   finalResults: { white: string; black: string }
+  /** The game, when its mistakes can be retried at `/drill?game=`. */
+  retryGameId?: string
 }) {
   const { analysis, movesSan, myColor, positions } = useAnalysisContext()
   const { ply: currentPly, exploring, setPly, exitExploring } = useBoardContext()
@@ -436,6 +440,7 @@ export function GameStoryPanel({
           </ul>
         </>
       )}
+      {retryGameId && <RetryMistakesLink gameId={retryGameId} />}
       {story.slippedWin && story.slippedWin.ply > 0 && (
         <div data-story-item className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
@@ -500,6 +505,28 @@ export function GameStoryPanel({
         </FocusRow>
       </ul>
     </div>
+  )
+}
+
+function RetryMistakesLink({ gameId }: { gameId: string }) {
+  const { analysis, progress, movesSan, myColor, positions } = useAnalysisContext()
+  const count = useMemo(
+    () =>
+      analysis
+        ? findRetryPlies({ initialFen: positions[0], movesSan, myColor }, analysis.evals).length
+        : 0,
+    [analysis, movesSan, myColor, positions],
+  )
+  // Until a new analysis is saved, /drill would still read the old one.
+  if (count === 0 || progress) return null
+  return (
+    <Link
+      href={`/drill?game=${encodeURIComponent(gameId)}`}
+      className={`inline-flex w-fit shrink-0 items-center gap-1.5 ${buttonClass()}`}
+    >
+      <TargetIcon className="size-4 shrink-0" />
+      {getStrings().drillRetry.link(count)}
+    </Link>
   )
 }
 

@@ -874,6 +874,25 @@ const en = {
     noCardsDue: (filtered: boolean, total: number) =>
       `No ${filtered ? 'matching cards' : 'cards'} due right now (${total} in your deck) — nice work. Check back later.`,
   },
+  drillRetry: {
+    title: 'Retry your mistakes',
+    link: (n: number) => (n === 1 ? 'Retry your mistake' : `Retry your ${n} mistakes`),
+    note: 'Just practice: nothing here is saved or changes your drill cards.',
+    played: (move: string) => `You played ${move}. Find a better move.`,
+    positionOf: (index: number, total: number) => `Position ${index} of ${total}`,
+    again: 'missed earlier, one more try',
+    correctWithHelp: 'Correct, with help.',
+    next: 'Go to the next position after a correct answer',
+    restart: 'Try them again',
+    noMistakes: 'You have no mistakes to retry in this game. Nice work!',
+    backToGame: 'Back to the game',
+    allDrills: 'Go to Drill',
+    gameNotFound: 'That game wasn’t found.',
+    gameNotSupported:
+      'Only your own games can be retried, not practice games, variants or games marked “Not me”.',
+    gameUnparsed: 'That game’s moves couldn’t be read, so there’s nothing to retry.',
+    gameNotAnalyzed: 'That game hasn’t been analyzed yet. Analyze it on its page, then come back.',
+  },
   lessonPractice: {
     study: 'Study',
     quiz: 'Quiz',
@@ -2291,6 +2310,26 @@ const es: Strings = {
       'Aún no hay nada que entrenar — arma un repertorio y analiza algunas partidas para empezar a construir un mazo.',
     noCardsDue: (filtered: boolean, total: number) =>
       `No hay ${filtered ? 'tarjetas que coincidan' : 'tarjetas'} pendientes ahora mismo (${total} en tu mazo) — buen trabajo. Vuelve más tarde.`,
+  },
+  drillRetry: {
+    title: 'Repite tus errores',
+    link: (n: number) => (n === 1 ? 'Repite tu error' : `Repite tus ${n} errores`),
+    note: 'Solo es práctica: nada se guarda ni cambia tus tarjetas de entrenamiento.',
+    played: (move: string) => `Jugaste ${move}. Encuentra una jugada mejor.`,
+    positionOf: (index: number, total: number) => `Posición ${index} de ${total}`,
+    again: 'fallada antes, un intento más',
+    correctWithHelp: 'Correcto, con ayuda.',
+    next: 'Pasar a la siguiente posición tras acertar',
+    restart: 'Intentarlo otra vez',
+    noMistakes: 'No tienes errores que repetir en esta partida. ¡Buen trabajo!',
+    backToGame: 'Volver a la partida',
+    allDrills: 'Ir a Entrenar',
+    gameNotFound: 'No se encontró esa partida.',
+    gameNotSupported:
+      'Solo puedes repetir tus propias partidas: no las de práctica, las variantes ni las marcadas como «No soy yo».',
+    gameUnparsed:
+      'No se pudieron leer las jugadas de esa partida, así que no hay nada que repetir.',
+    gameNotAnalyzed: 'Esa partida aún no está analizada. Analízala en su página y vuelve.',
   },
   lessonPractice: {
     study: 'Estudiar',

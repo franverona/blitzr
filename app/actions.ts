@@ -11,7 +11,7 @@ import { buildAccuracyTrend, recentAccuracy } from '@/lib/accuracyTrend'
 import { buildBlunderStats, type BlunderFactsMemo } from '@/lib/blunders'
 import { ChesscomApiError } from '@/lib/chesscom/client'
 import { logSlow } from '@/lib/timing'
-import { avatarAccount, fetchAccountAvatar } from '@/lib/gameAvatars'
+import { avatarAccount, fetchAccountAvatar, fetchGameAvatar } from '@/lib/gameAvatars'
 import { LichessApiError } from '@/lib/lichess/client'
 import { endOfDaySeconds, formatDate, startOfDaySeconds } from '@/lib/dates'
 import {
@@ -44,6 +44,7 @@ import { getStrings } from '@/lib/i18n/strings'
 import type { ListGamesParams, OnboardingAccountChange } from '@/lib/db/sqlite/repository'
 import {
   buildDrillPrompt,
+  buildRetryPrompts,
   dueDrillCards,
   findDeviationCandidates,
   reconcileDrillDeck,
@@ -1348,6 +1349,44 @@ export async function getDrillDeck(filters?: {
     avatars,
     totalCards: liveCards.length,
     dueCount: filteredDue.length,
+  }
+}
+
+/** The user's own mistakes in one game, for `/drill?game=`. Reads that game only and never
+ *  touches the drill deck. */
+export async function getRetrySession(gameId: unknown): Promise<
+  | {
+      ok: true
+      gameId: string
+      /** Changes when the game is analyzed again. */
+      analyzedAt: string
+      prompts: DrillPrompt[]
+      avatars: Promise<Record<string, string | null>>
+    }
+  | { ok: false; error: string; gameId?: string }
+> {
+  const t = getStrings().drillRetry
+  const repo = getRepository()
+  const game = typeof gameId === 'string' && gameId ? await repo.getGame(gameId) : undefined
+  if (!game) return { ok: false, error: t.gameNotFound }
+  const { id, movesSan } = game
+  if (!game.isMine || game.practiceOf || !isStandardChess(game)) {
+    return { ok: false, error: t.gameNotSupported, gameId: id }
+  }
+  if (!movesSan) return { ok: false, error: t.gameUnparsed, gameId: id }
+  const analysis = await repo.getGameAnalysis(id)
+  if (!analysis) return { ok: false, error: t.gameNotAnalyzed, gameId: id }
+  const prompts = buildRetryPrompts({ ...game, movesSan }, analysis.evals)
+  const opponent = game.myColor === 'white' ? 'black' : 'white'
+  return {
+    ok: true,
+    gameId: id,
+    analyzedAt: analysis.analyzedAt,
+    prompts,
+    avatars:
+      prompts.length > 0
+        ? fetchGameAvatar(game, opponent).then((url) => ({ [id]: url }))
+        : Promise.resolve({}),
   }
 }
 

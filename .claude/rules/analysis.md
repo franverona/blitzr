@@ -29,6 +29,10 @@ paths:
   doesn't hide it; it's all hidden while exploring (#562).
 - **Re-analyzing a game can reset its drill progress:** another strength can shift which plies
   count as blunders, and the deck sync deletes cards whose ply no longer qualifies. Accepted.
+- **`/drill?game=<id>`** retries your `?`/`??` moves in one game (`findRetryPlies()`, by
+  `summarizeMoveQuality()`'s tiers) in the same `DrillSession`, with `retryGameId`. It must stay
+  ungraded (no cards, no review day) and read only that game: `getRetrySession()` never calls
+  `reconcileDrillCards()`.
 - The game page's summary (`buildGameStory()`) words positions in `describeEval()`'s bands
   (`EVAL_BANDS_CP`), so it agrees with the text under the board, but counts a mistake or blunder as
   a turning point only if it changes the coarser `TURN_GROUP`, so slips that stay winning don't pad

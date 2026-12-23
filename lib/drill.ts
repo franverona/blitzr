@@ -1,5 +1,5 @@
 import { findBlunders, moveWinDrop, whiteToMove } from './analysis'
-import { classifyMoveQuality } from './moveQuality'
+import { classifyMoveQuality, summarizeMoveQuality } from './moveQuality'
 export { whiteToMove }
 import { addDays, formatDate, localDay, startOfDay } from './dates'
 import { getStrings } from './i18n/strings'
@@ -13,6 +13,7 @@ import type {
   DrillSourceType,
   Game,
   GameAnalysis,
+  MistakeTier,
   PositionEval,
   RepertoireColor,
   RepertoireNode,
@@ -65,9 +66,23 @@ export function findDeviationCandidates(
 }
 
 /**
- * Blunders on the user's own plies only. Missing the same best move on consecutive
- * own plies (a piece left en prise for several moves) is one card, the first miss.
+ * Drops plies with no engine move to ask for, and those missing the same best move as the
+ * previous own ply (a piece left en prise for several moves): only the first miss stays.
  */
+function firstMisses(plies: number[], evals: PositionEval[]): number[] {
+  const kept: number[] = []
+  let previous: { ply: number; bestSan: string } | null = null
+  for (const ply of plies) {
+    const bestSan = evals[ply - 1]?.bestMove?.san
+    if (!bestSan) continue
+    const repeat = previous?.ply === ply - 2 && previous.bestSan === bestSan
+    previous = { ply, bestSan }
+    if (!repeat) kept.push(ply)
+  }
+  return kept
+}
+
+/** Blunders on the user's own plies only, one card per `firstMisses()`. */
 export function findBlunderCandidates(
   games: Game[],
   analysesByGameId: Map<string, GameAnalysis>,
@@ -77,16 +92,11 @@ export function findBlunderCandidates(
     if (!game.movesSan) continue
     const analysis = analysesByGameId.get(game.id)
     if (!analysis) continue
-    let previous: { ply: number; bestSan: string | undefined } | null = null
-    for (const blunder of findBlunders(analysis.evals, game.movesSan, game.initialFen)) {
-      const isMine = whiteToMove(blunder.ply, game.initialFen) === (game.myColor === 'white')
-      // buildDrillPrompt() can't make a card without the engine's move; one would sit
-      // in the deck forever, taking a session slot.
-      const bestSan = blunder.evalBefore.bestMove?.san
-      if (!isMine || !bestSan) continue
-      const repeat = previous?.ply === blunder.ply - 2 && bestSan && previous.bestSan === bestSan
-      previous = { ply: blunder.ply, bestSan }
-      if (!repeat) candidates.push({ gameId: game.id, sourceType: 'blunder', ply: blunder.ply })
+    const mine = findBlunders(analysis.evals, game.movesSan, game.initialFen)
+      .map((b) => b.ply)
+      .filter((ply) => whiteToMove(ply, game.initialFen) === (game.myColor === 'white'))
+    for (const ply of firstMisses(mine, analysis.evals)) {
+      candidates.push({ gameId: game.id, sourceType: 'blunder', ply })
     }
   }
   return candidates
@@ -161,6 +171,27 @@ export function findMissedMateCandidates(
   return candidates
 }
 
+type PromptPosition = Omit<
+  DrillPrompt,
+  'sourceType' | 'correctMoves' | 'evalBefore' | 'opponentMistake' | 'mistake'
+>
+
+function promptPosition(game: Game, positions: string[], ply: number): PromptPosition {
+  const opponent = game.myColor === 'white' ? game.blackUsername : game.whiteUsername
+  const fen = positions[ply - 1]
+  return {
+    gameId: game.id,
+    ply,
+    fen,
+    color: game.myColor,
+    lastMove: moveBetween(positions[ply - 2], fen),
+    gameLabel: getStrings().common.vsOpponent(opponent, formatDate(game.endTime)),
+    opponentUsername: opponent,
+    opponentAvatarUrl: null,
+    ...(game.note && { gameNote: game.note }),
+  }
+}
+
 /**
  * Re-derives a stored card's FEN and accepted moves from source data.
  * Returns null if the card no longer matches its source, so it gets pruned.
@@ -177,27 +208,17 @@ export function buildDrillPrompt(
   if (!fen) return null
 
   const color = game.myColor
-  const opponent = color === 'white' ? game.blackUsername : game.whiteUsername
-  const gameLabel = getStrings().common.vsOpponent(opponent, formatDate(game.endTime))
-  const lastMove = moveBetween(positions[card.ply - 2], fen)
+  const position = promptPosition(game, positions, card.ply)
 
   if (card.sourceType === 'deviation') {
     const nodes = repertoireByColor.get(color) ?? []
     const diff = diffGameAgainstRepertoire(game.movesSan, color, nodes)
     if (diff.deviationPly !== card.ply || !diff.expectedMoves) return null
     return {
-      gameId: game.id,
+      ...position,
       sourceType: 'deviation',
-      ply: card.ply,
-      fen,
-      color,
       correctMoves: diff.expectedMoves,
       evalBefore: null,
-      lastMove,
-      gameLabel,
-      opponentUsername: opponent,
-      opponentAvatarUrl: null,
-      ...(game.note && { gameNote: game.note }),
     }
   }
 
@@ -221,11 +242,8 @@ export function buildDrillPrompt(
   // The opponent's blunder is the ply before the card's, from the position before that.
   const beforeBlunder = positions[card.ply - 2]
   return {
-    gameId: game.id,
+    ...position,
     sourceType: card.sourceType,
-    ply: card.ply,
-    fen,
-    color,
     correctMoves: [bestMove.san],
     evalBefore,
     ...(card.sourceType === 'punish' && {
@@ -233,12 +251,46 @@ export function buildDrillPrompt(
         ? detectBlunderReason(beforeBlunder, fen, color === 'white' ? 'black' : 'white')
         : null,
     }),
-    lastMove,
-    gameLabel,
-    opponentUsername: opponent,
-    opponentAvatarUrl: null,
-    ...(game.note && { gameNote: game.note }),
   }
+}
+
+/**
+ * The user's own `?` and `??` plies in one game to try again, in game order, one per
+ * `firstMisses()`. A mistake can also be the engine's own choice (its evals wobble between
+ * plies); there's no better move to find there.
+ */
+export function findRetryPlies(
+  game: Pick<Game, 'initialFen' | 'myColor'> & { movesSan: string[] },
+  evals: PositionEval[],
+): { ply: number; tier: MistakeTier }[] {
+  const { mistake, blunder } = summarizeMoveQuality(evals, game.movesSan, game.initialFen)[
+    game.myColor
+  ].plies
+  const blunders = new Set(blunder)
+  const plies = [...mistake, ...blunder]
+    .filter((ply) => evals[ply - 1].bestMove?.san !== game.movesSan[ply - 1])
+    .sort((a, b) => a - b)
+  return firstMisses(plies, evals).map((ply) => ({
+    ply,
+    tier: blunders.has(ply) ? 'blunder' : 'mistake',
+  }))
+}
+
+/** `/drill?game=`: prompts for `findRetryPlies()`, graded like blunder cards but never stored. */
+export function buildRetryPrompts(
+  game: Game & { movesSan: string[] },
+  evals: PositionEval[],
+): DrillPrompt[] {
+  const retries = findRetryPlies(game, evals)
+  if (retries.length === 0) return []
+  const positions = buildPositions(game.initialFen, game.movesSan)
+  return retries.map(({ ply, tier }) => ({
+    ...promptPosition(game, positions, ply),
+    sourceType: 'blunder',
+    correctMoves: [evals[ply - 1].bestMove!.san],
+    evalBefore: evals[ply - 1],
+    mistake: { san: game.movesSan[ply - 1], tier },
+  }))
 }
 
 /** Whether a move other than the engine's still passes a blunder card: it must

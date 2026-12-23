@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import Link from 'next/link'
 import { Chess, type Move } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import { BoardCoordinates } from './BoardCoordinates'
@@ -44,6 +45,8 @@ const ALTERNATIVE_CHECK_MOVETIME_MS = 300
 const AUTO_ADVANCE_DELAY_MS = 1200
 // Per tab, so a reload resumes the session instead of drawing a new one.
 const SESSION_STORAGE_KEY = 'blitzr-drill-session'
+// Its own slot, so retrying a game doesn't drop an unfinished deck session.
+const RETRY_STORAGE_KEY = 'blitzr-drill-retry-session'
 
 const KIND_TONE: Record<DrillSourceType, Tone> = {
   deviation: 'blue',
@@ -98,9 +101,9 @@ function shuffle<T>(items: T[]): T[] {
   return result
 }
 
-function readStoredSession(): string | null {
+function readStoredSession(storageKey: string): string | null {
   try {
-    return sessionStorage.getItem(SESSION_STORAGE_KEY)
+    return sessionStorage.getItem(storageKey)
   } catch {
     return null
   }
@@ -129,18 +132,49 @@ const LAYOUT_CLASS = 'flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-
 export function DrillSession(props: Omit<Parameters<typeof DrillDeck>[0], 'resumed'>) {
   // undefined during SSR and hydration (no sessionStorage); rendering nothing
   // until it's read keeps the server's fresh deck from flashing first.
-  const raw = useSyncExternalStore(noSubscribe, readStoredSession, () => undefined)
+  const raw = useSyncExternalStore(
+    noSubscribe,
+    () => readStoredSession(props.retryGameId ? RETRY_STORAGE_KEY : SESSION_STORAGE_KEY),
+    () => undefined,
+  )
   // A blank board's space keeps the header in place until the session renders.
   if (raw === undefined)
     return (
       <div className={LAYOUT_CLASS}>
         <div className={`aspect-square ${BOARD_CLASS}`} />
         <div className={SIDEBAR_CLASS}>
-          <DrillFilters sourceType={props.sourceType} opening={props.opening} />
+          <SessionHeader {...props} />
         </div>
       </div>
     )
   return <DrillDeck {...props} resumed={parseStoredSession(raw, props.deckKey)} />
+}
+
+function SessionHeader({
+  retryGameId,
+  sourceType,
+  opening,
+}: {
+  retryGameId?: string
+  sourceType?: DrillSourceType
+  opening?: string
+}) {
+  if (!retryGameId) return <DrillFilters sourceType={sourceType} opening={opening} />
+  const t = getStrings().drillRetry
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h1 className="text-base font-semibold">{t.title}</h1>
+        <Link
+          href={`/games/${encodeURIComponent(retryGameId)}?view=summary`}
+          className={`text-sm ${LINK_CLASS}`}
+        >
+          {t.backToGame}
+        </Link>
+      </div>
+      <p className="text-xs text-zinc-600 dark:text-zinc-400">{t.note}</p>
+    </div>
+  )
 }
 
 function DrillDeck({
@@ -154,9 +188,11 @@ function DrillDeck({
   initialAutoAdvance,
   sourceType,
   opening,
+  retryGameId,
 }: {
   resumed: StoredSession | null
-  /** The active filters; a stored session only resumes under the same ones. */
+  /** The active filters, or the game and its analysis; a stored session only resumes under the
+   *  same ones. */
   deckKey: string
   prompts: DrillPrompt[]
   /** Opponents' avatars by game id, arriving after the cards. */
@@ -168,15 +204,20 @@ function DrillDeck({
   initialAutoAdvance: boolean
   sourceType?: DrillSourceType
   opening?: string
+  /** Retrying this game's mistakes: nothing is saved, so there's nothing to undo either. */
+  retryGameId?: string
 }) {
   // Built here, not passed from the page: a server-built element rendered in
   // several branches trips React's key warning.
-  const header = <DrillFilters sourceType={sourceType} opening={opening} />
+  const header = (
+    <SessionHeader retryGameId={retryGameId} sourceType={sourceType} opening={opening} />
+  )
   // Snapshotted from the first render: submitDrillAnswer revalidates /drill,
   // and fresh props would reshuffle the active session (or jump to the empty
   // state after the last card). The setter is only for "Shuffle and restart".
   const s = getStrings()
   const boardColors = useSettings()
+  const formatSan = useFormatSan()
   const [sessionPrompts, setSessionPrompts] = useState<SessionPrompt[]>(resumed?.prompts ?? prompts)
   const [sessionTotalCards] = useState(totalCards)
   const [sessionDueCount] = useState(resumed?.dueCount ?? dueCount)
@@ -242,11 +283,14 @@ function DrillDeck({
       dueCount: sessionDueCount,
     }
     try {
-      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(saved))
+      sessionStorage.setItem(
+        retryGameId ? RETRY_STORAGE_KEY : SESSION_STORAGE_KEY,
+        JSON.stringify(saved),
+      )
     } catch {
       // Storage full or blocked: the session just won't survive a reload.
     }
-  }, [deckKey, sessionPrompts, index, feedback, tally, sessionDueCount])
+  }, [deckKey, retryGameId, sessionPrompts, index, feedback, tally, sessionDueCount])
 
   // Undefined on the session-complete screen; keeps the hooks unconditional.
   const prompt = sessionPrompts[index] as SessionPrompt | undefined
@@ -262,9 +306,12 @@ function DrillDeck({
   )
   useMoveSound(committedFen ?? prompt?.fen ?? '')
 
-  // Answers during a replay still re-grade the cards for real.
+  // Answers during a replay still re-grade the cards for real. A game's mistakes stay in order.
   function handleRestart() {
-    setSessionPrompts((prev) => shuffle(prev.filter((p) => !p.retry)))
+    setSessionPrompts((prev) => {
+      const cards = prev.filter((p) => !p.retry)
+      return retryGameId ? cards : shuffle(cards)
+    })
     setIndex(0)
     setTally({ correct: 0, incorrect: 0 })
     setFeedback(null)
@@ -331,9 +378,11 @@ function DrillDeck({
       <div className="mx-auto flex w-full max-w-140 flex-col gap-3">
         {header}
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {sessionTotalCards === 0
-            ? s.drill.nothingToDrillYet
-            : s.drill.noCardsDue(filtered, sessionTotalCards)}
+          {retryGameId
+            ? s.drillRetry.noMistakes
+            : sessionTotalCards === 0
+              ? s.drill.nothingToDrillYet
+              : s.drill.noCardsDue(filtered, sessionTotalCards)}
         </p>
       </div>
     )
@@ -350,7 +399,7 @@ function DrillDeck({
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <button onClick={handleRestart} className={`w-fit ${buttonClass()}`}>
-            {s.drill.shuffleAndRestart}
+            {retryGameId ? s.drillRetry.restart : s.drill.shuffleAndRestart}
           </button>
           {moreDue > 0 && (
             // Plain <a>: a full reload is needed so the snapshotted session resets.
@@ -390,7 +439,7 @@ function DrillDeck({
     answeredRef.current = true
     if (activePrompt.correctMoves.includes(move.san)) {
       grade(move, 'correct')
-    } else if (activePrompt.evalBefore) {
+    } else if (activePrompt.evalBefore && move.san !== activePrompt.mistake?.san) {
       checkAlternative(move, activePrompt.evalBefore)
     } else {
       grade(move, 'incorrect')
@@ -434,6 +483,7 @@ function DrillDeck({
     setTally((t) =>
       correct ? { ...t, correct: t.correct + 1 } : { ...t, incorrect: t.incorrect + 1 },
     )
+    if (retryGameId) return
     const answer = {
       gameId: activePrompt.gameId,
       sourceType: activePrompt.sourceType,
@@ -575,8 +625,11 @@ function DrillDeck({
         {header}
         <div className="flex flex-col gap-1.5">
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {s.drill.cardOf(index + 1, sessionPrompts.length)}
-            {prompt.retry && ` · ${s.drill.retryNote}`}
+            {(retryGameId ? s.drillRetry.positionOf : s.drill.cardOf)(
+              index + 1,
+              sessionPrompts.length,
+            )}
+            {prompt.retry && ` · ${retryGameId ? s.drillRetry.again : s.drill.retryNote}`}
           </p>
           <div className="h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
             <div
@@ -600,26 +653,32 @@ function DrillDeck({
         {!feedback && <SideToMove color={prompt.color} />}
         <div className="flex flex-col items-start gap-1.5">
           <Badge
-            tone={KIND_TONE[prompt.sourceType]}
+            tone={prompt.mistake?.tier === 'mistake' ? 'amber' : KIND_TONE[prompt.sourceType]}
             title={
-              {
-                deviation: s.drillFilters.deviationsTitle,
-                blunder: s.drillFilters.blundersTitle,
-                punish: s.drillFilters.punishesTitle,
-                mate: s.drillFilters.matesTitle,
-              }[prompt.sourceType]
+              prompt.mistake
+                ? s.analysisPanel.moveQualityTitles[prompt.mistake.tier]
+                : {
+                    deviation: s.drillFilters.deviationsTitle,
+                    blunder: s.drillFilters.blundersTitle,
+                    punish: s.drillFilters.punishesTitle,
+                    mate: s.drillFilters.matesTitle,
+                  }[prompt.sourceType]
             }
           >
-            {s.drill.kinds[prompt.sourceType]}
+            {prompt.mistake
+              ? s.analysisPanel.moveQuality[prompt.mistake.tier]
+              : s.drill.kinds[prompt.sourceType]}
           </Badge>
           <p className="font-medium">
-            {prompt.sourceType === 'deviation'
-              ? s.drill.findPreparedMove
-              : prompt.sourceType === 'punish'
-                ? s.drill.findPunish
-                : prompt.sourceType === 'mate'
-                  ? s.drill.findMate
-                  : s.drill.findBestMove}
+            {prompt.mistake
+              ? s.drillRetry.played(formatSan(prompt.mistake.san))
+              : prompt.sourceType === 'deviation'
+                ? s.drill.findPreparedMove
+                : prompt.sourceType === 'punish'
+                  ? s.drill.findPunish
+                  : prompt.sourceType === 'mate'
+                    ? s.drill.findMate
+                    : s.drill.findBestMove}
           </p>
         </div>
 
@@ -660,7 +719,9 @@ function DrillDeck({
                 : feedback === 'alternative'
                   ? s.drill.alsoGood(prompt.correctMoves.join(` ${s.drill.or} `))
                   : feedback === 'helped'
-                    ? s.drill.correctWithHelp
+                    ? retryGameId
+                      ? s.drillRetry.correctWithHelp
+                      : s.drill.correctWithHelp
                     : s.drill.notQuite(prompt.correctMoves.join(` ${s.drill.or} `))}
             </p>
             {hangingReason && (
@@ -695,7 +756,7 @@ function DrillDeck({
               <button onClick={handleNext} disabled={undoing} className={`w-fit ${buttonClass()}`}>
                 {s.drill.next}
               </button>
-              {!prompt.retry && (
+              {!prompt.retry && !retryGameId && (
                 <button
                   onClick={handleUndo}
                   disabled={undoing}
@@ -729,7 +790,7 @@ function DrillDeck({
               }}
               className="accent-accent"
             />
-            {s.drill.autoAdvance}
+            {retryGameId ? s.drillRetry.next : s.drill.autoAdvance}
           </label>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-zinc-600 dark:text-zinc-400 pointer-coarse:hidden">
             <span className="flex items-center gap-1">
@@ -741,10 +802,12 @@ function DrillDeck({
               <kbd className={KBD_CLASS}>H</kbd>
               {s.drill.hint}
             </span>
-            <span className="flex items-center gap-1">
-              <kbd className={KBD_CLASS}>U</kbd>
-              {s.drill.undo}
-            </span>
+            {!retryGameId && (
+              <span className="flex items-center gap-1">
+                <kbd className={KBD_CLASS}>U</kbd>
+                {s.drill.undo}
+              </span>
+            )}
           </p>
         </div>
       </div>

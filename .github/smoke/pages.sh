@@ -58,6 +58,8 @@ check_absent /blunders 'By time left'
 check '/games/smoke-thrown/play?ply=2' 'value="1800" selected=""'
 check '/repertoire?mode=quiz' 'Line 1 of 1, from memory'
 check /drill smoke-black
+check '/drill?game=smoke' 'Retry your mistakes'
+check '/drill?game=smoke-practice' 'Only your own games can be retried'
 check /today '% accuracy'
 check /learn/sicilian-defense 'Sicilian Defense'
 check /learn/king-and-rook-vs-king 'King and Rook vs. King'

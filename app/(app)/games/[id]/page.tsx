@@ -171,6 +171,7 @@ export default async function GamePage({
                       ecoName={game.ecoName}
                       myResult={game.myResult}
                       finalResults={{ white: game.whiteResult, black: game.blackResult }}
+                      retryGameId={game.practiceOf ? undefined : game.id}
                     />
                   ),
                 }
