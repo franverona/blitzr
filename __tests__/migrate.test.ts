@@ -3,7 +3,7 @@ import os from 'os'
 import path from 'path'
 import Database from 'better-sqlite3'
 import { Kysely, SqliteDialect, sql } from 'kysely'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import type { DbSchema } from '@/lib/db/types'
 import { onLibsql, testDb, testRawDb } from './helpers/testDb'
 
@@ -39,6 +39,17 @@ describe('ensureSchema on an empty database', () => {
     // On libSQL, VACUUM INTO would be refused: Turso's point-in-time restore stands in.
     const { backupDatabase } = await import('@/lib/db/sqlite/backup')
     await expect(backupDatabase(db, 'pre-migration')).resolves.toBeUndefined()
+  })
+})
+
+describe('analysis heads', () => {
+  it('are read from an index alone, never from the evals', async () => {
+    const raw = await testRawDb()
+    await (
+      await freshEnsureSchema()
+    )(raw.db)
+    const plan = await raw.all('EXPLAIN QUERY PLAN SELECT game_id, analyzed_at FROM game_analysis')
+    expect(plan.map((row) => row.detail).join()).toContain('COVERING INDEX game_analysis_heads_idx')
   })
 })
 
@@ -199,6 +210,53 @@ describe('ensureSchema upgrades', () => {
       { run_id: 1, square: 'e4', color: 'white' },
       { run_id: 2, square: 'd6', color: 'black' },
     ])
+  })
+})
+
+describe('ensureSchema on a remote database', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.doUnmock('@/lib/db/sqlite/libsql')
+  })
+
+  // Coach games are retagged on every run, so a leftover one shows the migrations were skipped.
+  async function runsMigrations(raw: Awaited<ReturnType<typeof testRawDb>>, hash: string) {
+    await raw.exec("UPDATE games SET time_class = 'daily'")
+    vi.stubEnv('BLITZR_MIGRATIONS_HASH', hash)
+    const ensureSchema = await freshEnsureSchema()
+    await ensureSchema(raw.db)
+    const [game] = await raw.all('SELECT time_class FROM games')
+    return game.time_class === 'coach'
+  }
+
+  async function seeded() {
+    const raw = await testRawDb()
+    await (
+      await freshEnsureSchema()
+    )(raw.db)
+    await raw.exec(`
+      INSERT INTO games (id, url, pgn, initial_fen, time_control, time_class, rules, rated, end_time,
+        white_username, white_result, black_username, black_result, my_color, my_result, archive_ym,
+        created_at)
+      VALUES ('g1', '', '[Event "Play vs Coach"]', '', '-', 'daily', 'chess', 0, 1,
+        'me', 'win', 'coach', 'resigned', 'white', 'win', '2026-01', 'x')
+    `)
+    return raw
+  }
+
+  it('runs the migrations once per version of them', async () => {
+    const raw = await seeded()
+    vi.doMock('@/lib/db/sqlite/libsql', () => ({ isRemoteDb: () => true }))
+    expect(await runsMigrations(raw, 'a')).toBe(true)
+    expect(await runsMigrations(raw, 'a')).toBe(false)
+    expect(await runsMigrations(raw, 'b')).toBe(true)
+  })
+
+  it('always runs them on a local database', async () => {
+    const raw = await seeded()
+    vi.doMock('@/lib/db/sqlite/libsql', () => ({ isRemoteDb: () => false }))
+    expect(await runsMigrations(raw, 'a')).toBe(true)
+    expect(await runsMigrations(raw, 'a')).toBe(true)
   })
 })
 

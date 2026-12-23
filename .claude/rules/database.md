@@ -21,7 +21,9 @@ paths:
 - `getRepository()` keeps its instance on `globalThis` but replaces one from an older class, so hot
   reloads of the repository take effect.
 - **Migrations** run idempotently in `ensureSchema()` (`lib/db/sqlite/migrate.ts`) — no version
-  table. New columns go through `alter()` after a `PRAGMA table_info` check; it backs up the
+  table. On libSQL, where each statement is a round trip on every cold start, they're skipped while
+  `app_state.migrations_hash` matches this build's `BLITZR_MIGRATIONS_HASH`, `migrate.ts`'s own hash
+  (`next.config.ts`): nothing to bump, but keep every migration in that file. New columns go through `alter()` after a `PRAGMA table_info` check; it backs up the
   database first (once per server process), except on libSQL (`isRemoteDb()`), where `VACUUM INTO`
   is refused and Turso's 24-hour point-in-time restore stands in: **before merging a schema
   change, run `pnpm backup:hosted` by hand** (hosted, the migration runs on the first request after
@@ -45,7 +47,7 @@ paths:
   `analysis_summaries` (`lib/analysisSummary.ts`: own accuracy, mistakes, blunders and drill
   candidate plies per analysis) and `game_material` (`piecesReached()`) are tables, filled lazily
   on read in `app/actions.ts` (`cachedAnalysisSummaries()`, `withEndgameGamesMemo()`), never by a
-  write path. A summary is used only while its `analyzedAt`, move count, color and version match;
+  write path, and stored per chunk of 100, so a fill cut short by a timeout keeps its work. A summary is used only while its `analyzedAt`, move count, color and version match;
   a stale one is recomputed from just its analysis. **Bump `ANALYSIS_SUMMARY_VERSION` or
   `PIECES_REACHED_VERSION`** when what they store changes meaning. Lists read summaries; only the
   evals a page shows are fetched (`getGameAnalyses(ids)`): the drill session's cards, Today's week

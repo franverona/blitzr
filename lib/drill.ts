@@ -1,7 +1,7 @@
 import { findBlunders, moveWinDrop, whiteToMove } from './analysis'
 import { classifyMoveQuality } from './moveQuality'
 export { whiteToMove }
-import { formatDate } from './dates'
+import { addDays, formatDate, localDay, startOfDay } from './dates'
 import { getStrings } from './i18n/strings'
 import { moveBetween } from './legalMoves'
 import { buildPositions } from './positions'
@@ -172,7 +172,7 @@ export function buildDrillPrompt(
   analysesByGameId: Map<string, GameAnalysis>,
 ): DrillPrompt | null {
   if (!game.movesSan) return null
-  const positions = buildPositions(game.initialFen, game.movesSan)
+  const positions = buildPositions(game.initialFen, game.movesSan.slice(0, card.ply - 1))
   const fen = positions[card.ply - 1]
   if (!fen) return null
 
@@ -354,11 +354,9 @@ export function scheduleReview(
 
   // Due from the start of that local day, so a card missed in the evening is in the
   // next morning's session ("tomorrow") rather than 24 hours later.
-  const due = new Date(now)
-  due.setDate(due.getDate() + intervalDays)
-  due.setHours(0, 0, 0, 0)
+  const due = startOfDay(addDays(localDay(now), intervalDays))
   return {
-    dueAt: due.toISOString(),
+    dueAt: new Date(due).toISOString(),
     intervalDays,
     easeFactor,
     repetitions,

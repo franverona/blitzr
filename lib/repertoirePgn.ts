@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js'
+import { localDay } from './dates'
 import { buildRepertoireIndex } from './repertoire'
 import type { RepertoireColor, RepertoireNode } from './types'
 
@@ -65,11 +66,10 @@ export function repertoirePgn(
   writeLine(null, 0, true)
   if (tokens.length === 0) return null
 
-  const pad = (n: number) => String(n).padStart(2, '0')
   const headers: [string, string][] = [
     ['Event', event],
     ['Site', 'Blitzr'],
-    ['Date', `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())}`],
+    ['Date', localDay(date).replaceAll('-', '.')],
     ['Round', '-'],
     ['White', '?'],
     ['Black', '?'],

@@ -10,6 +10,7 @@ import { cache } from 'react'
 import { buildAccuracyTrend, recentAccuracy } from '@/lib/accuracyTrend'
 import { buildBlunderStats, type BlunderFactsMemo } from '@/lib/blunders'
 import { ChesscomApiError } from '@/lib/chesscom/client'
+import { logSlow } from '@/lib/timing'
 import { avatarAccount, fetchAccountAvatar } from '@/lib/gameAvatars'
 import { LichessApiError } from '@/lib/lichess/client'
 import { endOfDaySeconds, formatDate, startOfDaySeconds } from '@/lib/dates'
@@ -79,7 +80,13 @@ import {
 } from '@/lib/puzzlePoints'
 import { OPENING_LESSONS, countGamesReachingLine, getOpeningLesson } from '@/lib/openingTheory'
 import { ENDGAME_LESSONS, getEndgameLesson } from '@/lib/endgameTheory'
-import { findGamesReachingMaterial, PIECES_REACHED_VERSION } from '@/lib/endgameGames'
+import {
+  findGamesReachingMaterial,
+  materialMemoKey,
+  mayReachMaterial,
+  piecesReached,
+  PIECES_REACHED_VERSION,
+} from '@/lib/endgameGames'
 import { POSITION_LESSONS, getPositionLesson } from '@/lib/positionTheory'
 import {
   buildPositions,
@@ -199,6 +206,8 @@ const cachedStandardStartGames = cache(async () =>
   (await cachedListAllGames()).filter((g) => g.isMine && startsFromStandardPosition(g)),
 )
 
+const SUMMARY_FILL_CHUNK_SIZE = 100
+
 /**
  * Each analyzed standard game's `AnalysisSummary`, so lists never download every `evals`
  * (#568). Stored ones still matching their analysis are used; the rest are computed from just
@@ -222,8 +231,11 @@ const cachedAnalysisSummaries = cache(async (): Promise<Map<string, AnalysisSumm
     if (summary && isSummaryFresh(summary, game, at)) summaries.set(game.id, summary)
     else stale.set(game.id, game)
   }
-  if (stale.size > 0) {
-    const computed = (await repo.getGameAnalyses([...stale.keys()])).map((analysis) =>
+  // Stored per chunk, so a cold fill cut short by a timeout keeps what it did.
+  const staleIds = [...stale.keys()]
+  for (let i = 0; i < staleIds.length; i += SUMMARY_FILL_CHUNK_SIZE) {
+    const analyses = await repo.getGameAnalyses(staleIds.slice(i, i + SUMMARY_FILL_CHUNK_SIZE))
+    const computed = analyses.map((analysis) =>
       summarizeAnalysis(stale.get(analysis.gameId)!, analysis),
     )
     for (const summary of computed) summaries.set(summary.gameId, summary)
@@ -301,9 +313,15 @@ export async function getLessonGameStats(moves: string[]): Promise<LessonGameSta
 const endgameGamesMemo = new Map<string, Map<string, number>>()
 let endgameGamesMemoSeeded: Promise<void> | null = null
 
-/** Runs `compute` over `endgameGamesMemo`, seeded once per server from storage, and stores the
- *  entries it adds. A storage error only logs: the memo works without it. */
+const MATERIAL_FILL_CHUNK_SIZE = 100
+
+/** Runs `compute` over `endgameGamesMemo`, seeded once per server from storage. First replays
+ *  the `games` that could reach any of `fens`' pieces and aren't in it yet, storing each chunk as
+ *  it goes, so a cold fill cut short by a timeout keeps what it did. A storage error only logs:
+ *  the memo works without it. */
 async function withEndgameGamesMemo<T>(
+  games: Game[],
+  fens: string[],
   compute: (memo: Map<string, Map<string, number>>) => T,
 ): Promise<T> {
   const repo = getRepository()
@@ -317,22 +335,20 @@ async function withEndgameGamesMemo<T>(
       endgameGamesMemoSeeded = null
     })
   await endgameGamesMemoSeeded
-  const before = new Set(endgameGamesMemo.keys())
-  const result = compute(endgameGamesMemo)
-  const added = [...endgameGamesMemo].filter(([key]) => !before.has(key))
-  if (added.length > 0) {
-    await repo
-      .upsertGameMaterial(
-        PIECES_REACHED_VERSION,
-        added.map(([key, reached]) => {
-          // `${id}:${moves}`, and an id can hold a colon itself.
-          const split = key.lastIndexOf(':')
-          return { gameId: key.slice(0, split), movesCount: Number(key.slice(split + 1)), reached }
-        }),
-      )
-      .catch((err) => console.error(err))
+  const missing = games.filter(
+    (game) =>
+      !endgameGamesMemo.has(materialMemoKey(game)) &&
+      fens.some((fen) => mayReachMaterial(game, fen)),
+  )
+  for (let i = 0; i < missing.length; i += MATERIAL_FILL_CHUNK_SIZE) {
+    const rows = missing.slice(i, i + MATERIAL_FILL_CHUNK_SIZE).map((game) => {
+      const reached = piecesReached(game)
+      endgameGamesMemo.set(materialMemoKey(game), reached)
+      return { gameId: game.id, movesCount: game.movesSan!.length, reached }
+    })
+    await repo.upsertGameMaterial(PIECES_REACHED_VERSION, rows).catch((err) => console.error(err))
   }
-  return result
+  return compute(endgameGamesMemo)
 }
 
 // Each game's blunder reasons, phases and positions, keyed by its analysis; see BlunderFactsMemo.
@@ -344,7 +360,9 @@ export async function getLessonEndgameGames(slug: string): Promise<LessonEndgame
     typeof slug === 'string' ? (getEndgameLesson(slug) ?? getPositionLesson(slug)) : undefined
   if (!lesson) return null
   const games = await cachedMyStandardGames()
-  return withEndgameGamesMemo((memo) => findGamesReachingMaterial(games, lesson.initialFen, memo))
+  return withEndgameGamesMemo(games, [lesson.initialFen], (memo) =>
+    findGamesReachingMaterial(games, lesson.initialFen, memo),
+  )
 }
 
 export async function getBlunderStats(filters?: {
@@ -416,10 +434,13 @@ export async function syncArchiveMonth(
   if (!isArchiveKey(archiveYm)) return { ok: false, error: getStrings().sync.failed }
   try {
     const gamesUpserted = await syncArchive(archiveYm)
-    // Per month, so a first sync fills the list as it goes.
-    revalidatePath('/games')
-    revalidatePath('/openings')
-    revalidatePath('/today')
+    // Per month, so a first sync fills the list as it goes. Only with new games: revalidating
+    // re-renders the open page, slow on /today and /drill.
+    if (gamesUpserted > 0) {
+      revalidatePath('/games')
+      revalidatePath('/openings')
+      revalidatePath('/today')
+    }
     return { ok: true, gamesUpserted }
   } catch (err) {
     return syncError(err)
@@ -1236,6 +1257,7 @@ function accuracyById(games: Game[], analyses: GameAnalysis[]): Record<string, G
 /** Adds new drill candidates and prunes stale cards; every deck read goes through it. */
 async function reconcileDrillCards() {
   const repo = getRepository()
+  const loadStart = performance.now()
   const [games, standardStartGames, whiteNodes, blackNodes, summaries, existingCards] =
     await Promise.all([
       cachedMyStandardGames(),
@@ -1246,6 +1268,9 @@ async function reconcileDrillCards() {
       repo.listDrillCards(),
     ])
 
+  logSlow('drill deck: load', loadStart)
+
+  const buildStart = performance.now()
   const gamesById = new Map(games.map((g) => [g.id, g]))
   const repertoireByColor = new Map<RepertoireColor, RepertoireNode[]>([
     ['white', whiteNodes],
@@ -1258,11 +1283,14 @@ async function reconcileDrillCards() {
   ]
   const now = new Date()
   const { live: liveCards, stale, added } = reconcileDrillDeck(existingCards, candidates, now)
+  logSlow('drill deck: build', buildStart)
 
+  const writeStart = performance.now()
   await Promise.all([
     ...(stale.length > 0 ? [repo.deleteDrillCards(stale)] : []),
     ...added.map((c) => repo.upsertDrillCard(c)),
   ])
+  logSlow('drill deck: write', writeStart, `${added.length} added, ${stale.length} stale`)
 
   return { liveCards, gamesById, repertoireByColor, now }
 }
@@ -1276,11 +1304,14 @@ export async function getDrillDeck(filters?: {
   opening?: string
 }): Promise<{
   prompts: DrillPrompt[]
+  /** By game id. A promise, so the cards never wait for Chess.com. */
+  avatars: Promise<Record<string, string | null>>
   totalCards: number
   dueCount: number
 }> {
   const { liveCards, gamesById, repertoireByColor, now } = await reconcileDrillCards()
 
+  const promptsStart = performance.now()
   const familyLabels = await cachedFamilyLabels()
   const openingOf = (gameId: string) => {
     const game = gamesById.get(gameId)
@@ -1291,28 +1322,30 @@ export async function getDrillDeck(filters?: {
   const sessionCards = selectSessionCards(filteredDue, sessionSize)
   const analysesByGameId = await analysesByGameIdOf(sessionCards.map((c) => c.gameId))
 
-  const rawPrompts = sessionCards
+  const prompts = sessionCards
     .map((card) => {
       const game = gamesById.get(card.gameId)
       return game ? buildDrillPrompt(card, game, repertoireByColor, analysesByGameId) : null
     })
     .filter((p): p is DrillPrompt => p !== null)
+  logSlow('drill: prompts', promptsStart)
 
   // Fetched once per opponent; buildDrillPrompt() stays pure.
-  const avatars = new Map<string, Promise<string | null>>()
-  const prompts = await Promise.all(
-    rawPrompts.map(async (p) => {
-      const game = gamesById.get(p.gameId)!
+  const fetches = new Map<string, Promise<string | null>>()
+  const avatars = Promise.all(
+    prompts.map(async ({ gameId }) => {
+      const game = gamesById.get(gameId)!
       const account = avatarAccount(game, game.myColor === 'white' ? 'black' : 'white')
-      if (!account) return { ...p, opponentAvatarUrl: null }
+      if (!account) return [gameId, null] as const
       const key = `${account.bot}:${account.username.toLowerCase()}`
-      if (!avatars.has(key)) avatars.set(key, fetchAccountAvatar(account))
-      return { ...p, opponentAvatarUrl: await avatars.get(key)! }
+      if (!fetches.has(key)) fetches.set(key, fetchAccountAvatar(account))
+      return [gameId, await fetches.get(key)!] as const
     }),
-  )
+  ).then((entries) => Object.fromEntries(entries))
 
   return {
     prompts,
+    avatars,
     totalCards: liveCards.length,
     dueCount: filteredDue.length,
   }
@@ -1439,6 +1472,7 @@ export async function getTodaySummary(): Promise<{
   syncIsFresh: boolean
 }> {
   const repo = getRepository()
+  const loadStart = performance.now()
   const [
     allGames,
     { liveCards, gamesById, repertoireByColor, now },
@@ -1467,6 +1501,9 @@ export async function getTodaySummary(): Promise<{
     repo.listSymbolRuns(),
   ])
 
+  logSlow('today: load', loadStart)
+
+  const analysesStart = performance.now()
   const due = dueDrillCards(liveCards, now, undefined, () => undefined)
   const newestFirst = [...games].sort((a, b) => b.endTime - a.endTime)
   const since = now.getTime() / 1000 - 7 * 24 * 60 * 60
@@ -1476,7 +1513,9 @@ export async function getTodaySummary(): Promise<{
     analysesByGameIdOf([...recentGames, ...newestFirst.slice(0, 1)].map((g) => g.id)),
     getGameAccuracyById(),
   ])
+  logSlow('today: analyses', analysesStart)
 
+  const statsStart = performance.now()
   const familyLabels = await cachedFamilyLabels()
   const recentStats = buildBlunderStats(
     recentGames,
@@ -1487,21 +1526,30 @@ export async function getTodaySummary(): Promise<{
   )
   const worstOpening = recentStats.byOpening[0]
   const worst = recentStats.worst[0]
+  logSlow('today: blunder stats', statsStart)
+
+  const lessonsStart = performance.now()
   const lessonProgress = await repo.listLessonProgress()
   const suggested = suggestLesson(
     standardStartGames.filter((g) => g.endTime >= since),
     OPENING_LESSONS.filter((lesson) => !isLessonDone(lessonProgress[lesson.slug], false)),
   )
   // From every own game, not just this week's: endgames are rarer than openings.
+  const materialLessons = [...ENDGAME_LESSONS, ...POSITION_LESSONS]
   const suggestedEndgame = suggestEndgameLesson(
-    await withEndgameGamesMemo((memo) =>
-      [...ENDGAME_LESSONS, ...POSITION_LESSONS].map((lesson) => ({
-        lesson,
-        games: findGamesReachingMaterial(games, lesson.initialFen, memo).games,
-      })),
+    await withEndgameGamesMemo(
+      games,
+      materialLessons.map((lesson) => lesson.initialFen),
+      (memo) =>
+        materialLessons.map((lesson) => ({
+          lesson,
+          games: findGamesReachingMaterial(games, lesson.initialFen, memo).games,
+        })),
     ),
     lessonProgress,
   )
+  logSlow('today: lessons', lessonsStart)
+
   const weakSpot = worstOpening
     ? {
         opening: worstOpening.label,

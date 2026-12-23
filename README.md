@@ -62,6 +62,9 @@ any way that implies endorsement.
   from runs finished since it was added), resettable there or in Settings → Data. A game's
   **Symbols quiz** link runs a set on that game's positions only (capped to what it has, no
   streaks, not saved to stats)
+- **Screen stays on** while you're on a puzzle, Board vision, Symbols or a game against
+  Stockfish, so a phone doesn't lock while you think (needs HTTPS or
+  localhost, and a browser with the Screen Wake Lock API)
 - **Today**: what's due, what's unanalyzed, how last week went, and when you last trained board
   vision and symbols, with your best in the mode you play most of each
 - **Settings**: theme, board colors, piece set, coordinates, notation, sounds, auto-play speed,
@@ -226,7 +229,10 @@ both free and both blocking rather than billing past a limit.
   - `TURSO_DATABASE_URL`, and `TURSO_AUTH_TOKEN` (a read-write token, kept only here);
   - `BLITZR_ALLOWED_HOSTS`: your domain (e.g. `blitzr.example.com`);
   - `BLITZR_AUTH_PASSWORD_HASH` and `BLITZR_SESSION_SECRET` (see Security under Good to know);
-  - `NEXT_PUBLIC_LOCALE` and `BLITZR_AUTO_SYNC_MINUTES`, if you set them locally.
+  - `NEXT_PUBLIC_LOCALE` and `BLITZR_AUTO_SYNC_MINUTES`, if you set them locally;
+  - `BLITZR_TIME_ZONE`: your IANA time zone (e.g. `Europe/Madrid`). Vercel runs in UTC, so without
+    it every day (drill due dates, the streak, date filters, dates shown) starts at UTC midnight.
+    It's read at build time: redeploy after changing it. Locally, unset, the machine's zone is used.
 - **Domain**: add it to the project, then a CNAME to the target Vercel shows at your DNS provider.
 - **Deploys** come from Vercel's Git integration. `vercel.json`'s `git.deploymentEnabled` lets only
   the production branch deploy, so pull requests and Dependabot branches never build. The build
@@ -245,10 +251,13 @@ both free and both blocking rather than billing past a limit.
   and Lichess puzzles only).
 - **Free-plan budget**: Vercel's limit to watch is Active CPU (4 hours a month). All-time
   `/blunders` is the heaviest page; its usage shows on the project's Usage tab.
+- **Slow pages**: database queries and page steps over 100 ms are logged as `[slow] …` in the
+  project's runtime logs (the SQL, never your data).
 - **Stored per-game facts**: each analysis's accuracy and drill moves, and the pieces each game
   reached, are kept in two tables (`analysis_summaries`, `game_material`), so lists don't download
   every analysis or replay every game. They fill themselves on first use, and refill whenever what
   they're computed from changes; the first visit after adding them takes a few seconds longer.
+  They're stored in chunks, so a first fill cut short by Vercel's timeout resumes where it stopped.
 
 ## Scripts
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { applyPoints, cumulativePointsByDay, FAIL_POINTS, solvePoints } from '../lib/puzzlePoints'
 
 describe('solvePoints', () => {
@@ -26,7 +26,10 @@ describe('cumulativePointsByDay', () => {
     expect(cumulativePointsByDay([])).toEqual([])
   })
 
+  afterEach(() => vi.unstubAllEnvs())
+
   it('keeps the running total at the end of each day', () => {
+    vi.stubEnv('BLITZR_TIME_ZONE', 'UTC')
     expect(
       cumulativePointsByDay([
         { delta: 20, createdAt: '2026-12-01T10:00:00.000Z' },
@@ -37,6 +40,19 @@ describe('cumulativePointsByDay', () => {
     ).toEqual([
       { total: 45, createdAt: '2026-12-01T12:00:00.000Z' },
       { total: 40, createdAt: '2026-12-03T12:00:00.000Z' },
+    ])
+  })
+
+  it("splits days at BLITZR_TIME_ZONE's midnight", () => {
+    vi.stubEnv('BLITZR_TIME_ZONE', 'Europe/Madrid')
+    expect(
+      cumulativePointsByDay([
+        { delta: 20, createdAt: '2026-12-01T22:30:00.000Z' },
+        { delta: 10, createdAt: '2026-12-01T23:30:00.000Z' },
+      ]),
+    ).toEqual([
+      { total: 20, createdAt: '2026-12-01T22:30:00.000Z' },
+      { total: 30, createdAt: '2026-12-01T23:30:00.000Z' },
     ])
   })
 

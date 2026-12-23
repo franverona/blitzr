@@ -2,7 +2,7 @@
 
 import { useRef } from 'react'
 import { getStrings } from '@/lib/i18n/strings'
-import { Dialog } from './Dialog'
+import { Dialog, useCloseAtMd } from './Dialog'
 import { IconButton } from './IconButton'
 
 /** Phones: ⓘ opening the game's details (meta, note, actions) in a bottom sheet. */
@@ -17,6 +17,7 @@ export function GameInfoButton({
   children: React.ReactNode
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  useCloseAtMd(dialogRef)
   const s = getStrings()
   const label = hasNote ? `${s.gamePage.info} · ${s.gamePage.hasNote}` : s.gamePage.info
   return (

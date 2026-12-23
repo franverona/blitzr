@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   findGamesReachingMaterial,
   materialKey,
+  materialMemoKey,
+  mayReachMaterial,
   piecesReached,
   plyReachingMaterial,
 } from '@/lib/endgameGames'
@@ -89,6 +91,26 @@ describe('plyReachingMaterial', () => {
 
   it('returns null for a game without moves', () => {
     expect(plyReachingMaterial(makeGame({ movesSan: null }), ROOK_PAWN_VS_ROOK)).toBeNull()
+  })
+})
+
+describe('mayReachMaterial', () => {
+  it('rules out a game that ended with more pieces, unless it promoted', () => {
+    expect(mayReachMaterial(makeGame({ finalFen: START }), ROOK_PAWN_VS_ROOK)).toBe(false)
+    const promoted = makeGame({ finalFen: START, movesSan: ['Rxa8', 'e5', 'e6', 'e7', 'e8=Q'] })
+    expect(mayReachMaterial(promoted, ROOK_PAWN_VS_ROOK)).toBe(true)
+  })
+
+  it('keeps a game with no final position, and drops one without moves', () => {
+    expect(mayReachMaterial(makeGame({}), ROOK_PAWN_VS_ROOK)).toBe(true)
+    expect(mayReachMaterial(makeGame({ movesSan: null }), ROOK_PAWN_VS_ROOK)).toBe(false)
+  })
+})
+
+describe('materialMemoKey', () => {
+  it('changes with the number of moves', () => {
+    expect(materialMemoKey(makeGame({ id: 'g' }))).toBe('g:3')
+    expect(materialMemoKey(makeGame({ id: 'g', movesSan: ['Rxa8'] }))).toBe('g:1')
   })
 })
 

@@ -482,6 +482,22 @@ describe('scheduleReview', () => {
     )
     expect(known.dueAt).toBe(new Date(2024, 0, 16).toISOString())
   })
+
+  it("lands on BLITZR_TIME_ZONE's midnight when set", () => {
+    vi.stubEnv('BLITZR_TIME_ZONE', 'Europe/Madrid')
+    try {
+      // 00:30 on the 11th in Madrid, still the 10th in UTC.
+      const lateNight = new Date(Date.UTC(2024, 0, 10, 23, 30))
+      const missed = scheduleReview(
+        { intervalDays: 6, easeFactor: 2.5, repetitions: 2 },
+        false,
+        lateNight,
+      )
+      expect(missed.dueAt).toBe('2024-01-11T23:00:00.000Z')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 })
 
 function makeCard(overrides: Partial<DrillCard>): DrillCard {

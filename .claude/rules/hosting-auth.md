@@ -6,6 +6,8 @@ paths:
   - app/login/**
   - vercel.json
   - .github/workflows/post-deploy.yml
+  - lib/dates.ts
+  - next.config.ts
 ---
 
 # Hosting, login and request checks
@@ -32,5 +34,12 @@ Setup (Vercel project, Turso, env vars, domain) is in README "Hosting".
   `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin` on every path.
 - **CSP** is set per request in `proxy.ts`; scripts need its nonce. A new external sound, script or
   font needs adding there; images already allow any `https:`.
+- **Slow steps:** hosted, `logSlow()` (`lib/timing.ts`) logs queries (SQL, never its parameters) and
+  `/today` and `/drill` steps over 100 ms as `[slow] …`, in Vercel's runtime logs.
+- **Time zone:** every local day and shown date goes through `lib/dates.ts` (`localDay()`,
+  `startOfDay()`, `formatDate()`, `daysAgo()`...), in `BLITZR_TIME_ZONE` or, unset, the runtime's
+  zone. Hosted that's UTC, hence the variable. `next.config.ts` validates it and inlines it, so
+  client components format dates on hydration as the server did. Never read a `Date`'s local
+  getters (`getDate()`, `setHours()`) for a day or a shown time.
 - `app/layout.tsx` holds only `<html>`/`<body>`, fonts and the theme; the app shell is
   `app/(app)/layout.tsx`, over every page but `/login`.

@@ -18,10 +18,45 @@ export function materialKey(fen: string): { w: string; b: string } {
   }
 }
 
+/** `materialKey()` with each side's number of every `PIECE_ORDER` piece. */
+interface Material {
+  w: string
+  b: string
+  wCounts: number[]
+  bCounts: number[]
+}
+
+function material(fen: string): Material {
+  const { w, b } = materialKey(fen)
+  const counts = (pieces: string) => [...PIECE_ORDER].map((piece) => pieces.split(piece).length - 1)
+  return { w, b, wCounts: counts(w), bCounts: counts(b) }
+}
+
+// Today checks every game against every lesson, so neither side is parsed more than once.
+const lessonMaterials = new Map<string, Material>()
+function lessonMaterial(fen: string): Material {
+  let found = lessonMaterials.get(fen)
+  if (!found) lessonMaterials.set(fen, (found = material(fen)))
+  return found
+}
+
+/** What each game ended with; null if it can't rule anything out (a promotion, no final FEN). */
+const endMaterials = new WeakMap<Game, Material | null>()
+function endMaterial(game: Game): Material | null {
+  let found = endMaterials.get(game)
+  if (found === undefined) {
+    found =
+      !game.finalFen || game.movesSan?.some((san) => san.includes('='))
+        ? null
+        : material(game.finalFen)
+    endMaterials.set(game, found)
+  }
+  return found
+}
+
 /** No more of any piece in `have` than in `limit`. */
-function fitsWithin(have: string, limit: string): boolean {
-  const count = (pieces: string, piece: string) => pieces.split(piece).length - 1
-  return [...PIECE_ORDER].every((piece) => count(have, piece) <= count(limit, piece))
+function fitsWithin(have: number[], limit: number[]): boolean {
+  return have.every((count, i) => count <= limit[i])
 }
 
 /** Bump when `piecesReached()` changes what it returns, so stored results (`game_material`)
@@ -49,6 +84,27 @@ export function piecesReached(game: Game): Map<string, number> {
   return reached
 }
 
+/** A game's key in a `piecesReached()` memo. The moves' count too: a refreshed Lichess game can
+ *  have more of them. */
+export function materialMemoKey(game: Game): string {
+  return `${game.id}:${game.movesSan?.length ?? 0}`
+}
+
+/** Whether `game` could have had `fen`'s pieces, without replaying it: replaying is slow
+ *  (chess.js parses each SAN). */
+export function mayReachMaterial(game: Game, fen: string): boolean {
+  if (!game.movesSan) return false
+  // Without a promotion, pieces are only ever lost, so a game that ended with more of any piece
+  // than the lesson never had its pieces.
+  const end = endMaterial(game)
+  if (!end) return true
+  const target = lessonMaterial(fen)
+  return (
+    (fitsWithin(end.wCounts, target.wCounts) && fitsWithin(end.bCounts, target.bCounts)) ||
+    (fitsWithin(end.wCounts, target.bCounts) && fitsWithin(end.bCounts, target.wCounts))
+  )
+}
+
 /** The first ply at which `game` had the same pieces as `fen`, with either color on either side;
  *  null if it never did. `memo` keeps each game's `piecesReached()` across calls. */
 export function plyReachingMaterial(
@@ -56,21 +112,9 @@ export function plyReachingMaterial(
   fen: string,
   memo: Map<string, Map<string, number>> = new Map(),
 ): number | null {
-  if (!game.movesSan) return null
-  const target = materialKey(fen)
-
-  // Replaying is slow (chess.js parses each SAN). Without a promotion, pieces are only ever
-  // lost, so a game that ended with more of any piece than the lesson never had its pieces.
-  if (game.finalFen && !game.movesSan.some((san) => san.includes('='))) {
-    const end = materialKey(game.finalFen)
-    const possible =
-      (fitsWithin(end.w, target.w) && fitsWithin(end.b, target.b)) ||
-      (fitsWithin(end.w, target.b) && fitsWithin(end.b, target.w))
-    if (!possible) return null
-  }
-
-  // The moves' count too: a refreshed Lichess game can have more of them.
-  const key = `${game.id}:${game.movesSan.length}`
+  if (!mayReachMaterial(game, fen)) return null
+  const target = lessonMaterial(fen)
+  const key = materialMemoKey(game)
   let reached = memo.get(key)
   if (!reached) {
     reached = piecesReached(game)
