@@ -131,3 +131,16 @@ export function practiceRecords(games: Game[]): PracticeRecord[] {
   }
   return [...byPly.values()].sort((a, b) => a.ply - b.ply)
 }
+
+export type PracticeTally = Pick<PracticeRecord, 'won' | 'drawn' | 'lost'>
+
+/** Every start position's results added up. */
+export function practiceTotal(records: PracticeRecord[]): PracticeTally {
+  const total = { won: 0, drawn: 0, lost: 0 }
+  for (const { won, drawn, lost } of records) {
+    total.won += won
+    total.drawn += drawn
+    total.lost += lost
+  }
+  return total
+}

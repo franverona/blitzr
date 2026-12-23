@@ -101,6 +101,14 @@ export default async function VisionStatsPage() {
                               stats={m}
                               label={t.stats.heatmapLabel(name, t.viewFrom(m.color))}
                             />
+                            {mode !== 'color' && (
+                              <Link
+                                href={`/vision?mode=weak&answer=${answer}&side=${m.color}`}
+                                className={`w-fit text-sm ${LINK_CLASS}`}
+                              >
+                                {t.stats.practiseWeak}
+                              </Link>
+                            )}
                           </div>
                         ))}
                       </div>

@@ -25,6 +25,7 @@ import {
   VISION_TIME_MODES,
   answersFor,
   isGameMode,
+  isSquareMode,
   matchesPrompt,
   movePrompt,
   parseSquareInput,
@@ -40,8 +41,16 @@ import {
   type PiecePrompt,
   type SquareColor,
   type VisionGameLine,
+  type VisionSetup,
 } from '@/lib/vision'
 import { visionCategoryKey, visionModeName } from '@/lib/visionStats'
+import {
+  MIN_WEAK_SQUARES,
+  hasEnoughWeakSquares,
+  randomWeakSquare,
+  sideColors,
+  type WeakSquares,
+} from '@/lib/visionWeak'
 import { BoardCoordinates } from './BoardCoordinates'
 import { ViewFrom } from './ViewFrom'
 import { Card } from './Card'
@@ -85,16 +94,24 @@ const BLANK_SQUARE_STYLE = {
   boxShadow: 'inset 0 0 0 0.5px rgb(0 0 0 / 0.25)',
 }
 
-export function VisionTrainer({ initialBests }: { initialBests: Record<string, number> }) {
+export function VisionTrainer({
+  initialBests,
+  initialSetup,
+  weakSquares,
+}: {
+  initialBests: Record<string, number>
+  initialSetup: VisionSetup
+  weakSquares: WeakSquares
+}) {
   const s = getStrings()
   useKeepAwake()
   const t = s.vision
   const boardColors = useSettings()
   const boardId = useId()
 
-  const [mode, setMode] = useState<VisionMode>('squares')
-  const [chosenAnswer, setChosenAnswer] = useState<VisionAnswer>('click')
-  const [chosenSide, setChosenSide] = useState<VisionSide>('white')
+  const [mode, setMode] = useState<VisionMode>(initialSetup.mode ?? 'squares')
+  const [chosenAnswer, setChosenAnswer] = useState<VisionAnswer>(initialSetup.answer ?? 'click')
+  const [chosenSide, setChosenSide] = useState<VisionSide>(initialSetup.side ?? 'white')
   const [timeMode, setTimeMode] = useState<VisionTimeMode>('time')
   const [timeLimitMs, setTimeLimitMs] = useState(VISION_TIME_LIMITS_MS[0])
   const [showCoords, setShowCoords] = useState(false)
@@ -143,6 +160,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
   const inRun = running || phase === 'countdown'
   const gameMode = isGameMode(mode)
   const colorMode = mode === 'color'
+  const tooFewWeak = mode === 'weak' && !hasEnoughWeakSquares(weakSquares[answerBy], side)
   // The board shows the answer and it's typed, so the board itself takes no input.
   const typing = answerBy === 'type'
   const userColor: Color = side === 'black' ? 'black' : 'white'
@@ -190,7 +208,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
     : prompt?.kind === 'piece'
       ? piecePromptFen(typing ? { ...prompt.piece, from: prompt.piece.to } : prompt.piece)
       : EMPTY_FEN
-  useMoveSound(mode === 'squares' ? EMPTY_FEN : boardFen)
+  useMoveSound(isSquareMode(mode) ? EMPTY_FEN : boardFen)
 
   const orientation: Color = gameMode
     ? userColor
@@ -222,6 +240,17 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
       setPrompt((last) => ({
         kind: 'color',
         square: randomColorSquare(last?.kind === 'color' ? last.square : null),
+        orientation: color,
+      }))
+      return
+    }
+    if (mode === 'weak') {
+      setPrompt((last) => ({
+        kind: 'square',
+        square: randomWeakSquare(
+          weakSquares[answerBy][color],
+          last?.kind === 'square' ? last.square : null,
+        ),
         orientation: color,
       }))
       return
@@ -590,7 +619,7 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
                 id: boardId,
                 position: boardFen,
                 boardOrientation: orientation,
-                allowDragging: !boardLocked && mode !== 'squares' && !pendingPromotion,
+                allowDragging: !boardLocked && !isSquareMode(mode) && !pendingPromotion,
                 canDragPiece: ({ square }) =>
                   gameMode
                     ? pieceColorAt(fen, square ?? '') === userColor
@@ -745,6 +774,23 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
               )}
             </fieldset>
 
+            {mode === 'weak' && (
+              <div className="flex flex-col gap-1 text-sm text-zinc-600 dark:text-zinc-400">
+                {tooFewWeak ? (
+                  <p>{t.weakTooFew(MIN_WEAK_SQUARES)}</p>
+                ) : (
+                  sideColors(side).map((color) => (
+                    <p key={color}>
+                      {t.weakList(t.viewFrom(color))}{' '}
+                      <span className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
+                        {weakSquares[answerBy][color].map((w) => w.square).join(', ')}
+                      </span>
+                    </p>
+                  ))
+                )}
+              </div>
+            )}
+
             {!typing && !colorMode && (
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -854,7 +900,11 @@ export function VisionTrainer({ initialBests }: { initialBests: Record<string, n
               {t.stop}
             </button>
           ) : (
-            <button onClick={start} className={buttonClass({ variant: 'primary' })}>
+            <button
+              onClick={start}
+              disabled={tooFewWeak}
+              className={buttonClass({ variant: 'primary' })}
+            >
               {phase === 'over' ? t.playAgain : t.start}
             </button>
           )}

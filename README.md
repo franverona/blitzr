@@ -56,7 +56,9 @@ any way that implies endorsement.
   square, or play your side of one of your games (from the start or mid-game) from each move's
   notation. Or the other way round: the board shows a square, a piece's move or each move of one
   of your games, and you type the square's name (coordinates hidden). Or tell whether a named square
-  is light or dark, on buttons or keys (in a time trial each mistake takes a point away). Time trial (30 s, 1 min or 3 min, after a 3-2-1 countdown) or streak (one miss ends it); every run played to its end is saved,
+  is light or dark, on buttons or keys (in a time trial each mistake takes a point away). Or practise
+  your weak squares: like finding or naming a square, but asking mostly the ones you've missed lately
+  (also linked from the heatmaps). Time trial (30 s, 1 min or 3 min, after a 3-2-1 countdown) or streak (one miss ends it); every run played to its end is saved,
   with best, recent average and a score chart per mode and type on `/vision/stats`, plus a heatmap
   of the squares you miss most (all but playing a game's moves), one board per side you viewed it from
   (resettable there or in Settings → Data)
@@ -335,7 +337,7 @@ curl -s https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc |
 - **`!` and `□`** need the engine's second-best move, which analysis records since they were added:
   re-analyze an older game to see them.
 - **Practice games** (played against the bot) are kept only if you press "Save game" when one ends,
-  and never count in your stats.
+  and never count in your stats. The game they started from shows their results by "Play from here".
 - **Polgár mates** (_5334 Problems_) are copyrighted, so they live in the gitignored
   `data/polgar-mates.json`: `node scripts/import-polgar-mates.mjs --from-git` restores it from git
   history; without the flag it imports your own `polgar.pgn`. Restart to load it. A hosted site

@@ -27,8 +27,8 @@ function run(partial: Partial<VisionRun>): VisionRun {
 describe('buildVisionStats', () => {
   it('lists every mode × answer × time mode, empty ones included', () => {
     const stats = buildVisionStats([])
-    // Four modes × two answers, plus color mode's one × (three time trial lengths + streak).
-    expect(stats).toHaveLength(36)
+    // Five modes × two answers, plus color mode's one × (three time trial lengths + streak).
+    expect(stats).toHaveLength(44)
     expect(stats[0]).toMatchObject({
       mode: 'squares',
       answer: 'click',
@@ -93,6 +93,20 @@ describe('buildVisionStats', () => {
   it('averages only the last ten runs', () => {
     const runs = [run({ score: 100 }), ...Array.from({ length: 10 }, () => run({ score: 5 }))]
     expect(buildVisionStats(runs)[0].recentAverage).toBe(5)
+  })
+})
+
+describe('weak-squares runs', () => {
+  it("keep their own bests and heatmaps, apart from Find the square's", () => {
+    const stats = buildVisionStats([run({ score: 18 }), run({ mode: 'weak', score: 25 })])
+    expect(stats.filter((c) => c.runs > 0).map((c) => [c.mode, c.best])).toEqual([
+      ['squares', 18],
+      ['weak', 25],
+    ])
+    const missed = buildMissedSquares([
+      { mode: 'weak', answer: 'click', square: 'c6', color: 'white' },
+    ])
+    expect(missed.filter((m) => m.total > 0).map((m) => m.mode)).toEqual(['weak'])
   })
 })
 
@@ -168,6 +182,8 @@ describe('buildMissedSquares', () => {
     expect(buildMissedSquares([])).toEqual([
       ...both('squares', 'click'),
       ...both('squares', 'type'),
+      ...both('weak', 'click'),
+      ...both('weak', 'type'),
       ...both('piece', 'click'),
       ...both('piece', 'type'),
       ...both('game', 'type'),
