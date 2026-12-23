@@ -1,9 +1,8 @@
-import type { PieceSymbol } from 'chess.js'
 import { evalSymbol } from './analysis'
 import { getLocale } from './i18n/locale'
 import type { Locale } from './i18n/locale'
 import { materialDiff } from './material'
-import { FEMININE_PIECES_ES, pieceName } from './san'
+import { listPieces } from './san'
 import { EVAL_SYMBOLS } from './symbols'
 import type { PositionEval } from './types'
 
@@ -33,31 +32,12 @@ function extraPieces(fen: string): { white: Extras; black: Extras } {
   return { white, black }
 }
 
-const NUMBERS: Record<Locale, string[]> = {
-  en: ['two', 'three', 'four', 'five', 'six', 'seven', 'eight'],
-  es: ['dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho'],
-}
-const PLURALS_ES: Record<Piece, string> = {
-  q: 'damas',
-  r: 'torres',
-  b: 'alfiles',
-  n: 'caballos',
-  p: 'peones',
-}
-
-function countedPiece(piece: PieceSymbol & Piece, count: number, locale: Locale): string {
-  const name = pieceName(piece, locale).toLowerCase()
-  if (count === 1) {
-    return locale === 'es' ? `${FEMININE_PIECES_ES.has(piece) ? 'una' : 'un'} ${name}` : `a ${name}`
-  }
-  const number = NUMBERS[locale][count - 2] ?? count
-  return `${number} ${locale === 'es' ? PLURALS_ES[piece] : `${name}s`}`
-}
-
 function listExtras(extras: Extras, locale: Locale): string {
-  const items = PIECES.filter((p) => extras[p] > 0).map((p) => countedPiece(p, extras[p], locale))
-  if (items.length < 2) return items.join('')
-  return `${items.slice(0, -1).join(', ')} ${locale === 'es' ? 'y' : 'and'} ${items.at(-1)}`
+  const pieces = PIECES.map((piece) => ({ piece, count: extras[piece] }))
+  return listPieces(
+    pieces.filter(({ count }) => count > 0),
+    locale,
+  )
 }
 
 /** The material balance in words, e.g. "White is up a knight and a pawn". */

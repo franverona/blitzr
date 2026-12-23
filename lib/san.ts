@@ -2,6 +2,7 @@ import { Chess } from 'chess.js'
 import type { PieceSymbol } from 'chess.js'
 import { getLocale } from './i18n/locale'
 import type { Locale } from './i18n/locale'
+import type { PieceCount } from './types'
 
 export type SanPiece = 'K' | 'Q' | 'R' | 'B' | 'N'
 
@@ -55,13 +56,49 @@ export function localizeSan(san: string, locale: Locale = getLocale()): string {
     .replace(/=([QRBN])/, (_, p: SanPiece) => `=${letters[p]}`)
 }
 
-export const FEMININE_PIECES_ES: ReadonlySet<PieceSymbol> = new Set(['r', 'q'])
+const FEMININE_PIECES_ES: ReadonlySet<PieceSymbol> = new Set(['r', 'q'])
 
 /** e.g. `n` -> "the knight" / "el caballo", `r` -> "the rook" / "la torre". */
 export function pieceWithArticle(piece: PieceSymbol, locale: Locale = getLocale()): string {
   const name = pieceName(piece, locale).toLowerCase()
   if (locale === 'es') return `${FEMININE_PIECES_ES.has(piece) ? 'la' : 'el'} ${name}`
   return `the ${name}`
+}
+
+const NUMBERS: Record<Locale, string[]> = {
+  en: ['two', 'three', 'four', 'five', 'six', 'seven', 'eight'],
+  es: ['dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho'],
+}
+const PLURALS_ES: Record<PieceCount['piece'], string> = {
+  q: 'damas',
+  r: 'torres',
+  b: 'alfiles',
+  n: 'caballos',
+  p: 'peones',
+}
+
+function countedPiece({ piece, count }: PieceCount, locale: Locale): string {
+  const name = pieceName(piece, locale).toLowerCase()
+  if (count === 1) {
+    return locale === 'es' ? `${FEMININE_PIECES_ES.has(piece) ? 'una' : 'un'} ${name}` : `a ${name}`
+  }
+  const number = NUMBERS[locale][count - 2] ?? count
+  return `${number} ${locale === 'es' ? PLURALS_ES[piece] : `${name}s`}`
+}
+
+/** e.g. "a rook and two pawns"; with `theQueen`, a lone queen is "the queen", not "a queen". */
+export function listPieces(
+  pieces: PieceCount[],
+  locale: Locale = getLocale(),
+  { theQueen = false } = {},
+): string {
+  const items = pieces.map((p) =>
+    theQueen && p.piece === 'q' && p.count === 1
+      ? pieceWithArticle('q', locale)
+      : countedPiece(p, locale),
+  )
+  if (items.length < 2) return items.join('')
+  return `${items.slice(0, -1).join(', ')} ${locale === 'es' ? 'y' : 'and'} ${items.at(-1)}`
 }
 
 /** e.g. "Nxe5" -> "Knight captures Pawn on e5". Needs the position before the move. */

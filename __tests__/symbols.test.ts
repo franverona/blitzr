@@ -80,6 +80,17 @@ describe('chooseSymbolQuestions', () => {
     )!
     expect(question.answer).toBe('only')
     expect(question.choices).toEqual(['good', 'only', 'fine', 'inaccuracy', 'mistake', 'blunder'])
+    expect(question.secondBest).toEqual({ cp: -300, mate: null })
+  })
+
+  it('leaves the runner-up out when the answer is neither ! nor □', () => {
+    const evals = [...EVALS]
+    evals[8] = { ...at(20), secondBest: { cp: 10, mate: null } }
+    const question = chooseSymbolQuestions([source(evals)], 'rate', 10).find(
+      (q) => q.key === 'rate:g:9',
+    )!
+    expect(question.answer).toBe('fine')
+    expect(question.secondBest).toBeUndefined()
   })
 
   it('skips forced moves, which have no runner-up to compare', () => {

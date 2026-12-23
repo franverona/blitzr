@@ -66,7 +66,7 @@ any way that implies endorsement.
   rate a played move (`!`, `□`, fine, `?!`, `?`, `??`), mark a position (`=`, `⩲`, `±`, `+−`…), or
   warm up by just saying who's better: White, Black or neither (slight edges are left out),
   with the engine's answer, the evals and its best move shown after each one, plus the material count
-  for a position. Untimed sets of 10 or 20, or a streak; finished runs are saved, with stats on `/symbols/stats`, including what you pick
+  for a position, or how far the next-best move falls short for a `!` or `□`. Untimed sets of 10 or 20, or a streak; finished runs are saved, with stats on `/symbols/stats`, including what you pick
   instead of each right answer (e.g. how often you mark a blunder `??` as dubious `?!`, counted
   from runs finished since it was added), resettable there or in Settings → Data. A game's
   **Symbols quiz** link runs a set on that game's positions only (capped to what it has, no

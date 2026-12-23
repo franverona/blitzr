@@ -20,6 +20,7 @@ import {
   type SymbolQuestion,
 } from '@/lib/symbols'
 import { describeMaterial, materialNote } from '@/lib/symbolMaterial'
+import { describeRunnerUpGap } from '@/lib/symbolRunnerUp'
 import { symbolCategoryKey } from '@/lib/symbolStats'
 import {
   BOARD_ANIMATION_DURATION_MS,
@@ -577,6 +578,7 @@ function Reveal({
   const meaning = [...s.annotations.moves, ...s.annotations.positions].find((entry) =>
     entry.symbol.split(' / ').includes(symbol),
   )
+  const runnerUpGap = describeRunnerUpGap(question)
   const note = materialNote(question.fen, question.evalBefore, question.bestMove?.san)
   return (
     <div className="flex flex-col gap-1.5 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
@@ -612,6 +614,7 @@ function Reveal({
             )
           : `${t.evalIs(formatEval(before))} · ${describeEval(before)}`}
       </p>
+      {runnerUpGap && <p className="text-xs text-zinc-600 dark:text-zinc-400">{runnerUpGap}</p>}
       {!question.move && (
         <p className="text-xs text-zinc-600 dark:text-zinc-400">
           {describeMaterial(question.fen)}.{note && ` ${t.materialNotes[note]}`}
