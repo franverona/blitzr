@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useRef, useState, useTransition } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { importPgnInbox, listArchivesToSync, syncArchiveMonth } from '@/app/actions'
 import { getStrings } from '@/lib/i18n/strings'
@@ -61,7 +61,7 @@ export function SyncProvider({
   autoSync: boolean
   children: React.ReactNode
 }) {
-  const [isPending, startTransition] = useTransition()
+  const [isPending, setIsPending] = useState(false)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [months, setMonths] = useState<SyncMonth[]>([])
   const [listError, setListError] = useState<string | null>(null)
@@ -91,8 +91,19 @@ export function SyncProvider({
     return result.gamesUpserted
   }
 
+  // Not startTransition(async): React holds every other transition until it settles, page
+  // navigations included, so links would do nothing for the whole sync.
+  async function run(task: () => Promise<void>) {
+    setIsPending(true)
+    try {
+      await task()
+    } finally {
+      setIsPending(false)
+    }
+  }
+
   function retry(key: string) {
-    startTransition(async () => {
+    void run(async () => {
       await syncMonth(key).catch(() => {})
     })
   }
@@ -103,7 +114,7 @@ export function SyncProvider({
     toast.dismiss(INBOX_TOAST_ID)
     toast.dismiss(INBOX_ERROR_TOAST_ID)
     toast.dismiss(MONTHS_ERROR_TOAST_ID)
-    startTransition(async () => {
+    void run(async () => {
       try {
         // First, as it needs no network.
         const inbox = await importPgnInbox()

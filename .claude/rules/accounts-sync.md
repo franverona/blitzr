@@ -75,6 +75,7 @@ for a sync month in flight.
   months `complete`/`partial`; the current month (and the previous, for a day) is always
   re-fetched. A month refreshes the open page only if it
   added games; Today's `SyncBadge` reads the provider's `lastSyncedAt` instead. Auto-sync on open is `SyncProvider` (`BLITZR_AUTO_SYNC_MINUTES`, `0` turns it off).
+  Never run a sync inside `startTransition(async …)`: React holds page navigations until it settles.
 - A sync first runs `importPgnInbox()`: Chess.com's API leaves out "Play vs Coach" games (only
   reachable logged in, which we don't automate), so the site's archive downloads
   (`chess_com_games_*.pgn`) in `BLITZR_PGN_INBOX` are imported as pasted games, deduped by
