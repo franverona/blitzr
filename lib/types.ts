@@ -425,7 +425,11 @@ export interface DrillPrompt {
   opponentAvatarUrl: string | null
   /** The game's note, if it has one. */
   gameNote?: string
+  /** Only when retrying one game's mistakes: the move played and its `?`/`??` tier. */
+  mistake?: { san: string; tier: MistakeTier }
 }
+
+export type MistakeTier = 'mistake' | 'blunder'
 
 /** /vision: name the square, move a lone piece, or play a game's moves from its notation. */
 export type VisionMode = 'squares' | 'piece' | 'game' | 'middlegame'

@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   buildDrillPrompt,
+  buildRetryPrompts,
   dueDrillCards,
   findBlunderCandidates,
   findDeviationCandidates,
   findMissedMateCandidates,
   findPunishCandidates,
+  findRetryPlies,
   getSessionSize,
   isNearBestMove,
   keepsForcedMate,
@@ -15,6 +17,7 @@ import {
   selectSessionCards,
 } from '@/lib/drill'
 import { formatDate } from '@/lib/dates'
+import { summarizeMoveQuality } from '@/lib/moveQuality'
 import { buildPositions } from '@/lib/positions'
 import type {
   DrillCard,
@@ -181,6 +184,103 @@ describe('findBlunderCandidates', () => {
     ])
 
     expect(findBlunderCandidates([game], analysesByGameId).map((c) => c.ply)).toEqual([1, 5])
+  })
+})
+
+describe('findRetryPlies', () => {
+  const best = (cpValue: number, san: string): PositionEval => ({
+    cp: cpValue,
+    mate: null,
+    bestMove: { from: 'a1', to: 'a2', san, bestLine: [] },
+  })
+  const movesSan = ['a3', 'h6', 'b3', 'g6', 'c3', 'f6']
+
+  // Ply 1 and 5 (White): mistake, blunder. Ply 2 and 4 (Black): mistake, blunder.
+  const evals = [
+    best(0, 'e4'),
+    best(-120, 'e5'),
+    best(0, 'd4'),
+    best(0, 'd5'),
+    best(400, 'Nf3'),
+    best(0, 'Nf6'),
+    cp(0),
+  ]
+
+  it('takes only my mistakes and blunders, in game order, with their tier', () => {
+    expect(findRetryPlies({ movesSan, initialFen: START_FEN, myColor: 'white' }, evals)).toEqual([
+      { ply: 1, tier: 'mistake' },
+      { ply: 5, tier: 'blunder' },
+    ])
+    expect(findRetryPlies({ movesSan, initialFen: START_FEN, myColor: 'black' }, evals)).toEqual([
+      { ply: 2, tier: 'mistake' },
+      { ply: 4, tier: 'blunder' },
+    ])
+  })
+
+  it('agrees with the tiers on the game page', () => {
+    const { white } = summarizeMoveQuality(evals, movesSan, START_FEN)
+    expect(white.plies.mistake).toEqual([1])
+    expect(white.plies.blunder).toEqual([5])
+  })
+
+  it('counts the same best move missed on consecutive own plies once', () => {
+    const repeated = [
+      best(0, 'Qxd5'),
+      cp(-120),
+      best(-120, 'Qxd5'),
+      cp(-500),
+      best(-500, 'Nf3'),
+      cp(-1200),
+      cp(-1200),
+    ]
+    const game = { movesSan, initialFen: START_FEN, myColor: 'white' as const }
+    expect(findRetryPlies(game, repeated).map((r) => r.ply)).toEqual([1, 5])
+  })
+
+  it('skips a mistake with no engine move, and one where the engine move was played', () => {
+    const game = { movesSan, initialFen: START_FEN, myColor: 'white' as const }
+    expect(findRetryPlies(game, [cp(0), cp(-120), ...Array(5).fill(cp(-120))])).toEqual([])
+    expect(findRetryPlies(game, [best(0, 'a3'), ...Array(6).fill(cp(-120))])).toEqual([])
+  })
+
+  it('returns nothing for a game without mistakes', () => {
+    const game = makeGame({ movesSan })
+    const quiet = Array(7).fill(best(0, 'e4'))
+    expect(findRetryPlies({ ...game, movesSan }, quiet)).toEqual([])
+    expect(buildRetryPrompts({ ...game, movesSan }, quiet)).toEqual([])
+  })
+
+  it('builds prompts from a custom start with Black to move', () => {
+    const initialFen = '4k3/8/8/8/8/8/4P3/4K3 b - - 0 1'
+    const game = {
+      ...makeGame({ initialFen, myColor: 'black', note: 'Rushed it' }),
+      movesSan: ['Kd8', 'e4', 'Kc8'],
+    }
+    const prompts = buildRetryPrompts(game, [
+      best(0, 'Ke7'),
+      best(120, 'e3'),
+      best(120, 'Kd7'),
+      cp(600),
+    ])
+    expect(prompts).toMatchObject([
+      {
+        gameId: 'g1',
+        ply: 1,
+        fen: initialFen,
+        color: 'black',
+        correctMoves: ['Ke7'],
+        lastMove: null,
+        gameNote: 'Rushed it',
+        mistake: { san: 'Kd8', tier: 'mistake' },
+      },
+      {
+        ply: 3,
+        correctMoves: ['Kd7'],
+        evalBefore: { cp: 120 },
+        lastMove: { from: 'e2', to: 'e4' },
+        mistake: { san: 'Kc8', tier: 'blunder' },
+      },
+    ])
   })
 })
 
