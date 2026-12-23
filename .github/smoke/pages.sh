@@ -79,4 +79,4 @@ check /games/smoke-thrown '<span aria-hidden="true">??</span>'
 # A puzzle from each bundled Lichess set (the real-game one is in the loop above), and a filter.
 check /puzzles/10001 'Lichess puzzle bjqrC'
 check /puzzles/20002 'Lichess puzzle e1pHA'
-check '/puzzles?kind=defend' 'href="/puzzles/20002"'
+check '/puzzles?kind=defend' 'href="/puzzles/20002?kind=defend"'
