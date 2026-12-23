@@ -70,8 +70,13 @@ export function PlayoutBoard({
   onGameOver?: (movesSan: string[], outcome: PlayoutOutcome, resigned: boolean) => void
   boardMaxWidthClassName: string
   /** Adds a sidebar with the move list, `sidebar.top` above it. `inProgress`: the user has
-   *  moved and the game hasn't ended. */
-  sidebar?: { top?: (inProgress: boolean) => React.ReactNode; className: string }
+   *  moved and the game hasn't ended. `sidebar.ended` shows under the result of a game the user
+   *  moved in, unmounted by a restart. */
+  sidebar?: {
+    top?: (inProgress: boolean) => React.ReactNode
+    ended?: React.ReactNode
+    className: string
+  }
   footer?: React.ReactNode
 }) {
   const s = getStrings()
@@ -405,6 +410,7 @@ export function PlayoutBoard({
         <div className="flex flex-col gap-3 lg:absolute lg:inset-0">
           {sidebar.top?.(myMoves > 0 && !outcome)}
           {status}
+          {outcome && myMoves > 0 && sidebar.ended}
           <MoveList
             movesSan={movesSan}
             ply={shownPly}
