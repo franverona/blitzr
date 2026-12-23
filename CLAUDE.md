@@ -81,10 +81,11 @@ Per-site API quirks live in `lib/chesscom/CLAUDE.md` and `lib/lichess/CLAUDE.md`
 Every game has a `site` (`chesscom` | `lichess`). **At least one site account is required**, else
 every route renders only onboarding.
 
-- **Practice games** (vs the bot, `lib/practiceGame.ts`) are rebuilt server-side from the moves
-  the client sends. **They count nowhere**: `listAllGames()` and `listGames()` leave them out, and
-  every stat reads through those two — never read `games` around them. A practice game can't be
-  practiced from, starred or noted.
+- **Practice games** (vs the bot, `lib/practiceGame.ts`) are saved only when the user presses "Save
+  game" at the end, never on their own, and rebuilt server-side from the moves the client sends.
+  **They count nowhere**: `listAllGames()` and `listGames()` leave them out, and every stat reads
+  through those two — never read `games` around them. A practice game can't be practiced from,
+  starred or noted.
 - **"Not me"** (`isMine: false`) games are skipped by every stat, the repertoire diff and the
   result/color filters.
 - **Variants aren't supported** (Chess960 included); daily games are kept. Opening features also
