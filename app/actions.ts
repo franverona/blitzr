@@ -10,6 +10,7 @@ import { cache } from 'react'
 import { buildAccuracyTrend, recentAccuracy } from '@/lib/accuracyTrend'
 import { buildBlunderStats, type BlunderFactsMemo } from '@/lib/blunders'
 import { ChesscomApiError } from '@/lib/chesscom/client'
+import { logSlow } from '@/lib/timing'
 import { avatarAccount, fetchAccountAvatar } from '@/lib/gameAvatars'
 import { LichessApiError } from '@/lib/lichess/client'
 import { endOfDaySeconds, formatDate, startOfDaySeconds } from '@/lib/dates'
@@ -433,10 +434,13 @@ export async function syncArchiveMonth(
   if (!isArchiveKey(archiveYm)) return { ok: false, error: getStrings().sync.failed }
   try {
     const gamesUpserted = await syncArchive(archiveYm)
-    // Per month, so a first sync fills the list as it goes.
-    revalidatePath('/games')
-    revalidatePath('/openings')
-    revalidatePath('/today')
+    // Per month, so a first sync fills the list as it goes. Only with new games: revalidating
+    // re-renders the open page, slow on /today and /drill.
+    if (gamesUpserted > 0) {
+      revalidatePath('/games')
+      revalidatePath('/openings')
+      revalidatePath('/today')
+    }
     return { ok: true, gamesUpserted }
   } catch (err) {
     return syncError(err)
@@ -1253,6 +1257,7 @@ function accuracyById(games: Game[], analyses: GameAnalysis[]): Record<string, G
 /** Adds new drill candidates and prunes stale cards; every deck read goes through it. */
 async function reconcileDrillCards() {
   const repo = getRepository()
+  const loadStart = performance.now()
   const [games, standardStartGames, whiteNodes, blackNodes, summaries, existingCards] =
     await Promise.all([
       cachedMyStandardGames(),
@@ -1263,6 +1268,9 @@ async function reconcileDrillCards() {
       repo.listDrillCards(),
     ])
 
+  logSlow('drill deck: load', loadStart)
+
+  const buildStart = performance.now()
   const gamesById = new Map(games.map((g) => [g.id, g]))
   const repertoireByColor = new Map<RepertoireColor, RepertoireNode[]>([
     ['white', whiteNodes],
@@ -1275,11 +1283,14 @@ async function reconcileDrillCards() {
   ]
   const now = new Date()
   const { live: liveCards, stale, added } = reconcileDrillDeck(existingCards, candidates, now)
+  logSlow('drill deck: build', buildStart)
 
+  const writeStart = performance.now()
   await Promise.all([
     ...(stale.length > 0 ? [repo.deleteDrillCards(stale)] : []),
     ...added.map((c) => repo.upsertDrillCard(c)),
   ])
+  logSlow('drill deck: write', writeStart, `${added.length} added, ${stale.length} stale`)
 
   return { liveCards, gamesById, repertoireByColor, now }
 }
@@ -1293,11 +1304,14 @@ export async function getDrillDeck(filters?: {
   opening?: string
 }): Promise<{
   prompts: DrillPrompt[]
+  /** By game id. A promise, so the cards never wait for Chess.com. */
+  avatars: Promise<Record<string, string | null>>
   totalCards: number
   dueCount: number
 }> {
   const { liveCards, gamesById, repertoireByColor, now } = await reconcileDrillCards()
 
+  const promptsStart = performance.now()
   const familyLabels = await cachedFamilyLabels()
   const openingOf = (gameId: string) => {
     const game = gamesById.get(gameId)
@@ -1308,28 +1322,30 @@ export async function getDrillDeck(filters?: {
   const sessionCards = selectSessionCards(filteredDue, sessionSize)
   const analysesByGameId = await analysesByGameIdOf(sessionCards.map((c) => c.gameId))
 
-  const rawPrompts = sessionCards
+  const prompts = sessionCards
     .map((card) => {
       const game = gamesById.get(card.gameId)
       return game ? buildDrillPrompt(card, game, repertoireByColor, analysesByGameId) : null
     })
     .filter((p): p is DrillPrompt => p !== null)
+  logSlow('drill: prompts', promptsStart)
 
   // Fetched once per opponent; buildDrillPrompt() stays pure.
-  const avatars = new Map<string, Promise<string | null>>()
-  const prompts = await Promise.all(
-    rawPrompts.map(async (p) => {
-      const game = gamesById.get(p.gameId)!
+  const fetches = new Map<string, Promise<string | null>>()
+  const avatars = Promise.all(
+    prompts.map(async ({ gameId }) => {
+      const game = gamesById.get(gameId)!
       const account = avatarAccount(game, game.myColor === 'white' ? 'black' : 'white')
-      if (!account) return { ...p, opponentAvatarUrl: null }
+      if (!account) return [gameId, null] as const
       const key = `${account.bot}:${account.username.toLowerCase()}`
-      if (!avatars.has(key)) avatars.set(key, fetchAccountAvatar(account))
-      return { ...p, opponentAvatarUrl: await avatars.get(key)! }
+      if (!fetches.has(key)) fetches.set(key, fetchAccountAvatar(account))
+      return [gameId, await fetches.get(key)!] as const
     }),
-  )
+  ).then((entries) => Object.fromEntries(entries))
 
   return {
     prompts,
+    avatars,
     totalCards: liveCards.length,
     dueCount: filteredDue.length,
   }
@@ -1456,6 +1472,7 @@ export async function getTodaySummary(): Promise<{
   syncIsFresh: boolean
 }> {
   const repo = getRepository()
+  const loadStart = performance.now()
   const [
     allGames,
     { liveCards, gamesById, repertoireByColor, now },
@@ -1484,6 +1501,9 @@ export async function getTodaySummary(): Promise<{
     repo.listSymbolRuns(),
   ])
 
+  logSlow('today: load', loadStart)
+
+  const analysesStart = performance.now()
   const due = dueDrillCards(liveCards, now, undefined, () => undefined)
   const newestFirst = [...games].sort((a, b) => b.endTime - a.endTime)
   const since = now.getTime() / 1000 - 7 * 24 * 60 * 60
@@ -1493,7 +1513,9 @@ export async function getTodaySummary(): Promise<{
     analysesByGameIdOf([...recentGames, ...newestFirst.slice(0, 1)].map((g) => g.id)),
     getGameAccuracyById(),
   ])
+  logSlow('today: analyses', analysesStart)
 
+  const statsStart = performance.now()
   const familyLabels = await cachedFamilyLabels()
   const recentStats = buildBlunderStats(
     recentGames,
@@ -1504,6 +1526,9 @@ export async function getTodaySummary(): Promise<{
   )
   const worstOpening = recentStats.byOpening[0]
   const worst = recentStats.worst[0]
+  logSlow('today: blunder stats', statsStart)
+
+  const lessonsStart = performance.now()
   const lessonProgress = await repo.listLessonProgress()
   const suggested = suggestLesson(
     standardStartGames.filter((g) => g.endTime >= since),
@@ -1523,6 +1548,8 @@ export async function getTodaySummary(): Promise<{
     ),
     lessonProgress,
   )
+  logSlow('today: lessons', lessonsStart)
+
   const weakSpot = worstOpening
     ? {
         opening: worstOpening.label,

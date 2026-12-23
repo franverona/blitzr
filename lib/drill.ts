@@ -172,7 +172,7 @@ export function buildDrillPrompt(
   analysesByGameId: Map<string, GameAnalysis>,
 ): DrillPrompt | null {
   if (!game.movesSan) return null
-  const positions = buildPositions(game.initialFen, game.movesSan)
+  const positions = buildPositions(game.initialFen, game.movesSan.slice(0, card.ply - 1))
   const fen = positions[card.ply - 1]
   if (!fen) return null
 

@@ -3,6 +3,7 @@ import type { Color, PieceSymbol, Square } from 'chess.js'
 import { describeHangingPieceReason, detectHangingPiece } from './hangingPiece'
 import { getLocale } from './i18n/locale'
 import type { Locale } from './i18n/locale'
+import { legalCaptures } from './legalMoves'
 import { PIECE_VALUES } from './material'
 import { describeMove, pieceName, pieceWithArticle } from './san'
 import type { BestMove, BlunderReason, ForkReason, MyColor, PinReason, SkewerReason } from './types'
@@ -33,15 +34,15 @@ export interface Forker {
 /** Every `color` piece attacking 2+ enemy pieces, ignoring pawn-only forks. */
 export function forkers(fen: string, color: Color): Forker[] {
   const chess = new Chess(withTurn(fen, color))
+  const captures = legalCaptures(chess)
   const found: Forker[] = []
 
   for (const row of chess.board()) {
     for (const cell of row) {
       if (!cell || cell.color !== color) continue
-      const targets = chess
-        .moves({ square: cell.square, verbose: true })
-        .filter((m) => m.captured)
-        .map((m) => ({ square: m.to as Square, piece: m.captured as PieceSymbol }))
+      const targets = captures
+        .filter((c) => c.from === cell.square)
+        .map((c) => ({ square: c.to, piece: c.piece }))
       if (targets.length >= 2 && targets.some((t) => (PIECE_VALUES[t.piece] ?? 0) > 1)) {
         found.push({ square: cell.square, piece: cell.type, targets })
       }

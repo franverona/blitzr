@@ -13,7 +13,7 @@ export default async function DrillPage({
     type === 'deviation' || type === 'blunder' || type === 'punish' || type === 'mate'
       ? type
       : undefined
-  const { prompts, totalCards, dueCount } = await getDrillDeck({
+  const { prompts, avatars, totalCards, dueCount } = await getDrillDeck({
     sourceType,
     opening,
   })
@@ -26,6 +26,7 @@ export default async function DrillPage({
         key={deckKey}
         deckKey={deckKey}
         prompts={prompts}
+        avatars={avatars}
         totalCards={totalCards}
         dueCount={dueCount}
         filtered={Boolean(sourceType || opening)}

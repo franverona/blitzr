@@ -46,6 +46,10 @@ otherwise an `sr-only` (absolute) span inside escapes it, widens the document, a
 clear of both bars. `viewport-fit=cover` means safe-area insets are ours to pad: `<body>`'s sides,
 the bottom bars.
 
+`useKeepAwake()` (puzzle, vision and symbols trainers, and `PlayoutBoard` for games against
+Stockfish) holds a screen wake lock while mounted, so the phone doesn't lock mid-think. Browsers
+offer it only over HTTPS or on localhost, so not on a plain-HTTP LAN address.
+
 ## Shared components
 
 - Use before new class strings: `PageHeader`, `Dialog`, `Badge`, `Card` / `SectionLabel`,

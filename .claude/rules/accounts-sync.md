@@ -73,7 +73,8 @@ for a sync month in flight.
   failed month doesn't stop the rest: `SyncProvider` keeps each month's status (`months`) for
   `SyncProgress`, which offers a Retry, and the next sync picks it up anyway. `sync_state` marks
   months `complete`/`partial`; the current month (and the previous, for a day) is always
-  re-fetched. Auto-sync on open is `SyncProvider` (`BLITZR_AUTO_SYNC_MINUTES`, `0` turns it off).
+  re-fetched. A month refreshes the open page only if it
+  added games; Today's `SyncBadge` reads the provider's `lastSyncedAt` instead. Auto-sync on open is `SyncProvider` (`BLITZR_AUTO_SYNC_MINUTES`, `0` turns it off).
 - A sync first runs `importPgnInbox()`: Chess.com's API leaves out "Play vs Coach" games (only
   reachable logged in, which we don't automate), so the site's archive downloads
   (`chess_com_games_*.pgn`) in `BLITZR_PGN_INBOX` are imported as pasted games, deduped by

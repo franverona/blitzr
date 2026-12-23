@@ -2,6 +2,7 @@ import { Chess } from 'chess.js'
 import type { Color, PieceSymbol, Square } from 'chess.js'
 import { getLocale } from './i18n/locale'
 import type { Locale } from './i18n/locale'
+import { legalCaptures } from './legalMoves'
 import { PIECE_VALUES } from './material'
 import { pieceWithArticle } from './san'
 import type { HangingPieceReason, MyColor } from './types'
@@ -26,22 +27,15 @@ export function hangingSquares(fen: string, color: Color): Map<Square, HangingPi
   const chess = new Chess(fen)
   const opponent: Color = color === 'w' ? 'b' : 'w'
   const found = new Map<Square, HangingPiece>()
-  const legalCaptures =
-    chess.turn() === opponent
-      ? new Set(
-          chess
-            .moves({ verbose: true })
-            .filter((m) => m.captured)
-            .map((m) => m.from + m.to),
-        )
-      : null
+  const captures =
+    chess.turn() === opponent ? new Set(legalCaptures(chess).map((c) => c.from + c.to)) : null
 
   for (const row of chess.board()) {
     for (const cell of row) {
       if (!cell || cell.color !== color || cell.type === 'k') continue
       const attackers = chess
         .attackers(cell.square, opponent)
-        .filter((from) => !legalCaptures || legalCaptures.has(from + cell.square))
+        .filter((from) => !captures || captures.has(from + cell.square))
       if (attackers.length === 0) continue
       if (!chess.isAttacked(cell.square, color)) {
         found.set(cell.square, { piece: cell.type })

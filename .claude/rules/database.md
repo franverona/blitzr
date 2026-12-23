@@ -21,7 +21,9 @@ paths:
 - `getRepository()` keeps its instance on `globalThis` but replaces one from an older class, so hot
   reloads of the repository take effect.
 - **Migrations** run idempotently in `ensureSchema()` (`lib/db/sqlite/migrate.ts`) — no version
-  table. New columns go through `alter()` after a `PRAGMA table_info` check; it backs up the
+  table. On libSQL, where each statement is a round trip on every cold start, they're skipped while
+  `app_state.migrations_hash` matches this build's `BLITZR_MIGRATIONS_HASH`, `migrate.ts`'s own hash
+  (`next.config.ts`): nothing to bump, but keep every migration in that file. New columns go through `alter()` after a `PRAGMA table_info` check; it backs up the
   database first (once per server process), except on libSQL (`isRemoteDb()`), where `VACUUM INTO`
   is refused and Turso's 24-hour point-in-time restore stands in: **before merging a schema
   change, run `pnpm backup:hosted` by hand** (hosted, the migration runs on the first request after

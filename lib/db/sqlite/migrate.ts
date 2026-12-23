@@ -2,6 +2,9 @@ import { Kysely, sql } from 'kysely'
 import type { DbSchema } from '../types'
 import { backupDatabase } from './backup'
 import { foldForSearch } from './fold'
+import { isRemoteDb } from './libsql'
+
+const MIGRATIONS_HASH_KEY = 'migrations_hash'
 
 // Caches the in-flight promise so concurrent first calls share one run;
 // cleared on failure so the next call retries.
@@ -11,12 +14,38 @@ let _backedUp = false
 
 export function ensureSchema(db: Kysely<DbSchema>): Promise<void> {
   if (!_migration) {
-    _migration = runMigrations(db).catch((err) => {
+    _migration = migrate(db).catch((err) => {
       _migration = null
       throw err
     })
   }
   return _migration
+}
+
+/**
+ * On Turso every statement is a round trip, repeated by each cold start, so a database already on
+ * this build's migrations skips them. Locally they're free and always run.
+ */
+async function migrate(db: Kysely<DbSchema>): Promise<void> {
+  // Inlined by next.config.ts; unset outside Next (tests, scripts).
+  const hash = process.env.BLITZR_MIGRATIONS_HASH
+  if (!hash || !isRemoteDb(db)) return runMigrations(db)
+
+  const stored = await db
+    .selectFrom('app_state')
+    .select('value')
+    .where('key', '=', MIGRATIONS_HASH_KEY)
+    .executeTakeFirst()
+    // No app_state table yet; any other error comes back from the migrations.
+    .catch(() => undefined)
+  if (stored?.value === hash) return
+
+  await runMigrations(db)
+  await db
+    .insertInto('app_state')
+    .values({ key: MIGRATIONS_HASH_KEY, value: hash })
+    .onConflict((oc) => oc.column('key').doUpdateSet({ value: hash }))
+    .execute()
 }
 
 async function runMigrations(db: Kysely<DbSchema>): Promise<void> {
@@ -192,6 +221,11 @@ async function runMigrations(db: Kysely<DbSchema>): Promise<void> {
   if (!analysisColumns.rows.some((c) => c.name === 'movetime_ms')) {
     await alter(sql`ALTER TABLE game_analysis ADD COLUMN movetime_ms INTEGER`)
   }
+  // Covers listAnalysisHeads(): analyzed_at is stored after evals, so without it that reads the
+  // whole table, which took Turso seconds when cold.
+  await sql`
+    CREATE INDEX IF NOT EXISTS game_analysis_heads_idx ON game_analysis (game_id, analyzed_at)
+  `.execute(db)
 
   await sql`
     CREATE TABLE IF NOT EXISTS drill_cards (

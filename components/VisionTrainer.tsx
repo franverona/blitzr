@@ -49,6 +49,7 @@ import { Segmented } from './Segmented'
 import { Select } from './Select'
 import { playMoveSound, useMoveSound, useSettings } from './SettingsProvider'
 import { INPUT_CLASS, LINK_CLASS, buttonClass } from './styles'
+import { useKeepAwake } from './useKeepAwake'
 
 type Color = 'white' | 'black'
 type Phase = 'idle' | 'countdown' | 'running' | 'over'
@@ -75,6 +76,7 @@ const RECENT_GAMES = 10
 
 export function VisionTrainer({ initialBests }: { initialBests: Record<string, number> }) {
   const s = getStrings()
+  useKeepAwake()
   const t = s.vision
   const boardColors = useSettings()
   const boardId = useId()

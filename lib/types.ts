@@ -421,7 +421,7 @@ export interface DrillPrompt {
   lastMove?: { from: string; to: string } | null
   gameLabel: string
   opponentUsername: string
-  /** Null if Chess.com has none or the fetch failed. */
+  /** Null until fetched, and if Chess.com has none or the fetch failed. */
   opponentAvatarUrl: string | null
   /** The game's note, if it has one. */
   gameNote?: string
