@@ -31,8 +31,13 @@ import { getStrings } from '@/lib/i18n/strings'
 import { isStandardChess } from '@/lib/positions'
 import type { Game, MyColor, MyResult } from '@/lib/types'
 import { Card } from '@/components/Card'
-import { LINK_CLASS } from '@/components/styles'
-import { practiceBotElo, practiceRecords } from '@/lib/practiceGame'
+import { LINK_CLASS, PRACTICE_CARD_ID } from '@/components/styles'
+import {
+  practiceBotElo,
+  practiceRecords,
+  practiceTotal,
+  type PracticeRecord,
+} from '@/lib/practiceGame'
 import { plyLabel } from '@/lib/san'
 
 function pgnResult(color: MyColor, result: MyResult): string {
@@ -68,6 +73,7 @@ export default async function GamePage({
     fetchGameAvatar(game, 'black'),
     game.practiceOf ? [] : getPracticeGames(game.id),
   ])
+  const practice = practiceRecords(practiceGames)
   const canPractice = isStandardChess(game) && !game.practiceOf
   const coachElo = coachRating(game)
   const strip = (color: MyColor) => ({
@@ -184,6 +190,11 @@ export default async function GamePage({
               clocks={stripProps.clocks}
               timeTrouble={timeTrouble}
               playHref={canPractice ? `/games/${game.id}/play` : undefined}
+              practice={
+                practice.length > 0
+                  ? { records: practice, total: practiceTotal(practice) }
+                  : undefined
+              }
             />
           }
         />
@@ -197,7 +208,11 @@ export default async function GamePage({
           </pre>
         </div>
       )}
-      {practiceGames.length > 0 && <PracticeGamesCard source={game} games={practiceGames} />}
+      {practiceGames.length > 0 && (
+        <div id={PRACTICE_CARD_ID} tabIndex={-1}>
+          <PracticeGamesCard source={game} games={practiceGames} records={practice} />
+        </div>
+      )}
     </div>
   )
 
@@ -357,17 +372,24 @@ function playAgainHref(game: Game & { practiceOf: NonNullable<Game['practiceOf']
   return `/games/${game.practiceOf.gameId}/play?ply=${game.practiceOf.ply}${elo ? `&elo=${elo}` : ''}`
 }
 
-function PracticeGamesCard({ source, games }: { source: Game; games: Game[] }) {
+function PracticeGamesCard({
+  source,
+  games,
+  records,
+}: {
+  source: Game
+  games: Game[]
+  records: PracticeRecord[]
+}) {
   const s = getStrings()
   const fromLabel = (ply: number) =>
     ply > 0 && source.movesSan
       ? s.gamePage.practiceFrom(`${plyLabel(ply, source.initialFen)} ${source.movesSan[ply - 1]}`)
       : s.gamePage.practiceFromStart
-  // Whether a position is winning for the user, not just for the engine; only once there's a tally.
-  const records = games.length > 1 ? practiceRecords(games) : []
   return (
     <Card title={s.gamePage.practiceGames}>
-      {records.length > 0 && (
+      {/* Whether a position is winning for the user, not just for the engine; a lone game is no tally. */}
+      {games.length > 1 && (
         <ul className="mb-3 flex flex-col gap-1 text-sm">
           {records.map((r) => (
             <li key={r.ply}>
