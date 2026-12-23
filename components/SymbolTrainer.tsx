@@ -39,10 +39,11 @@ import { Card } from './Card'
 import { ErrorText } from './ErrorText'
 import { PieceMoveLabel } from './PieceMoveLabel'
 import { Segmented } from './Segmented'
+import { Select } from './Select'
 import { useSettings } from './SettingsProvider'
 import { SideToMove } from './SideToMove'
 import { Spinner } from './Spinner'
-import { LINK_CLASS, buttonClass } from './styles'
+import { INPUT_CLASS, LINK_CLASS, buttonClass } from './styles'
 import { useKeepAwake } from './useKeepAwake'
 
 type Phase = 'idle' | 'loading' | 'running' | 'over'
@@ -491,13 +492,26 @@ export function SymbolTrainer({
 
         {!inRun && (
           <fieldset className="flex flex-col gap-3">
-            <Segmented
-              label={t.modeLabel}
-              options={SYMBOL_MODES.map((id) => ({ id, label: t.modes[id] }))}
-              selected={mode}
-              onSelect={(id) => changeSettings(() => setMode(id))}
-              help={`${t.modeHelp[mode]} ${t.scoringHelp[mode]}`}
-            />
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="font-medium">{t.modeLabel}</span>
+              <Select
+                value={mode}
+                onChange={(e) => {
+                  const next = e.target.value as SymbolMode
+                  changeSettings(() => setMode(next))
+                }}
+                className={`${INPUT_CLASS} w-full`}
+              >
+                {SYMBOL_MODES.map((id) => (
+                  <option key={id} value={id}>
+                    {t.modes[id]}
+                  </option>
+                ))}
+              </Select>
+              <span className="text-zinc-600 dark:text-zinc-400">
+                {t.modeHelp[mode]} {t.scoringHelp[mode]}
+              </span>
+            </label>
             {/* One game is too few positions for a streak. */}
             {!game && (
               <Segmented
