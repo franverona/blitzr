@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Chess } from 'chess.js'
+import { Chess, type Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import { BoardCoordinates } from './BoardCoordinates'
 import { markPuzzleRevealed, markPuzzleSolved, recordPuzzleFail } from '@/app/actions'
@@ -11,10 +11,12 @@ import { getStrings } from '@/lib/i18n/strings'
 import { legalDestinations, moveBetween } from '@/lib/legalMoves'
 import { lineAfterMove, puzzleColorToMove, type MateProblem } from '@/lib/mateProblems'
 import type { PuzzlePointsChange } from '@/lib/puzzlePoints'
+import { refutationReply, refuteWrongMove, type Refutation } from '@/lib/puzzleRefutation'
 import { BOARD_ANIMATION_DURATION_MS, resolveOrientation } from '@/lib/theme'
 import { useSettings, useMoveSound } from './SettingsProvider'
 import { LegalMoveSquare } from './LegalMoveSquare'
 import { MoveSequence } from './MoveSequence'
+import { useFormatSan } from './PieceMoveLabel'
 import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
 import { ErrorText } from './ErrorText'
 import { PuzzlePoints } from './PuzzlePoints'
@@ -23,7 +25,12 @@ import { NavButton, NavIcon } from './BoardNavControls'
 import { buttonClass } from './styles'
 import { useKeepAwake } from './useKeepAwake'
 
-type Feedback = 'incorrect' | null
+interface Mistake {
+  fen: string
+  from: string
+  to: string
+  ply: number
+}
 
 // The solver plays their own moves; the opponent's replies play themselves. No hints.
 // A defence puzzle is one ply: any of `problem.saves` solves it.
@@ -44,9 +51,9 @@ export function PuzzleBoard({
   const s = getStrings()
   useKeepAwake()
   const router = useRouter()
+  const formatSan = useFormatSan()
   const boardColors = useSettings()
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null)
-  const [feedback, setFeedback] = useState<Feedback>(null)
   const [ply, setPly] = useState(0)
   // The ply on screen; ◀/▶ can move it back from the live tip (`ply`).
   const [viewPly, setViewPly] = useState(0)
@@ -54,8 +61,12 @@ export function PuzzleBoard({
   // The board already shows it solved, so a failed save would otherwise only surface on reload.
   const [saveFailed, setSaveFailed] = useState(false)
   const [saved, setSaved] = useState(false)
-  // Played on the board, then taken back after WRONG_MOVE_SHOWN_MS.
-  const [wrongMove, setWrongMove] = useState<{ fen: string; from: string; to: string } | null>(null)
+  // The last wrong move, kept after it's taken back so its explanation stays until the next one.
+  const [mistake, setMistake] = useState<Mistake | null>(null)
+  // Undefined until worked out, null when nothing could be proven.
+  const [refutation, setRefutation] = useState<Refutation | null | undefined>(undefined)
+  // What the board shows of the mistake: the move, then the opponent's reply, then neither.
+  const [mistakeStage, setMistakeStage] = useState<'move' | 'reply' | null>(null)
   const [points, setPoints] = useState(initialPoints)
   // Keyed so the same delta twice in a row restarts its timer.
   const [pointsDelta, setPointsDelta] = useState<{ value: number; key: number } | null>(null)
@@ -89,7 +100,9 @@ export function PuzzleBoard({
   }, [problem.fen, line, maxViewPly])
 
   const fen = positions[viewPly]
-  const boardFen = wrongMove?.fen ?? fen
+  const wrongMove = mistakeStage ? mistake : null
+  const reply = mistakeStage === 'reply' ? refutationReply(refutation) : null
+  const boardFen = reply?.fen ?? wrongMove?.fen ?? fen
   useMoveSound(boardFen)
   const turnColor = fen.split(' ')[1] === 'b' ? 'black' : 'white'
   const isLive = viewPly === ply
@@ -100,7 +113,7 @@ export function PuzzleBoard({
     // The promotion overlay refers to the current position's squares.
     if (pendingPromotion) return
     setSelectedSquare(null)
-    setWrongMove(null)
+    setMistakeStage(null)
     setViewPly(Math.max(0, Math.min(maxViewPly, p)))
   }
 
@@ -117,7 +130,7 @@ export function PuzzleBoard({
       if (now - lastNavAtRef.current < BOARD_ANIMATION_DURATION_MS) return
       lastNavAtRef.current = now
       setSelectedSquare(null)
-      setWrongMove(null)
+      setMistakeStage(null)
       const delta = e.key === 'ArrowLeft' ? -1 : 1
       setViewPly((vp) => Math.max(0, Math.min(maxViewPly, vp + delta)))
     }
@@ -136,10 +149,26 @@ export function PuzzleBoard({
   }, [opponentToMove, ply])
 
   useEffect(() => {
-    if (!wrongMove) return
-    const timer = setTimeout(() => setWrongMove(null), WRONG_MOVE_SHOWN_MS)
+    if (!mistake) return
+    // Off the click, once the move's animation is over: the search can take tens of ms.
+    const timer = setTimeout(
+      () => setRefutation(refuteWrongMove(problem, mistake.ply, mistake.fen, mistake.to)),
+      REFUTATION_DELAY_MS,
+    )
     return () => clearTimeout(timer)
-  }, [wrongMove])
+  }, [mistake, problem])
+
+  useEffect(() => {
+    if (!mistakeStage || refutation === undefined) return
+    const timer =
+      mistakeStage === 'move'
+        ? setTimeout(
+            () => setMistakeStage(refutationReply(refutation) ? 'reply' : null),
+            WRONG_MOVE_SHOWN_MS - REFUTATION_DELAY_MS,
+          )
+        : setTimeout(() => setMistakeStage(null), REPLY_SHOWN_MS)
+    return () => clearTimeout(timer)
+  }, [mistakeStage, refutation])
 
   useEffect(() => {
     if (!pointsDelta) return
@@ -168,12 +197,12 @@ export function PuzzleBoard({
     [legalMoves],
   )
   const lastMove = useMemo(
-    () => (wrongMove ? null : moveBetween(positions[viewPly - 1], fen)),
-    [wrongMove, positions, viewPly, fen],
+    () => (wrongMove ? reply : moveBetween(positions[viewPly - 1], fen)),
+    [wrongMove, reply, positions, viewPly, fen],
   )
 
   function attemptMove(from: string, to: string, promotion?: PromotionPiece): boolean {
-    if (finished || !isLive || wrongMove || opponentToMove) return false
+    if (finished || !isLive || opponentToMove) return false
     // Without an explicit piece, a promotion move opens the picker instead.
     if (!promotion) {
       if (pendingPromotion) return false
@@ -196,7 +225,8 @@ export function PuzzleBoard({
     setPendingPromotion(null)
     const nextLine = lineAfterMove(problem, ply, move.san)
     if (nextLine) {
-      setFeedback(null)
+      setMistake(null)
+      setMistakeStage(null)
       setPlayedLine(nextLine)
       const nextPly = ply + 1
       setPly(nextPly)
@@ -205,8 +235,9 @@ export function PuzzleBoard({
         saveSolved()
       }
     } else {
-      setFeedback('incorrect')
-      setWrongMove({ fen: chess.fen(), from: move.from, to: move.to })
+      setMistake({ fen: chess.fen(), from: move.from, to: move.to, ply })
+      setRefutation(undefined)
+      setMistakeStage('move')
       recordPuzzleFail(problem.id).then(applyPointsChange, (err) => console.error(err))
     }
     return true
@@ -237,8 +268,11 @@ export function PuzzleBoard({
     return attemptMove(sourceSquare, targetSquare)
   }
 
-  function handleSquareClick({ square, piece }: { square: string; piece: unknown | null }) {
-    if (finished || !isLive || pendingPromotion || wrongMove || opponentToMove) return
+  function handleSquareClick({ square }: { square: string }) {
+    if (finished || !isLive || pendingPromotion || opponentToMove) return
+    // A click on a mistake takes it back at once, so it applies to the real position's pieces.
+    setMistakeStage(null)
+    const piece = new Chess(fen).get(square as Square)
     if (selectedSquare) {
       if (selectedSquare === square) {
         setSelectedSquare(null)
@@ -270,8 +304,8 @@ export function PuzzleBoard({
               options={{
                 position: boardFen,
                 boardOrientation: orientation,
-                allowDragging:
-                  !finished && isLive && !pendingPromotion && !wrongMove && !opponentToMove,
+                allowDragging: !finished && isLive && !pendingPromotion && !opponentToMove,
+                onPieceDrag: () => setMistakeStage(null),
                 onPieceDrop: handleDrop,
                 onSquareClick: handleSquareClick,
                 animationDurationInMs: BOARD_ANIMATION_DURATION_MS,
@@ -329,8 +363,11 @@ export function PuzzleBoard({
         {saves && !finished && (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.puzzles.defendPrompt}</p>
         )}
-        {feedback === 'incorrect' && !finished && isLive && (
-          <ErrorText>{saves ? s.puzzles.allowsMate : s.puzzles.incorrect}</ErrorText>
+        {mistake && !finished && isLive && (
+          <ErrorText>
+            {saves ? s.puzzles.allowsMate : s.puzzles.incorrect}
+            {refutation && ` ${s.puzzles.refutation(refutation, formatSan)}`}
+          </ErrorText>
         )}
         {finished && (
           <p
@@ -368,7 +405,8 @@ export function PuzzleBoard({
           <button
             onClick={() => {
               setPendingPromotion(null)
-              setWrongMove(null)
+              setMistake(null)
+              setMistakeStage(null)
               setRevealed(true)
               setViewPly(line.length)
               // Only queues it for a retry on Today, so a failed save just loses that.
@@ -415,6 +453,8 @@ export function PuzzleBoard({
 }
 
 const WRONG_MOVE_SHOWN_MS = 800
+const REFUTATION_DELAY_MS = BOARD_ANIMATION_DURATION_MS + 50
+const REPLY_SHOWN_MS = 1600
 const OPPONENT_REPLY_DELAY_MS = 500
 const POINTS_DELTA_SHOWN_MS = 2000
 const AUTO_ADVANCE_DELAY_MS = 1200

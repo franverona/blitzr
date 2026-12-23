@@ -26,3 +26,8 @@ filter but the status. "Revealed" means revealed and still unsolved, what Today 
 list it was opened from. A bare URL (Today, bookmarks) means the default filters, i.e. unsolved.
 `puzzleNeighbors()` works from the full list, since the open puzzle may stop matching (just solved)
 while `PuzzleBoard` is mounted: its neighbours must not change on that refresh.
+
+**Wrong moves** (`lib/puzzleRefutation.ts`): `PuzzleBoard` shows the move, plays the opponent's reply,
+then takes both back. It searches in the browser with its own move budget (tens of ms at worst) and
+only says what it proved; out of budget, or a move that forces mate as well, means no reason shown.
+It names the reply but never the right move: "no hints" is a deliberate rule.

@@ -46,7 +46,7 @@ any way that implies endorsement.
   win, and an accuracy trend; opens on the last week (all time is one click away)
 - **Learn**: opening, endgame and classic-position lessons with study, quiz and play-it-out modes
 - **Puzzles**: mate-in-N and defence puzzles (you play your moves, the opponent's replies play
-  themselves), with a points total (+10 per mate move on a
+  themselves; a wrong move shows the reply that refutes it, then is taken back), with a points total (+10 per mate move on a
   puzzle's first solve, −5 per wrong move, never below 0) shown while solving, on the puzzle list
   (click it for a chart of the total at the end of each day you played) and on Today. The list
   filters by progress (including those whose solution you revealed and haven't solved since), side,
