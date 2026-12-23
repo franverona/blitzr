@@ -56,7 +56,9 @@ any way that implies endorsement.
   square, or play your side of one of your games (from the start or mid-game) from each move's
   notation. Or the other way round: the board shows a square, a piece's move or each move of one
   of your games, and you type the square's name (coordinates hidden). Or tell whether a named square
-  is light or dark, on buttons or keys (in a time trial each mistake takes a point away). Time trial (30 s, 1 min or 3 min, after a 3-2-1 countdown) or streak (one miss ends it); every run played to its end is saved,
+  is light or dark, on buttons or keys (in a time trial each mistake takes a point away). Or practise
+  your weak squares: like finding or naming a square, but asking mostly the ones you've missed lately
+  (also linked from the heatmaps). Time trial (30 s, 1 min or 3 min, after a 3-2-1 countdown) or streak (one miss ends it); every run played to its end is saved,
   with best, recent average and a score chart per mode and type on `/vision/stats`, plus a heatmap
   of the squares you miss most (all but playing a game's moves), one board per side you viewed it from
   (resettable there or in Settings → Data)

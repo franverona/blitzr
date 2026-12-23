@@ -1251,12 +1251,14 @@ const en = {
     },
     typeModes: {
       squares: 'Name the square',
+      weak: 'Name your weak squares',
       piece: 'Name where the piece went',
       game: "Name the game's moves",
       middlegame: 'Name moves from the middlegame',
     },
     typeModeHelp: {
       squares: 'Type the name of the highlighted square.',
+      weak: 'Like Name the square, but asks mostly the squares you miss.',
       piece: 'A lone piece moves; type the square it lands on.',
       game: 'Each move of one of your games is played; type the square it lands on.',
       middlegame: "Like Name the game's moves, starting in the middle of a game.",
@@ -1266,6 +1268,7 @@ const en = {
     squareInputLabel: 'Square name',
     modes: {
       squares: 'Find the square',
+      weak: 'Find your weak squares',
       piece: 'Move the piece',
       game: 'Play the game',
       middlegame: 'From the middlegame',
@@ -1273,11 +1276,15 @@ const en = {
     },
     modeHelp: {
       squares: 'Click the named square on an empty board.',
+      weak: 'Like Find the square, but asks mostly the squares you miss.',
       piece: 'Move the piece to the named square.',
       game: 'Play your side of one of your games, move by move, from its notation.',
       middlegame: 'Like Play the game, starting in the middle of a game.',
       color: "A square is named; say whether it's light or dark without looking at a board.",
     },
+    weakList: (side: string): string => `${side}, mostly:`,
+    weakTooFew: (min: number): string =>
+      `Not enough recent misses to practise. It takes ${min} different squares missed with this answer and side; finding or naming squares and piece moves all count.`,
     sides: { white: 'White', black: 'Black', both: 'Both' },
     timeModes: { time: 'Time trial', streak: 'Streak' },
     timeLimitLabel: 'Duration',
@@ -1336,6 +1343,7 @@ const en = {
       missedTitle: 'Most missed squares',
       missedIntro:
         "Each miss counts the square you were asked for: in Move the piece, and when naming a move, where the piece went. White's and Black's side are kept apart, since the board is flipped. Playing a game's moves misses moves, not squares, so those aren't counted.",
+      practiseWeak: 'Practise your weak squares',
       missedNone: 'No misses yet.',
       mostMissed: 'Most missed',
       missedCount: (square: string, n: number) => `${square}: ${n} miss${n === 1 ? '' : 'es'}`,
@@ -2751,12 +2759,14 @@ const es: Strings = {
     },
     typeModes: {
       squares: 'Nombra la casilla',
+      weak: 'Nombra tus casillas débiles',
       piece: 'Nombra adónde fue la pieza',
       game: 'Nombra las jugadas de la partida',
       middlegame: 'Nombra jugadas desde el medio juego',
     },
     typeModeHelp: {
       squares: 'Escribe el nombre de la casilla resaltada.',
+      weak: 'Como Nombra la casilla, pero pide sobre todo las casillas que fallas.',
       piece: 'Una pieza sola se mueve; escribe la casilla a la que llega.',
       game: 'Se juega cada jugada de una de tus partidas; escribe la casilla a la que llega.',
       middlegame: 'Como Nombra las jugadas de la partida, empezando en mitad de la partida.',
@@ -2766,6 +2776,7 @@ const es: Strings = {
     squareInputLabel: 'Nombre de la casilla',
     modes: {
       squares: 'Encuentra la casilla',
+      weak: 'Encuentra tus casillas débiles',
       piece: 'Mueve la pieza',
       game: 'Juega la partida',
       middlegame: 'Desde el medio juego',
@@ -2773,11 +2784,15 @@ const es: Strings = {
     },
     modeHelp: {
       squares: 'Pulsa la casilla indicada en un tablero vacío.',
+      weak: 'Como Encuentra la casilla, pero pide sobre todo las casillas que fallas.',
       piece: 'Mueve la pieza a la casilla indicada.',
       game: 'Juega tu bando de una de tus partidas, jugada a jugada, a partir de su notación.',
       middlegame: 'Como Juega la partida, empezando a mitad de partida.',
       color: 'Se nombra una casilla; di si es clara u oscura sin mirar un tablero.',
     },
+    weakList: (side: string): string => `${side}, sobre todo:`,
+    weakTooFew: (min: number): string =>
+      `No hay suficientes fallos recientes para practicar. Hacen falta ${min} casillas distintas falladas con esta respuesta y este bando; cuenta encontrar o nombrar casillas y jugadas de una pieza.`,
     sides: { white: 'Blancas', black: 'Negras', both: 'Ambos' },
     timeModes: { time: 'Contrarreloj', streak: 'Racha' },
     timeLimitLabel: 'Duración',
@@ -2837,6 +2852,7 @@ const es: Strings = {
       missedTitle: 'Casillas más falladas',
       missedIntro:
         'Cada fallo cuenta la casilla que se pedía: en Mueve la pieza, y al nombrar una jugada, adonde fue la pieza. El lado de las blancas y el de las negras van por separado, ya que el tablero está girado. Jugar las jugadas de una partida falla jugadas, no casillas, así que no cuentan.',
+      practiseWeak: 'Practica tus casillas débiles',
       missedNone: 'Aún no hay fallos.',
       mostMissed: 'Más falladas',
       missedCount: (square: string, n: number) => `${square}: ${n} fallo${n === 1 ? '' : 's'}`,

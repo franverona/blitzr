@@ -50,6 +50,8 @@ import {
   type PuzzlePointsChange,
   type PuzzlePointsEntry,
 } from '../../puzzlePoints'
+import { VISION_MODES, isGameMode } from '../../vision'
+import type { VisionMissRun } from '../../visionWeak'
 import { backupDatabase } from './backup'
 import { foldForSearch } from './fold'
 import { libsqlConfig } from './libsql'
@@ -1085,6 +1087,51 @@ export class SqliteGameRepository {
       square: r.square,
       color: r.color as VisionMiss['color'],
     }))
+  }
+
+  /** The last `limit` runs whose misses are squares, newest first; not color mode's, which don't
+   *  test finding or naming a square. */
+  async listRecentMissRuns(limit: number): Promise<VisionMissRun[]> {
+    const db = await this.ready()
+    const rows = await db
+      .selectFrom((eb) =>
+        eb
+          .selectFrom('vision_runs')
+          .select(['id', 'answer', 'side', 'score', 'mistakes'])
+          .where('mode', '!=', 'color')
+          .where((w) =>
+            w.or([w('answer', '=', 'type'), w('mode', 'not in', VISION_MODES.filter(isGameMode))]),
+          )
+          .orderBy('id', 'desc')
+          .limit(limit)
+          .as('runs'),
+      )
+      .leftJoin('vision_misses', 'vision_misses.run_id', 'runs.id')
+      .select([
+        'runs.id',
+        'runs.answer',
+        'runs.side',
+        'runs.score',
+        'runs.mistakes',
+        'vision_misses.square',
+        'vision_misses.color',
+      ])
+      .orderBy('runs.id', 'desc')
+      .execute()
+    const runs = new Map<number, VisionMissRun>()
+    for (const r of rows) {
+      const run = runs.get(r.id) ?? {
+        answer: r.answer as VisionAnswer,
+        side: r.side as VisionSide,
+        prompts: r.score + r.mistakes,
+        misses: [],
+      }
+      runs.set(r.id, run)
+      if (r.square !== null) {
+        run.misses.push({ square: r.square, color: r.color as VisionMiss['color'] })
+      }
+    }
+    return [...runs.values()]
   }
 
   /** Oldest first. */

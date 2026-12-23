@@ -618,6 +618,45 @@ describe('SqliteGameRepository vision runs', () => {
       { mode: 'game', answer: 'type', square: 'f3', color: 'black' },
     ])
   })
+
+  it('lists the recent runs whose misses are squares, newest first, up to a limit', async () => {
+    const base = { timeMode: 'streak', score: 4, mistakes: 1, durationMs: 5000 } as const
+    // Neither counts, nor uses up the limit.
+    await repo.addVisionRun({
+      ...base,
+      mode: 'color',
+      answer: 'click',
+      side: 'white',
+      missedSquares: [{ square: 'h1', color: 'white' }],
+    })
+    await repo.addVisionRun({
+      ...base,
+      mode: 'game',
+      answer: 'click',
+      side: 'white',
+      missedSquares: [],
+    })
+    await repo.addVisionRun({
+      ...base,
+      mode: 'weak',
+      answer: 'click',
+      side: 'white',
+      mistakes: 0,
+      missedSquares: [],
+    })
+    const weak = { answer: 'click', side: 'white', prompts: 4, misses: [] }
+    const game = {
+      answer: 'type',
+      side: 'black',
+      prompts: 8,
+      misses: [{ square: 'f3', color: 'black' }],
+    }
+    expect(await repo.listRecentMissRuns(2)).toEqual([weak, game])
+    const all = await repo.listRecentMissRuns(10)
+    expect(all).toHaveLength(3)
+    expect(all[2]).toMatchObject({ side: 'both', prompts: 14 })
+    expect(all[2].misses).toHaveLength(2)
+  })
 })
 
 describe('SqliteGameRepository symbol runs', () => {
