@@ -93,7 +93,7 @@ export default async function PuzzlesPage({
               </div>
               {nextUnsolved && (
                 <Link
-                  href={`/puzzles/${nextUnsolved.id}${query}`}
+                  href={`/puzzles/${nextUnsolved.id}${puzzleFiltersQuery({ ...filters, status: 'unsolved' })}`}
                   className={buttonClass({ size: 'sm' })}
                 >
                   {s.puzzlesPage.nextUnsolved}
