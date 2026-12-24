@@ -49,6 +49,7 @@ export interface PlayoutMessages {
 export function PlayoutBoard({
   initialFen,
   myColor,
+  orientation = myColor,
   engineOptions = [],
   movetimeMs,
   goal = 'mate',
@@ -61,6 +62,8 @@ export function PlayoutBoard({
 }: {
   initialFen: string
   myColor: MyColor
+  /** The side at the bottom; defaults to `myColor`. */
+  orientation?: MyColor
   /** `setoption` commands sent once, before the engine's first search. */
   engineOptions?: string[]
   movetimeMs: number
@@ -356,12 +359,16 @@ export function PlayoutBoard({
         </div>
       )}
 
-      <BoardCoordinates show={boardColors.showCoordinates} orientation={myColor} className="w-full">
+      <BoardCoordinates
+        show={boardColors.showCoordinates}
+        orientation={orientation}
+        className="w-full"
+      >
         <div className="relative w-full overflow-hidden rounded shadow-lg">
           <Chessboard
             options={{
               position: shownFen,
-              boardOrientation: myColor,
+              boardOrientation: orientation,
               allowDragging: myTurn && !pendingPromotion,
               onPieceDrop: ({ sourceSquare, targetSquare }) =>
                 targetSquare ? attemptMove(sourceSquare, targetSquare) : false,
@@ -386,7 +393,7 @@ export function PlayoutBoard({
             <PromotionPicker
               color={myColor}
               square={pendingPromotion.to}
-              orientation={myColor}
+              orientation={orientation}
               onChoose={choosePromotion}
             />
           )}

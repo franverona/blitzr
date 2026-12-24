@@ -6,10 +6,13 @@ import { recordLessonPlayWin } from '@/app/actions'
 import { botMovetimeMs, botUciOptions, type BotElo } from '@/lib/botStrength'
 import { getStrings } from '@/lib/i18n/strings'
 import { swapColors } from '@/lib/positions'
+import { resolveOrientation } from '@/lib/theme'
 import type { Lesson, MyColor } from '@/lib/types'
+import { useBoardContext } from './BoardContext'
 import { BotStrengthSelect } from './BotStrengthSelect'
 import { PlayoutBoard, type PlayoutGoal } from './PlayoutBoard'
 import { Select } from './Select'
+import { useSettings } from './SettingsProvider'
 import { INPUT_CLASS } from './styles'
 
 // Enough to defend K+Q/K+R vs K well; the engine never has a real choice to make.
@@ -33,6 +36,8 @@ export function EndgamePlayout({
   const s = getStrings()
   const [elo, setElo] = useState<BotElo | null>(null)
   const [color, setColor] = useState<MyColor>(lesson.primaryColor)
+  const { boardOrientation, setBoardOrientation } = useBoardContext()
+  const { trainingOrientation } = useSettings()
   const goal: PlayoutGoal =
     lesson.playGoal ?? (lesson.moves.at(-1)?.san.includes('=') ? 'promotion' : 'mate')
   return (
@@ -41,6 +46,7 @@ export function EndgamePlayout({
       key={`${color}-${elo ?? 'full'}`}
       initialFen={color === lesson.primaryColor ? lesson.initialFen : swapColors(lesson.initialFen)}
       myColor={color}
+      orientation={boardOrientation}
       engineOptions={elo ? botUciOptions(elo) : []}
       movetimeMs={elo ? botMovetimeMs(elo) : FULL_STRENGTH_MOVETIME_MS}
       goal={goal}
@@ -67,7 +73,11 @@ export function EndgamePlayout({
               <Select
                 value={color}
                 disabled={inProgress}
-                onChange={(e) => setColor(e.target.value === 'black' ? 'black' : 'white')}
+                onChange={(e) => {
+                  const next = e.target.value === 'black' ? 'black' : 'white'
+                  setColor(next)
+                  setBoardOrientation(resolveOrientation(trainingOrientation, next))
+                }}
                 className={INPUT_CLASS}
               >
                 <option value="white">{s.common.color.white}</option>
