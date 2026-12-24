@@ -929,6 +929,7 @@ const en = {
   },
   endgamePlayout: {
     play: 'Play it out',
+    playAs: 'Play as',
     yourMove: (color: string, move: number) => `Playing as ${color} — move ${move}`,
     engineThinking: 'Stockfish is defending…',
     won: (moves: number) => `Done in ${moves} move${moves === 1 ? '' : 's'}!`,
@@ -2430,6 +2431,7 @@ const es: Strings = {
   },
   endgamePlayout: {
     play: 'Jugarlo',
+    playAs: 'Juegas con',
     yourMove: (color: string, move: number) => `Juegas con ${color} — jugada ${move}`,
     engineThinking: 'Stockfish defiende…',
     won: (moves: number) => `¡Hecho en ${moves} ${moves === 1 ? 'jugada' : 'jugadas'}!`,
