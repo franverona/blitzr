@@ -10,7 +10,8 @@ description: Rules for adding or editing /learn lessons (opening, endgame, posit
   gitignored `data/polgar-mates.json`.
 - Lesson content is hand-authored (`lib/openingTheory.ts`, `lib/endgameTheory.ts`,
   `lib/positionTheory.ts`); `/learn`'s Defenses tab is the opening lessons framed for Black.
-- Play's goal is mate, promotion, or a lesson's `playGoal` (a draw to hold).
+- Play's goal is mate, promotion, or a lesson's `playGoal` (a draw to hold). It's
+  offered in either color (`swapColors()`); Study and Quiz aren't, since their text names squares.
 - `lesson_progress` is keyed by slug (keep slugs stable) and stores the quiz and the strongest
   Play win; a lesson is done with both (openings: the quiz).
 - Read every `sourceUrl` live before citing it. **Summaries are paraphrased, never copied**

@@ -5,16 +5,23 @@ import toast from 'react-hot-toast'
 import { recordLessonPlayWin } from '@/app/actions'
 import { botMovetimeMs, botUciOptions, type BotElo } from '@/lib/botStrength'
 import { getStrings } from '@/lib/i18n/strings'
-import type { Lesson } from '@/lib/types'
+import { swapColors } from '@/lib/positions'
+import { resolveOrientation } from '@/lib/theme'
+import type { Lesson, MyColor } from '@/lib/types'
+import { useBoardContext } from './BoardContext'
 import { BotStrengthSelect } from './BotStrengthSelect'
 import { PlayoutBoard, type PlayoutGoal } from './PlayoutBoard'
+import { Select } from './Select'
+import { useSettings } from './SettingsProvider'
+import { INPUT_CLASS } from './styles'
 
 // Enough to defend K+Q/K+R vs K well; the engine never has a real choice to make.
 const FULL_STRENGTH_MOVETIME_MS = 300
 
 /**
  * A lesson's position played out against Stockfish at a chosen strength: the user has the lesson's
- * side. Won per the lesson's goal: mate, promotion (a line ending in one), or `playGoal`.
+ * side, in either color (the other one swaps the whole position's colors). Won per the lesson's
+ * goal: mate, promotion (a line ending in one), or `playGoal`.
  */
 export function EndgamePlayout({
   lesson,
@@ -28,14 +35,18 @@ export function EndgamePlayout({
 }) {
   const s = getStrings()
   const [elo, setElo] = useState<BotElo | null>(null)
+  const [color, setColor] = useState<MyColor>(lesson.primaryColor)
+  const { boardOrientation, setBoardOrientation } = useBoardContext()
+  const { trainingOrientation } = useSettings()
   const goal: PlayoutGoal =
     lesson.playGoal ?? (lesson.moves.at(-1)?.san.includes('=') ? 'promotion' : 'mate')
   return (
     <PlayoutBoard
-      // The engine is configured once, so a new strength needs a fresh board.
-      key={elo ?? 'full'}
-      initialFen={lesson.initialFen}
-      myColor={lesson.primaryColor}
+      // The engine is configured once, so a new strength needs a fresh board; so does a new color.
+      key={`${color}-${elo ?? 'full'}`}
+      initialFen={color === lesson.primaryColor ? lesson.initialFen : swapColors(lesson.initialFen)}
+      myColor={color}
+      orientation={boardOrientation}
       engineOptions={elo ? botUciOptions(elo) : []}
       movetimeMs={elo ? botMovetimeMs(elo) : FULL_STRENGTH_MOVETIME_MS}
       goal={goal}
@@ -57,6 +68,22 @@ export function EndgamePlayout({
         top: (inProgress) => (
           <div className="flex flex-col gap-2">
             {header}
+            <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+              {s.endgamePlayout.playAs}
+              <Select
+                value={color}
+                disabled={inProgress}
+                onChange={(e) => {
+                  const next = e.target.value === 'black' ? 'black' : 'white'
+                  setColor(next)
+                  setBoardOrientation(resolveOrientation(trainingOrientation, next))
+                }}
+                className={INPUT_CLASS}
+              >
+                <option value="white">{s.common.color.white}</option>
+                <option value="black">{s.common.color.black}</option>
+              </Select>
+            </label>
             <BotStrengthSelect
               value={elo}
               onChange={setElo}
