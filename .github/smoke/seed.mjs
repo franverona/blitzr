@@ -178,6 +178,20 @@ const data = [
     `INSERT INTO symbol_answers (run_id, mode, asked, given)
       SELECT id, 'side', 'white', 'equal' FROM symbol_runs WHERE mode = 'side'`,
   ],
+  // A solved puzzle with its points, and a revealed one. Both sit well past the unfiltered list's
+  // first page, so only a working status filter shows them.
+  [
+    `INSERT INTO puzzle_progress (puzzle_id, solved_at)
+      VALUES (10296, '1970-01-01T00:00:00.000Z')`,
+  ],
+  [
+    `INSERT INTO puzzle_points (puzzle_id, delta, created_at)
+      VALUES (10296, 10, '1970-01-01T00:00:00.000Z')`,
+  ],
+  [
+    `INSERT INTO puzzle_reveals (puzzle_id, revealed_at)
+      VALUES (10295, '1970-01-01T00:00:00.000Z')`,
+  ],
   // The app fills these on write (foldForSearch()); the seeds are ASCII, so lower() agrees.
   [
     `UPDATE games SET white_folded = lower(white_username), black_folded = lower(black_username),
