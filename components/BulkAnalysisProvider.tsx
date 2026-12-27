@@ -19,7 +19,7 @@ const TOAST_ID = 'bulk-analysis'
 
 const BulkAnalysisContext = createContext<BulkAnalysisContextValue | null>(null)
 
-// Mounted in the root layout so a run survives navigation.
+// Mounted in the app shell (app/(app)/layout.tsx) so a run survives navigation.
 export function BulkAnalysisProvider({ children }: { children: React.ReactNode }) {
   const [progress, setProgress] = useState<BulkAnalysisProgress | null>(null)
   const { analysisStrength } = useSettings()
