@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     'next-env.d.ts',
     // Vendored engine assets copied by scripts/setup-stockfish.mjs.
     'public/stockfish/**',
+    // Agent worktrees are full checkouts.
+    '.claude/worktrees/**',
   ]),
 ])
 
