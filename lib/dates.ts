@@ -66,7 +66,10 @@ export function zonedParts(date: Date, timeZone = configuredTimeZone()): ZonedPa
   }
 }
 
-/** Epoch ms of a wall-clock time in `timeZone`. Out-of-range fields roll over, as in `new Date()`. */
+/**
+ * Epoch ms of a wall-clock time in `timeZone`. As in `new Date()`, out-of-range fields roll over,
+ * a time skipped by a DST change moves forward, and an invalid date is NaN.
+ */
 export function zonedTime(
   year: number,
   month: number,
@@ -79,13 +82,17 @@ export function zonedTime(
   if (!timeZone) return new Date(year, month - 1, day, hour, minute, second).getTime()
   const wall = Date.UTC(year, month - 1, day, hour, minute, second)
   const offsetAt = (t: number) => {
-    const p = zonedParts(new Date(t), timeZone)
+    const date = new Date(t)
+    if (Number.isNaN(date.getTime())) return NaN
+    const p = zonedParts(date, timeZone)
     return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - t
   }
   const guess = wall - offsetAt(wall)
   // Near a DST change the offset at the guess can differ from the one at `wall`.
   const offset = offsetAt(guess)
-  return wall - offset
+  const time = wall - offset
+  // Neither offset reads back as `wall`: the change skipped it.
+  return offsetAt(time) === offset ? time : Math.max(guess, time)
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
