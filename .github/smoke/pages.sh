@@ -86,3 +86,10 @@ check /games/smoke-thrown '<span aria-hidden="true">??</span>'
 check /puzzles/10001 'Lichess puzzle bjqrC'
 check /puzzles/20002 'Lichess puzzle e1pHA'
 check '/puzzles?kind=defend' 'href="/puzzles/20002?kind=defend"'
+check '/puzzles?status=solved' 'href="/puzzles/10296?status=solved"'
+check '/puzzles?status=revealed' 'href="/puzzles/10295?status=revealed"'
+# The solved one is the lowest-rated medium puzzle: first in this list if it still counted as unsolved.
+check '/puzzles?difficulty=medium' 'href="/puzzles/10298?difficulty=medium"'
+check_absent '/puzzles?difficulty=medium' 'href="/puzzles/10296?difficulty=medium"'
+# The badge is a button only with points stored.
+check /puzzles '10 points</button>'
