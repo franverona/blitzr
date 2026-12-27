@@ -19,8 +19,8 @@ paths:
   the played best move's runner-up was at least a mistake, skipping decided positions and
   recaptures. `⨁` is `timeTroublePlies()`. The annotated PGN carries them as NAGs, a position's
   only where its band changes.
-- Bulk "Analyze all" state lives in `BulkAnalysisProvider` (root layout) so a run survives
-  navigation; cancel is checked between games.
+- Bulk "Analyze all" state lives in `BulkAnalysisProvider` (`app/(app)/layout.tsx`) so a run
+  survives navigation; cancel is checked between games.
 - Tactical explanations (`lib/tactics.ts`, `lib/hangingPiece.ts`) are deliberately narrow:
   one-ply lookback, no exchange evaluation, absolute pins only.
 - **What a blunder cost** (`lib/blunderLoss.ts`): a mate allowed or missed, else material, from the

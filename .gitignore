@@ -50,6 +50,7 @@ next-env.d.ts
 /data/*.db-shm
 /data/*.db-wal
 /data/backups/
+/data/*.log
 # Polgár's book is copyrighted: the source PGN and its import stay local
 /polgar.pgn
 /data/polgar-mates.json
