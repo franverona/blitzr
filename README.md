@@ -112,7 +112,7 @@ only fetch incomplete months, and run on their own when you open Blitzr an hour 
 
 Other settings come from the environment: copy `.env.example` to `.env.local`, which documents
 them (`NEXT_PUBLIC_LOCALE=es` for Spanish, `BLITZR_DATA_DIR`, `BLITZR_AUTO_SYNC_MINUTES`,
-`BLITZR_PGN_INBOX`, `BLITZR_BACKUPS_KEEP`).
+`BLITZR_PGN_INBOX`, `BLITZR_BACKUPS_KEEP`, `BLITZR_TIME_ZONE`).
 
 **Upgrading from env usernames:** `CHESSCOM_USERNAME` / `LICHESS_USERNAME` are no longer read, so an
 install that used them opens the first-run steps once. Enter the same usernames: the account that
@@ -352,6 +352,7 @@ curl -s https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc |
   - Lesson quizzes: `H` shows the move, `R` restarts.
   - Puzzles: ←/→ step through the moves played. Playing a position out: ←/→ and Home/End.
   - Symbols: `1`–`N` pick an answer, Enter/→ goes to the next question.
+  - Board vision, "Light or dark?": `L`/`D` answer (`C`/`O` in Spanish).
 - **Security**: Blitzr answers only requests to `localhost`, `127.0.0.1` or `[::1]` (against DNS
   rebinding), runs only its own scripts (CSP), and can't be framed. To serve it under another
   hostname ([hosting](#hosting-vercel--turso)), list it in `BLITZR_ALLOWED_HOSTS` (comma-separated); requests to it

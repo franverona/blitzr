@@ -11,7 +11,8 @@ function subscribePhone(onChange: () => void) {
   return () => query.removeEventListener('change', onChange)
 }
 
-/** Mounted once in the root layout; anything calls `toast()` / `toast.error()`. Click dismisses. */
+/** Mounted once in the app shell (app/(app)/layout.tsx); anything calls `toast()` /
+ *  `toast.error()`. Click dismisses. */
 export function Toaster() {
   // Phones: at the bottom it would cover the tab bar and the pinned board controls.
   const phone = useSyncExternalStore(

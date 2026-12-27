@@ -152,7 +152,7 @@ export interface VisionRunsTable {
   created_at: string
 }
 
-/** One missed square of a /vision run (squares and piece modes). */
+/** One missed square of a /vision run (only where `missesAreSquares()`). */
 export interface VisionMissesTable {
   id: Generated<number>
   run_id: number
