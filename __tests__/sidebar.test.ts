@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_SIDEBAR_LAYOUT,
+  hidesTabBar,
   homeHref,
   NAV_KEYS,
   parseSidebarLayout,
@@ -68,6 +69,24 @@ describe('reorderSidebar', () => {
     expect(reorderSidebar(DEFAULT_SIDEBAR_LAYOUT, 'games', 'games')).toEqual(DEFAULT_SIDEBAR_LAYOUT)
     expect(reorderSidebar(DEFAULT_SIDEBAR_LAYOUT, 'nope', 'games')).toEqual(DEFAULT_SIDEBAR_LAYOUT)
   })
+})
+
+describe('hidesTabBar', () => {
+  it.each([
+    '/games/123',
+    '/games/123/play',
+    '/learn',
+    '/learn/italian',
+    '/drill',
+    '/puzzles/1',
+    '/vision/stats',
+    '/symbols',
+  ])('hides it on %s', (path) => expect(hidesTabBar(path)).toBe(true))
+
+  it.each(['/today', '/games', '/openings', '/repertoire', '/blunders', '/settings'])(
+    'keeps it on %s',
+    (path) => expect(hidesTabBar(path)).toBe(false),
+  )
 })
 
 describe('homeHref', () => {

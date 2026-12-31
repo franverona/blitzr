@@ -26,6 +26,18 @@ export const NAV_HREFS: Record<NavKey, string> = {
   blunders: '/blunders',
 }
 
+const NO_TAB_BAR_SECTIONS: readonly NavKey[] = ['learn', 'drill', 'puzzles', 'vision', 'symbols']
+
+/** Whether phones hide the bottom tab bar: the training sections, and any page under a game. */
+export function hidesTabBar(pathname: string): boolean {
+  return (
+    pathname.startsWith(`${NAV_HREFS.games}/`) ||
+    NO_TAB_BAR_SECTIONS.some(
+      (key) => pathname === NAV_HREFS[key] || pathname.startsWith(`${NAV_HREFS[key]}/`),
+    )
+  )
+}
+
 export interface SidebarItem {
   key: NavKey
   hidden: boolean

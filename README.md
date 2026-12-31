@@ -84,7 +84,8 @@ any way that implies endorsement.
   section is where Blitzr opens) and which sections it shows (hidden ones move under "More").
   The sidebar's arrow collapses it to icons, remembered per browser. On a
   phone the sidebar becomes a bottom tab bar: the first four sections shown are its tabs, the rest
-  sit under "More". Also backups, resetting puzzle progress, vision stats and symbol stats. English and Spanish UI.
+  sit under "More". It's hidden on a game's page and in Learn, Drill, Puzzles, Vision and Symbols,
+  where a button at the top opens the sections instead. Also backups, resetting puzzle progress, vision stats and symbol stats. English and Spanish UI.
 
 ## Screenshots
 
