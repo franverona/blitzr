@@ -128,10 +128,10 @@ export default async function AppLayout({ children }: Readonly<{ children: React
                   initialCollapsed={sidebarCollapsed}
                   showLogout={hosted}
                 />
-                {/* The +nav is MobileTabBar, which some pages hide. */}
+                {/* Room for what's fixed at the bottom: MobileTabBar (+nav) or BoardView's controls. */}
                 <main
                   id="main-scroll"
-                  className="min-w-0 flex-1 overflow-y-auto px-3 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-md:has-[+nav]:pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6"
+                  className="min-w-0 flex-1 overflow-y-auto px-3 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-md:has-[[data-board-nav]]:pb-[calc(5.5rem+env(safe-area-inset-bottom))] max-md:has-[+nav]:pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6"
                 >
                   <div className="mx-auto max-w-7xl">
                     <MobileHeader accounts={accounts} showLogout={hosted} />

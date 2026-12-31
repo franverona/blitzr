@@ -463,7 +463,7 @@ export function BoardView({
         className={`flex min-h-0 w-full flex-col gap-4 lg:flex-1 ${sidebarMaxWidthClassName}`}
         style={sidebarHeight ? { height: sidebarHeight } : undefined}
       >
-        {/* In the sidebar, not the board column: the sticky nav controls only stick within it. */}
+        {/* In the sidebar, not the board column: from md the sticky nav controls only stick within it. */}
         {compactOnPhones && (
           <MoveStrip
             className="md:hidden"
@@ -482,9 +482,12 @@ export function BoardView({
         )}
         {compactOnPhones ? <div className="hidden md:contents">{sidebarTabs}</div> : sidebarTabs}
         {navControls && (
-          // Negative offset: sticky measures from inside <main>'s bottom padding, as sized without the
-          // tab bar: every page with these controls must hide it (hidesTabBar()).
-          <div className="sticky bottom-[calc(-1.5rem-env(safe-area-inset-bottom))] z-10 -mx-3 shrink-0 border-t border-zinc-300 bg-zinc-100 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:-mb-1 lg:border-0 lg:bg-transparent lg:p-0 dark:border-zinc-800 dark:bg-zinc-950 lg:dark:bg-transparent">
+          // Fixed on phones, where the tab bar would be: every page with these controls must hide it
+          // (hidesTabBar()). From md, the sticky offset is negative to undo <main>'s bottom padding.
+          <div
+            data-board-nav
+            className="z-10 shrink-0 border-t border-zinc-300 bg-zinc-100 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:pt-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 md:sticky md:bottom-[calc(-1.5rem-env(safe-area-inset-bottom))] md:-mx-6 lg:static lg:mx-0 lg:-mb-1 lg:border-0 lg:bg-transparent lg:p-0 dark:border-zinc-800 dark:bg-zinc-950 lg:dark:bg-transparent"
+          >
             {navControls}
           </div>
         )}

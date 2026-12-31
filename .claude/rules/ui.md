@@ -30,13 +30,14 @@ bottom for the bar when there is one (`has-[+nav]`, so the bar's `<nav>` must di
 `hidesTabBar()` (`lib/sidebar.ts`) drops the bar on game pages and in the training sections, where
 `MobileHeader` gets a button opening the same sheet (`MobileNavSheet`) with every section.
 Boards stack above their sidebar there, so `BoardView`'s `navControls` slot (`BoardNavControls`)
-sticks to the bottom of the screen below `lg`; its negative offset starts inside `<main>`'s bottom
-padding, sized without the tab bar, so a page using it must be one `hidesTabBar()` covers. That sticky only holds within its parent, the sidebar column, so phone-only content
-under a board goes at the top of that column, not in the board column. `/games` shows `GameCard`s
+is fixed at the bottom of the screen in the tab bar's place: a page using it must be one
+`hidesTabBar()` covers, and `<main>` pads for it (`has-[[data-board-nav]]`). From `md` to `lg` it's
+sticky instead (fixed would cover the sidebar), only within its parent, the sidebar column, so
+content under a board goes at the top of that column, not in the board column. `/games` shows `GameCard`s
 below `md` instead of the table, and sorts from the filters panel.
 
 The game page sets `BoardView`'s `compactOnPhones`: below `md` it shows `MoveStrip` (one row that
-scrolls sideways) in place of the move list, the nav controls right under it, and below them the
+scrolls sideways) in place of the move list, and below it the
 current blunder and toggles opening `sidebarTop` (engine lines) and `sidebarAltTab` (summary). The meta line, note and actions move into
 `GameInfoButton`'s bottom sheet (ⓘ). A phone-only sheet calls `useCloseAtMd()` (`Dialog.tsx`):
 `md:hidden` only hides an open one, still modal, leaving the page inert. It's all CSS (`md:hidden` / `hidden md:contents`), not a JS
