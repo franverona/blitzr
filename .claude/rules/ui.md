@@ -25,10 +25,13 @@ paths:
 ## Phones
 
 Below `md` the sidebar is hidden and `MobileTabBar` (fixed at the bottom) takes its place, with a
-scroll-away logo row atop `<main>`; `<main>` is `px-3` below `sm` and pads its bottom for the bar.
+scroll-away logo row (`MobileHeader`) atop `<main>`; `<main>` is `px-3` below `sm` and pads its
+bottom for the bar when there is one (`has-[+nav]`, so the bar's `<nav>` must directly follow it).
+`hidesTabBar()` (`lib/sidebar.ts`) drops the bar on game pages and in the training sections, where
+`MobileHeader` gets a button opening the same sheet (`MobileNavSheet`) with every section.
 Boards stack above their sidebar there, so `BoardView`'s `navControls` slot (`BoardNavControls`)
-sticks to the bottom of the screen below `lg`; its negative offsets start inside `<main>`'s bottom
-padding. That sticky only holds within its parent, the sidebar column, so phone-only content
+sticks to the bottom of the screen below `lg`; its negative offset starts inside `<main>`'s bottom
+padding, sized without the tab bar, so a page using it must be one `hidesTabBar()` covers. That sticky only holds within its parent, the sidebar column, so phone-only content
 under a board goes at the top of that column, not in the board column. `/games` shows `GameCard`s
 below `md` instead of the table, and sorts from the filters panel.
 

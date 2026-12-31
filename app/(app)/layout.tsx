@@ -1,5 +1,3 @@
-import Image from 'next/image'
-import Link from 'next/link'
 import { cookies, headers } from 'next/headers'
 import { Suspense } from 'react'
 import { getArchiveSyncStatus } from '@/app/actions'
@@ -7,6 +5,7 @@ import { SettingsProvider } from '@/components/SettingsProvider'
 import { BulkAnalysisProvider } from '@/components/BulkAnalysisProvider'
 import { RouteProgressBar } from '@/components/RouteProgressBar'
 import { Onboarding } from '@/components/Onboarding'
+import { MobileHeader } from '@/components/MobileHeader'
 import { MobileTabBar } from '@/components/MobileTabBar'
 import { Sidebar, type SidebarAccount } from '@/components/Sidebar'
 import { Toaster } from '@/components/Toast'
@@ -129,18 +128,13 @@ export default async function AppLayout({ children }: Readonly<{ children: React
                   initialCollapsed={sidebarCollapsed}
                   showLogout={hosted}
                 />
+                {/* The +nav is MobileTabBar, which some pages hide. */}
                 <main
                   id="main-scroll"
-                  className="min-w-0 flex-1 overflow-y-auto px-3 pt-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+                  className="min-w-0 flex-1 overflow-y-auto px-3 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-md:has-[+nav]:pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6"
                 >
                   <div className="mx-auto max-w-7xl">
-                    <Link
-                      href="/"
-                      className="mb-3 flex w-fit items-center gap-2 font-semibold tracking-tight md:hidden"
-                    >
-                      <Image src="/icon.svg" alt="" width={20} height={20} className="shrink-0" />
-                      Blitzr
-                    </Link>
+                    <MobileHeader accounts={accounts} showLogout={hosted} />
                     {children}
                   </div>
                 </main>
