@@ -22,7 +22,14 @@ import { FlagIcon, TargetIcon } from './NavIcons'
 import { RESULT_TONES } from './ResultBadge'
 import { scrollWithin } from './scrollWithin'
 import { PieceMoveLabel, useFormatSan } from './PieceMoveLabel'
-import { accuracyTone, buttonClass, chipClass, LINK_CLASS, TONE_TEXT_CLASS } from './styles'
+import {
+  accuracyTone,
+  buttonClass,
+  chipClass,
+  LINK_CLASS,
+  TAP_AREA_CLASS,
+  TONE_TEXT_CLASS,
+} from './styles'
 import { TableShell } from './TableShell'
 
 interface AnalysisContextValue {
@@ -221,7 +228,7 @@ function MoveQualityPanel({
             type="button"
             onClick={onClose}
             aria-label={s.common.close}
-            className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-500 dark:hover:text-zinc-200"
+            className={`${TAP_AREA_CLASS} text-zinc-600 hover:text-zinc-900 dark:text-zinc-500 dark:hover:text-zinc-200`}
           >
             ✕
           </button>

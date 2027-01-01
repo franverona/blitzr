@@ -53,7 +53,9 @@ must stay in view.
 
 Scroll a list to its current item with `scrollWithin()`, never `scrollIntoView()`: that also
 scrolls `<main>` and pushes the board off a phone's screen. A box that clips or scrolls sideways needs `relative`:
-otherwise an `sr-only` (absolute) span inside escapes it, widens the document, and a phone zooms out. Hide keyboard hints on touch with `pointer-coarse:hidden`. Toasts sit top-center there,
+otherwise an `sr-only` (absolute) span inside escapes it, widens the document, and a phone zooms out. Tap targets are about 40px or taller on
+touch: `buttonClass()`, `chipClass()`, `INPUT_CLASS` and the like grow there by themselves, and a small
+icon or standalone link takes `TAP_AREA_CLASS`, which only widens where a tap counts. Hide keyboard hints on touch with `pointer-coarse:hidden`. Toasts sit top-center there,
 clear of both bars. `viewport-fit=cover` means safe-area insets are ours to pad: `<body>`'s sides,
 the bottom bars.
 

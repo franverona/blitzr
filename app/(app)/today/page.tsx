@@ -175,7 +175,7 @@ export default async function TodayPage() {
                   <KnightIcon color={lastGame.myColor} />
                   <Link
                     href={`/games/${lastGame.id}`}
-                    className={`truncate text-sm font-medium ${LINK_CLASS}`}
+                    className={`truncate text-sm font-medium pointer-coarse:py-2.5 ${LINK_CLASS}`}
                   >
                     {s.today.lastGameVs(lastGame.opponent)}
                   </Link>

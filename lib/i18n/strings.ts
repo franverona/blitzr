@@ -386,6 +386,7 @@ const en = {
       accuracy: 'Accuracy',
     },
     gameCount: (n: number) => `${n} game${n === 1 ? '' : 's'}`,
+    accuracyHelp: 'What is accuracy?',
     accuracyTooltip:
       "Your average accuracy in the analyzed games of this opening (how many in brackets). Unlike the results, it doesn't depend on how strong your opponents were.",
   },
@@ -1875,6 +1876,7 @@ const es: Strings = {
       accuracy: 'Precisión',
     },
     gameCount: (n: number) => `${n} partida${n === 1 ? '' : 's'}`,
+    accuracyHelp: '¿Qué es la precisión?',
     accuracyTooltip:
       'Tu precisión media en las partidas analizadas de esta apertura (cuántas, entre paréntesis). A diferencia de los resultados, no depende de lo fuertes que fueran tus rivales.',
   },

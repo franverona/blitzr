@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { decodeGameIdParam } from '@/lib/validate'
 import { getGame } from '@/app/actions'
 import { BotPlayout } from '@/components/BotPlayout'
-import { LINK_CLASS } from '@/components/styles'
+import { LINK_CLASS, TAP_AREA_CLASS } from '@/components/styles'
 import { isBotElo, nearestBotElo } from '@/lib/botStrength'
 import { getStrings } from '@/lib/i18n/strings'
 import { isStandardChess } from '@/lib/positions'
@@ -48,7 +48,10 @@ export default async function PlayBotPage({
       // Atop the sidebar, as on the game page, so the board gets the height.
       header={
         <div className="flex flex-col gap-1">
-          <Link href={`/games/${game.id}?ply=${ply}`} className={`text-sm ${LINK_CLASS}`}>
+          <Link
+            href={`/games/${game.id}?ply=${ply}`}
+            className={`w-fit text-sm ${TAP_AREA_CLASS} ${LINK_CLASS}`}
+          >
             {s.playBot.backToGame}
           </Link>
           <h1 className="text-base font-semibold">{s.playBot.title}</h1>

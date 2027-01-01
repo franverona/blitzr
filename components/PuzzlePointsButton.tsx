@@ -9,6 +9,7 @@ import { ErrorText } from './ErrorText'
 import { PuzzlePointsLabel, puzzlePointsClass, type PuzzlePointsSize } from './PuzzlePoints'
 import { ScoreChart } from './ScoreChart'
 import { Spinner } from './Spinner'
+import { TAP_AREA_CLASS } from './styles'
 
 /** The points badge, opening a chart of the running total per day. */
 export function PuzzlePointsButton({
@@ -41,7 +42,7 @@ export function PuzzlePointsButton({
         type="button"
         onClick={open}
         title={t.title}
-        className={`${puzzlePointsClass(size)} cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-500/20`}
+        className={`${puzzlePointsClass(size)} ${TAP_AREA_CLASS} cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-500/20`}
       >
         <PuzzlePointsLabel points={points} />
       </button>

@@ -99,7 +99,7 @@ export function AccountSettings({
                     href={profileUrl(row.site, row.username)}
                     target="_blank"
                     rel="noreferrer"
-                    className={`truncate ${LINK_CLASS}`}
+                    className={`truncate pointer-coarse:py-2.5 ${LINK_CLASS}`}
                   >
                     {row.username}
                   </a>

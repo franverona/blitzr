@@ -45,7 +45,7 @@ import { Select } from './Select'
 import { useSettings } from './SettingsProvider'
 import { SideToMove } from './SideToMove'
 import { Spinner } from './Spinner'
-import { INPUT_CLASS, LINK_CLASS, buttonClass } from './styles'
+import { INPUT_CLASS, LINK_CLASS, TAP_AREA_CLASS, buttonClass } from './styles'
 import { useKeepAwake } from './useKeepAwake'
 
 type Phase = 'idle' | 'loading' | 'running' | 'over'
@@ -362,7 +362,7 @@ export function SymbolTrainer({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-base font-semibold">{game ? t.gameTitle : t.title}</h1>
             {!inRun && !game && (
-              <Link href="/symbols/stats" className={`text-sm ${LINK_CLASS}`}>
+              <Link href="/symbols/stats" className={`text-sm ${TAP_AREA_CLASS} ${LINK_CLASS}`}>
                 {t.statsLink}
               </Link>
             )}

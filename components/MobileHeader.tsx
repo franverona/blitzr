@@ -32,7 +32,7 @@ export function MobileHeader({
     <div className="mb-3 flex items-center justify-between md:hidden">
       <Link
         href={homeHref(sidebarLayout)}
-        className="flex w-fit items-center gap-2 font-semibold tracking-tight"
+        className="-my-2.5 flex min-h-11 w-fit items-center gap-2 font-semibold tracking-tight"
       >
         <Image src="/icon.svg" alt="" width={20} height={20} className="shrink-0" />
         Blitzr

@@ -27,7 +27,7 @@ export function GameInfoButton({
         onClick={() => dialogRef.current?.showModal()}
         aria-label={label}
         title={label}
-        className="relative shrink-0 font-serif text-sm font-semibold italic md:hidden"
+        className="shrink-0 font-serif text-sm font-semibold italic md:hidden"
       >
         i
         {hasNote && <span className="bg-accent absolute -top-0.5 -right-0.5 size-2 rounded-full" />}

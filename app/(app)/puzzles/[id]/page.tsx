@@ -12,7 +12,7 @@ import {
 } from '@/lib/puzzleFilters'
 import { allMateProblems, getMateProblem } from '@/lib/puzzleSet'
 import { Badge } from '@/components/Badge'
-import { LINK_CLASS } from '@/components/styles'
+import { LINK_CLASS, TAP_AREA_CLASS } from '@/components/styles'
 
 export default async function PuzzlePage({
   params,
@@ -45,7 +45,7 @@ export default async function PuzzlePage({
     <div className="flex flex-col gap-1">
       <Link
         href={`/puzzles${puzzleFiltersQuery(filters, page)}`}
-        className={`w-fit text-sm ${LINK_CLASS}`}
+        className={`w-fit text-sm ${TAP_AREA_CLASS} ${LINK_CLASS}`}
       >
         {s.puzzlesPage.backToList}
       </Link>

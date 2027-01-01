@@ -301,7 +301,7 @@ export function BoardView({
   // Exploring is an explicit ask for the engine (its line and ✕ live there), so it opens it.
   const phoneEngineOpen = !!sidebarTop && (phonePanel === 'engine' || exploring)
   const phoneToggleClass = (pressed: boolean) =>
-    `rounded-full border px-3 py-1 text-xs font-medium ${
+    `rounded-full border px-3 py-1 text-xs font-medium pointer-coarse:py-2 ${
       pressed
         ? 'border-accent bg-accent/20 text-zinc-900 dark:text-white'
         : 'border-zinc-300 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
