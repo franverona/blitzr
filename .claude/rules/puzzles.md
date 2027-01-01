@@ -20,7 +20,8 @@ fetched on open); with an empty ledger (no points yet, or just reset) it's a pla
 only there. It's client-safe, so it never imports `lib/puzzleSet.ts`. "Next unsolved" follows every
 filter but the status. "Revealed" means revealed and still unsolved, what Today retries: a
 `puzzle_reveals` row outlives the solve, so check `puzzle_progress` too. Only Lichess puzzles have a
-`rating`; the rest are "unrated".
+`rating`; the rest are "unrated". Below `md`, `PuzzleFilters` is a button and a summary, with the
+filters in a bottom sheet.
 
 `/puzzles/:id` carries the same params, so Previous/Next, auto-advance and "back to list" stay in the
 list it was opened from. A bare URL (Today, bookmarks) means the default filters, i.e. unsolved.
