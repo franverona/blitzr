@@ -149,6 +149,10 @@ jobs:
           # The engine is public, so post-deploy can check the live site serves it; GET only.
           expect '200 ' "$u/stockfish/stockfish-19-lite-single.wasm"
           expect '401 ' -X POST -H 'Next-Action: x' "$u/stockfish/stockfish-19-lite-single.wasm"
+          # Browsers fetch the manifest and its icons without cookies.
+          for path in manifest.webmanifest apple-icon.png icon-192.png icon-512.png icon-maskable-512.png; do
+            expect '200 ' "$u/$path"
+          done
           [ "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: blitzr.vercel.app' "$u/login")" = 403 ] ||
             { echo "::error::a host off the allowlist got in"; exit 1; }
           expect '403 ' -X POST -d password=smoke-password "$u/login"
