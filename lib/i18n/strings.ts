@@ -1040,6 +1040,7 @@ const en = {
   dateRangeFilter: {
     from: 'From',
     to: 'To',
+    dates: 'Dates',
     clear: 'Clear',
     loading: 'Updating stats…',
     presets: {
@@ -2551,6 +2552,7 @@ const es: Strings = {
   dateRangeFilter: {
     from: 'Desde',
     to: 'Hasta',
+    dates: 'Fechas',
     clear: 'Borrar',
     loading: 'Actualizando estadísticas…',
     presets: {
