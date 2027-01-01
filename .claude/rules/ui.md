@@ -125,3 +125,7 @@ form (so its side panel stays open) and `GameAnalysisProvider` (a bulk run savin
   redistributed; most Lichess piece sets aren't MIT-compatible). A piece image that fails falls
   back to react-chessboard's built-in piece (`components/pieceSets.tsx`), checked on mount too,
   since a server-rendered `<img>` can fail before hydration attaches `onError`.
+- **Touch** (`components/boardTouch.ts`, `globals.css`): a board with dragging spreads `DRAG_STYLES`
+  in its options (the piece lifted clear of the finger, a marked target square), one that never has
+  it sets `STATIC_BOARD_STYLE` so swipes on its pieces scroll. `BoardCoordinates` stops Android's
+  long-press `contextmenu`, which would cancel the drag, so wrap every board in it.

@@ -3,6 +3,7 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import { Chessboard } from 'react-chessboard'
 import { BoardCoordinates } from './BoardCoordinates'
+import { STATIC_BOARD_STYLE } from './boardTouch'
 import { Dialog } from './Dialog'
 import { getStrings } from '@/lib/i18n/strings'
 import { moveBetween } from '@/lib/legalMoves'
@@ -52,6 +53,7 @@ export function PlanBoard({
               boardOrientation,
               allowDragging: false,
               showNotation: false,
+              boardStyle: STATIC_BOARD_STYLE,
               animationDurationInMs: BOARD_ANIMATION_DURATION_MS,
               darkSquareStyle: { backgroundColor: boardColors.dark },
               lightSquareStyle: { backgroundColor: boardColors.light },

@@ -94,8 +94,9 @@ export const PRACTICE_CARD_ID = 'practice-games'
 
 export const LINK_CLASS = 'text-blue-600 hover:underline dark:text-blue-400'
 
+// 16px on touch: iOS Safari zooms the page on focusing a field with smaller text.
 export const INPUT_CLASS =
-  'rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900'
+  'rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm pointer-coarse:text-base/5 dark:border-zinc-700 dark:bg-zinc-900'
 
 /** The big ◀/▶ buttons under a board (game, lesson, puzzle). Disabled keeps the frame and dims
  *  the icon: fading the whole button left an empty grey box. */

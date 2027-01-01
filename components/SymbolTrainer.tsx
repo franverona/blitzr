@@ -35,6 +35,7 @@ import type {
   SymbolRunInput,
 } from '@/lib/types'
 import { BoardCoordinates } from './BoardCoordinates'
+import { STATIC_BOARD_STYLE } from './boardTouch'
 import { Card } from './Card'
 import { ErrorText } from './ErrorText'
 import { PhoneActionBar } from './PhoneActionBar'
@@ -347,6 +348,7 @@ export function SymbolTrainer({
                 lightSquareStyle: { backgroundColor: boardColors.light },
                 pieces: boardColors.pieces,
                 showNotation: false,
+                boardStyle: STATIC_BOARD_STYLE,
               }}
             />
           </div>

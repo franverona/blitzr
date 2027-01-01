@@ -1,5 +1,13 @@
+import type { MouseEvent } from 'react'
+
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
 const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1']
+
+// react-chessboard cancels a drag on any contextmenu event reaching window, and Android fires one
+// when a piece is held still for a moment.
+function ignoreLongPress(event: MouseEvent) {
+  if ((event.nativeEvent as PointerEvent).pointerType === 'touch') event.stopPropagation()
+}
 
 /** Rank/file labels in a gutter outside the board (instead of
  *  react-chessboard's `showNotation`). A sibling stretched alongside, like
@@ -15,7 +23,13 @@ export function BoardCoordinates({
   className?: string
   children: React.ReactNode
 }) {
-  if (!show) return <div className={className}>{children}</div>
+  if (!show) {
+    return (
+      <div className={className} onContextMenu={ignoreLongPress}>
+        {children}
+      </div>
+    )
+  }
 
   const files = orientation === 'white' ? FILES : [...FILES].reverse()
   const ranks = orientation === 'white' ? RANKS : [...RANKS].reverse()
@@ -24,6 +38,7 @@ export function BoardCoordinates({
   return (
     <div
       className={`pb-5 pl-5 text-xs font-semibold text-zinc-600 select-none sm:pb-7 sm:pl-7 sm:text-sm dark:text-zinc-400 ${className}`}
+      onContextMenu={ignoreLongPress}
     >
       <div className="relative">
         {children}

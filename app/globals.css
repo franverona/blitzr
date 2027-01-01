@@ -35,3 +35,20 @@
 body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
+
+/* Boards on touch: see components/boardTouch.ts. */
+@media (pointer: coarse) {
+  :root {
+    --drop-square-shadow: inset 0 0 0 3px white, 0 0 0 0.75rem rgb(0 0 0 / 0.3);
+    --drop-square-z: 1;
+  }
+
+  [data-piece] > * {
+    transform: var(--drag-lift, none);
+  }
+}
+
+/* react-chessboard sets touch-action: none inline on every piece, draggable or not. */
+[data-piece] {
+  touch-action: var(--piece-touch-action, none) !important;
+}

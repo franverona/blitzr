@@ -9,6 +9,7 @@ import { buildPositions } from '@/lib/positions'
 import { StockfishEngine } from '@/lib/stockfish/client'
 import type { MyColor } from '@/lib/types'
 import { BoardCoordinates } from './BoardCoordinates'
+import { DRAG_STYLES } from './boardTouch'
 import { ErrorText } from './ErrorText'
 import { NavButton, NavIcon } from './BoardNavControls'
 import { LegalMoveSquare } from './LegalMoveSquare'
@@ -387,6 +388,7 @@ export function PlayoutBoard({
               lightSquareStyle: { backgroundColor: boardColors.light },
               pieces: boardColors.pieces,
               showNotation: false,
+              ...DRAG_STYLES,
             }}
           />
           {pendingPromotion && (
