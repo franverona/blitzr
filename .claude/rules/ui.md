@@ -35,6 +35,11 @@ is fixed at the bottom of the screen in the tab bar's place: a page using it mus
 sticky instead (fixed would cover the sidebar), only within its parent, the sidebar column, so
 content under a board goes at the top of that column, not in the board column. `/games` shows `GameCard`s
 below `md` instead of the table, and sorts from the filters panel.
+The trainers (`/drill`, `/symbols`, `/vision`) pin their main buttons the same way with
+`PhoneActionBar`, a plain row from `md`, one on screen at a time. A button in it can be pressed with
+the page scrolled, so Next and Start bring the board back into view. What matters most sits right
+under the board: `max-md:-order-*` lifts a verdict or a run's score above the settings, and a run
+hides the page title so every `/symbols` answer fits at 390x664.
 
 The game page sets `BoardView`'s `compactOnPhones`: below `md` it shows `MoveStrip` (one row that
 scrolls sideways) in place of the move list, and below it the
@@ -50,7 +55,7 @@ otherwise an `sr-only` (absolute) span inside escapes it, widens the document, a
 clear of both bars. `viewport-fit=cover` means safe-area insets are ours to pad: `<body>`'s sides,
 the bottom bars.
 
-`useKeepAwake()` (puzzle, vision and symbols trainers, and `PlayoutBoard` for games against
+`useKeepAwake()` (drill, puzzle, vision and symbols trainers, and `PlayoutBoard` for games against
 Stockfish) holds a screen wake lock while mounted, so the phone doesn't lock mid-think. Browsers
 offer it only over HTTPS or on localhost, so not on a plain-HTTP LAN address.
 

@@ -38,6 +38,7 @@ import { BoardCoordinates } from './BoardCoordinates'
 import { STATIC_BOARD_STYLE } from './boardTouch'
 import { Card } from './Card'
 import { ErrorText } from './ErrorText'
+import { PhoneActionBar } from './PhoneActionBar'
 import { PieceMoveLabel } from './PieceMoveLabel'
 import { Segmented } from './Segmented'
 import { Select } from './Select'
@@ -78,6 +79,7 @@ export function SymbolTrainer({
   const t = s.symbols
   const boardColors = useSettings()
   const boardId = useId()
+  const boardRef = useRef<HTMLDivElement>(null)
 
   const [mode, setMode] = useState<SymbolMode>('rate')
   const [format, setFormat] = useState<SymbolFormat>('set')
@@ -122,6 +124,8 @@ export function SymbolTrainer({
 
   async function start() {
     const runId = ++runIdRef.current
+    // Start stays on a phone's screen while the settings are scrolled, which hides the board.
+    boardRef.current?.scrollIntoView({ block: 'nearest' })
     setPhase('loading')
     setEndReason(null)
     setLoadError(null)
@@ -323,7 +327,7 @@ export function SymbolTrainer({
   const inRun = phase === 'loading' || running
 
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-center">
+    <div className="flex flex-col gap-4 max-md:gap-2 lg:flex-row lg:items-start lg:justify-center">
       {/* lg+: 3.5rem ≈ chrome around the board (padding, coordinates). */}
       <div className="flex w-full max-w-160 shrink-0 flex-col gap-3 lg:max-w-[min(52rem,calc(100dvh-3.5rem))] xl:max-w-[min(56rem,calc(100dvh-3.5rem))] 2xl:max-w-[min(60rem,calc(100dvh-3.5rem))]">
         <BoardCoordinates
@@ -331,7 +335,7 @@ export function SymbolTrainer({
           orientation={orientation}
           className="w-full"
         >
-          <div className="relative w-full overflow-hidden rounded shadow-lg">
+          <div ref={boardRef} className="relative w-full overflow-hidden rounded shadow-lg">
             <Chessboard
               options={{
                 id: boardId,
@@ -353,7 +357,8 @@ export function SymbolTrainer({
 
       {/* lg+: scrolls on its own, so a long reveal doesn't scroll the board away; 3rem = main's padding. */}
       <div className="flex w-full flex-col gap-4 lg:max-h-[calc(100dvh-3rem)] lg:max-w-xs lg:flex-1 lg:overflow-y-auto xl:max-w-sm">
-        <div className="flex flex-col gap-1">
+        {/* Hidden in a phone's run: every answer has to fit on screen under the board. */}
+        <div className={`flex flex-col gap-1 ${inRun ? 'max-md:hidden' : ''}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-base font-semibold">{game ? t.gameTitle : t.title}</h1>
             {!inRun && !game && (
@@ -388,7 +393,7 @@ export function SymbolTrainer({
         )}
 
         {phase === 'over' && endReason && (
-          <Card>
+          <Card className="max-md:-order-1">
             <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
               {
                 {
@@ -428,29 +433,36 @@ export function SymbolTrainer({
               </ErrorText>
             )}
             {/* Up here, since the last question and the settings below can push the sidebar past the fold. */}
-            <button onClick={start} className={`self-start ${buttonClass({ variant: 'primary' })}`}>
-              {t.playAgain}
-            </button>
+            <PhoneActionBar>
+              <button onClick={start} className={buttonClass({ variant: 'primary' })}>
+                {t.playAgain}
+              </button>
+            </PhoneActionBar>
           </Card>
         )}
 
         {/* Once a run is over, its last answered question stays up with its reveal. */}
         {question && (running || revealed) && (
-          <Card className="gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+          <Card className="gap-3 max-md:flex-row max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:gap-y-1.5 max-md:p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-600 max-md:grow max-md:text-xs dark:text-zinc-400">
               <span>{t.question(index + 1, total)}</span>
               <span className="tabular-nums">
                 {t.score}: {score}
               </span>
             </div>
-            <SideToMove color={sideToMove} />
+            <SideToMove
+              color={sideToMove}
+              className="max-md:-order-1 max-md:gap-1.5 max-md:text-xs"
+            />
             <p className="text-sm font-medium">{t.prompts[mode]}</p>
             {question.move && (
               <p className="text-lg font-semibold">
                 <PieceMoveLabel san={question.move.san} />
               </p>
             )}
-            <div className="flex flex-col gap-1">
+            <div
+              className={`flex flex-col gap-1 max-md:w-full ${revealed ? '' : 'max-md:grid max-md:grid-cols-3'}`}
+            >
               {question.choices.map((choice) => {
                 const isAnswer = revealed && choice === question.answer
                 const isWrongGuess = revealed && choice === guess && choice !== question.answer
@@ -460,16 +472,18 @@ export function SymbolTrainer({
                     type="button"
                     onClick={() => answer(choice)}
                     disabled={revealed}
-                    className={`flex items-center gap-2 rounded-md border px-2 py-1 text-left text-sm leading-tight ${
+                    className={`flex items-center gap-2 rounded-md border px-2 py-1 text-left text-sm leading-tight max-md:min-h-10 max-md:gap-1 max-md:px-1.5 ${revealed ? '' : 'max-md:text-xs'} ${
                       isAnswer
                         ? 'border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-900/30'
                         : isWrongGuess
                           ? 'border-rose-600 bg-rose-50 dark:border-rose-500 dark:bg-rose-900/30'
-                          : 'border-zinc-300 bg-white hover:bg-zinc-100 disabled:hover:bg-white dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:disabled:hover:bg-zinc-900'
+                          : 'border-zinc-300 bg-white hover:bg-zinc-100 disabled:hover:bg-white disabled:max-md:hidden dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:disabled:hover:bg-zinc-900'
                     }`}
                   >
                     {symbolOf(choice) && (
-                      <span className="w-7 shrink-0 text-center font-bold">{symbolOf(choice)}</span>
+                      <span className="w-7 shrink-0 text-center font-bold max-md:w-5 max-md:text-sm">
+                        {symbolOf(choice)}
+                      </span>
                     )}
                     <span className="min-w-0 flex-1">{t.choices[choice]}</span>
                   </button>
@@ -560,11 +574,11 @@ export function SymbolTrainer({
           </div>
         ) : (
           phase === 'idle' && (
-            <div className="flex flex-wrap gap-2">
+            <PhoneActionBar>
               <button onClick={start} className={buttonClass({ variant: 'primary' })}>
                 {t.start}
               </button>
-            </div>
+            </PhoneActionBar>
           )
         )}
       </div>
@@ -596,22 +610,25 @@ function Reveal({
   )
   const runnerUpGap = describeRunnerUpGap(question)
   const note = materialNote(question.fen, question.evalBefore, question.bestMove?.san)
+  const gradeText = <p className={`font-semibold ${GRADE_CLASS[grade]}`}>{t.grades[grade]}</p>
   return (
-    <div className="flex flex-col gap-1.5 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
+    <div className="flex flex-col gap-1.5 border-t border-zinc-200 pt-3 text-sm max-md:w-full max-md:pt-2 dark:border-zinc-800">
       {/* Next sits beside the grade, so it's in view however long the card gets. */}
-      <div className="flex items-center justify-between gap-2">
-        <p className={`font-semibold ${GRADE_CLASS[grade]}`}>{t.grades[grade]}</p>
-        {onNext && (
+      {onNext ? (
+        <PhoneActionBar className="items-center justify-between">
+          {gradeText}
           <button
             onClick={onNext}
             disabled={waiting}
-            className={`flex items-center gap-1.5 ${buttonClass({ variant: 'primary', size: 'sm' })}`}
+            className={`flex items-center gap-1.5 max-md:justify-center ${buttonClass({ variant: 'primary', size: 'sm' })}`}
           >
             {waiting && <Spinner />}
             {t.next}
           </button>
-        )}
-      </div>
+        </PhoneActionBar>
+      ) : (
+        gradeText
+      )}
       <p>
         {t.answerWas} {!side && <span className="font-bold">{symbol}</span>}{' '}
         {t.choices[question.answer]}
