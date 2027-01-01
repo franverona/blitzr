@@ -1,8 +1,10 @@
 import Link from 'next/link'
 import { getSymbolConfusion, getSymbolStats } from '@/app/actions'
 import { Card, SectionLabel } from '@/components/Card'
+import { CardFacts, CardList } from '@/components/CardList'
 import { PageHeader } from '@/components/PageHeader'
 import { ResetSymbolStatsButton } from '@/components/ResetSymbolStatsButton'
+import { RunStatsTable } from '@/components/RunStatsTable'
 import { ScoreChart } from '@/components/ScoreChart'
 import { TableShell } from '@/components/TableShell'
 import { LINK_CLASS } from '@/components/styles'
@@ -40,29 +42,18 @@ export default async function SymbolStatsPage() {
         <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.empty}</p>
       ) : (
         <>
-          <TableShell
-            head={
-              <>
-                <th className="px-3 py-2">{t.stats.mode}</th>
-                <th className="px-3 py-2">{t.stats.type}</th>
-                <th className="px-3 py-2 text-right">{t.stats.runs}</th>
-                <th className="px-3 py-2 text-right">{t.stats.best}</th>
-                <th className="px-3 py-2 text-right">{t.stats.average}</th>
-                <th className="px-3 py-2 text-right">{t.stats.last}</th>
-              </>
-            }
-          >
-            {played.map((c) => (
-              <tr key={key(c)} className="border-t border-zinc-200 dark:border-zinc-800">
-                <td className="px-3 py-2">{t.modes[c.mode]}</td>
-                <td className="px-3 py-2">{typeLabel(c)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{c.runs}</td>
-                <td className="px-3 py-2 text-right font-semibold tabular-nums">{c.best ?? '—'}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{c.recentAverage ?? '—'}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{c.last ?? '—'}</td>
-              </tr>
-            ))}
-          </TableShell>
+          <RunStatsTable
+            labels={t.stats}
+            rows={played.map((c) => ({
+              key: key(c),
+              mode: t.modes[c.mode],
+              type: typeLabel(c),
+              runs: c.runs,
+              best: c.best,
+              recentAverage: c.recentAverage,
+              last: c.last,
+            }))}
+          />
           <div className="grid gap-4 md:grid-cols-2">
             {played.map((c) => (
               <Card key={key(c)} title={`${t.modes[c.mode]} · ${typeLabel(c)}`}>
@@ -107,6 +98,36 @@ function ConfusionTable({ confusion }: { confusion: SymbolConfusion }) {
   const label = (a: SymbolAnswer) =>
     symbolOf(a) ? `${t.choices[a]} (${symbolOf(a)})` : t.choices[a]
   const top = topConfusion(confusion)
+  const rows = confusion.rows.map((row) => ({
+    key: row.asked,
+    total: row.total,
+    right: `${Math.round((row.correct / row.total) * 100)}%`,
+    answer: (
+      <>
+        {symbolOf(row.asked) && (
+          <span className="inline-block w-7 font-bold">{symbolOf(row.asked)}</span>
+        )}
+        {t.choices[row.asked]}
+      </>
+    ),
+    picked:
+      row.wrong.length === 0 ? (
+        '—'
+      ) : (
+        <span className="flex flex-wrap gap-x-3 gap-y-1">
+          {row.wrong.map((w) => (
+            <span
+              key={w.given}
+              title={`${t.choices[w.given]}: ${t.stats.pickedCount(w.count, row.total)}`}
+              className="whitespace-nowrap"
+            >
+              <span className="font-bold">{symbolOf(w.given) ?? t.choices[w.given]}</span>{' '}
+              <span className="text-zinc-600 tabular-nums dark:text-zinc-400">{w.share}%</span>
+            </span>
+          ))}
+        </span>
+      ),
+  }))
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold">{t.modes[confusion.mode]}</h3>
@@ -115,7 +136,23 @@ function ConfusionTable({ confusion }: { confusion: SymbolConfusion }) {
           {t.stats.topConfusion(label(top.asked), label(top.given), top.share)}
         </p>
       )}
+      <CardList>
+        {rows.map((row) => (
+          <li key={row.key} className="flex flex-col gap-1.5 px-3 py-2.5">
+            <span className="font-medium">{row.answer}</span>
+            <CardFacts
+              className="grid-cols-[1fr_1fr_3fr]"
+              facts={[
+                { label: t.stats.asked, value: row.total },
+                { label: t.stats.right, value: row.right },
+                { label: t.stats.pickedInstead, value: row.picked },
+              ]}
+            />
+          </li>
+        ))}
+      </CardList>
       <TableShell
+        className="hidden md:block"
         head={
           <>
             <th className="px-3 py-2">{t.stats.answer}</th>
@@ -125,38 +162,12 @@ function ConfusionTable({ confusion }: { confusion: SymbolConfusion }) {
           </>
         }
       >
-        {confusion.rows.map((row) => (
-          <tr key={row.asked}>
-            <td className="px-3 py-2">
-              {symbolOf(row.asked) && (
-                <span className="inline-block w-7 font-bold">{symbolOf(row.asked)}</span>
-              )}
-              {t.choices[row.asked]}
-            </td>
+        {rows.map((row) => (
+          <tr key={row.key}>
+            <td className="px-3 py-2">{row.answer}</td>
             <td className="px-3 py-2 text-right tabular-nums">{row.total}</td>
-            <td className="px-3 py-2 text-right tabular-nums">
-              {Math.round((row.correct / row.total) * 100)}%
-            </td>
-            <td className="px-3 py-2">
-              {row.wrong.length === 0 ? (
-                '—'
-              ) : (
-                <span className="flex flex-wrap gap-x-3 gap-y-1">
-                  {row.wrong.map((w) => (
-                    <span
-                      key={w.given}
-                      title={`${t.choices[w.given]}: ${t.stats.pickedCount(w.count, row.total)}`}
-                      className="whitespace-nowrap"
-                    >
-                      <span className="font-bold">{symbolOf(w.given) ?? t.choices[w.given]}</span>{' '}
-                      <span className="text-zinc-600 tabular-nums dark:text-zinc-400">
-                        {w.share}%
-                      </span>
-                    </span>
-                  ))}
-                </span>
-              )}
-            </td>
+            <td className="px-3 py-2 text-right tabular-nums">{row.right}</td>
+            <td className="px-3 py-2">{row.picked}</td>
           </tr>
         ))}
       </TableShell>

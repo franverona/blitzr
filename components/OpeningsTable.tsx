@@ -4,12 +4,15 @@ import { Fragment, useState } from 'react'
 import { getStrings } from '@/lib/i18n/strings'
 import { START_FEN } from '@/lib/positions'
 import type { OpeningFamily, OpeningStats } from '@/lib/types'
+import { CardFacts, CardList } from './CardList'
 import { MoveSequence } from './MoveSequence'
 import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from './NavIcons'
-import { accuracyTone, TONE_TEXT_CLASS } from './styles'
+import { Select } from './Select'
+import { accuracyTone, INPUT_CLASS, TONE_TEXT_CLASS } from './styles'
 import { TableShell } from './TableShell'
 
-type SortKey = 'games' | 'asWhite' | 'asBlack' | 'accuracy'
+const SORT_KEYS = ['games', 'asWhite', 'asBlack', 'accuracy'] as const
+type SortKey = (typeof SORT_KEYS)[number]
 
 function sortValue(stats: OpeningStats, key: SortKey): number | null {
   if (key === 'games') return stats.games
@@ -63,6 +66,46 @@ function ResultBar({ stats }: { stats: OpeningStats }) {
   )
 }
 
+function Accuracy({ stats }: { stats: OpeningStats }) {
+  if (stats.avgAccuracy === null) return <span className="text-zinc-500">—</span>
+  return (
+    <>
+      <span className={`font-medium ${TONE_TEXT_CLASS[accuracyTone(stats.avgAccuracy)]}`}>
+        {stats.avgAccuracy.toFixed(1)}%
+      </span>{' '}
+      <span className="text-zinc-500">({stats.analyzedGames})</span>
+    </>
+  )
+}
+
+/** What `StatCells` shows, for a phone card. */
+function StatFacts({ stats }: { stats: OpeningStats }) {
+  const s = getStrings()
+  const { headers, gameCount } = s.openingsTable
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <ResultBar stats={stats} />
+        <span className="whitespace-nowrap tabular-nums">{gameCount(stats.games)}</span>
+      </div>
+      <CardFacts
+        className="grid-cols-3"
+        facts={[
+          {
+            label: headers.asWhite,
+            value: <Score games={stats.whiteGames} score={stats.whiteScore} />,
+          },
+          {
+            label: headers.asBlack,
+            value: <Score games={stats.blackGames} score={stats.blackScore} />,
+          },
+          { label: headers.accuracy, value: <Accuracy stats={stats} /> },
+        ]}
+      />
+    </>
+  )
+}
+
 /** The cells after Opening and ECO, shared by a family's row and its lines' rows. */
 function StatCells({ stats, cellClass }: { stats: OpeningStats; cellClass: string }) {
   return (
@@ -78,16 +121,7 @@ function StatCells({ stats, cellClass }: { stats: OpeningStats; cellClass: strin
         <Score games={stats.blackGames} score={stats.blackScore} />
       </td>
       <td className={`${cellClass} tabular-nums`}>
-        {stats.avgAccuracy === null ? (
-          <span className="text-zinc-500">—</span>
-        ) : (
-          <>
-            <span className={`font-medium ${TONE_TEXT_CLASS[accuracyTone(stats.avgAccuracy)]}`}>
-              {stats.avgAccuracy.toFixed(1)}%
-            </span>{' '}
-            <span className="text-zinc-500">({stats.analyzedGames})</span>
-          </>
-        )}
+        <Accuracy stats={stats} />
       </td>
     </>
   )
@@ -153,63 +187,129 @@ export function OpeningsTable({ families }: { families: OpeningFamily[] }) {
   const sorted = [...families].sort(compare)
 
   return (
-    <TableShell
-      head={
-        <>
-          <th className="px-3 py-2">{s.openingsTable.headers.opening}</th>
-          <th className="px-3 py-2">{s.openingsTable.headers.eco}</th>
-          {header('games')}
-          <th className="px-3 py-2">{s.openingsTable.headers.wdl}</th>
-          {header('asWhite')}
-          {header('asBlack')}
-          {header('accuracy', s.openingsTable.accuracyTooltip)}
-        </>
-      }
-    >
-      {sorted.map((family) => {
-        const key = family.ecoCode ?? 'unknown'
-        const isOpen = expanded.has(key)
-        return (
-          <Fragment key={key}>
-            <tr
-              onClick={() => toggle(key)}
-              className="cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
-            >
-              <td className="px-3 py-2 font-medium">
-                <span className="flex items-baseline">
-                  <span className="mr-1 inline-block w-3 shrink-0 text-zinc-500 dark:text-zinc-400">
+    <>
+      <label className="flex items-center gap-2 text-sm md:hidden">
+        <span className="text-zinc-600 dark:text-zinc-400">{s.gamesPage.sortBy}</span>
+        <Select
+          value={`${sort.key}:${sort.dir}`}
+          onChange={(e) => {
+            const [key, dir] = e.target.value.split(':')
+            setSort({ key: key as SortKey, dir: dir as 'asc' | 'desc' })
+          }}
+          className={`min-h-11 ${INPUT_CLASS}`}
+        >
+          {SORT_KEYS.flatMap((key) =>
+            (['desc', 'asc'] as const).map((dir) => (
+              <option key={`${key}:${dir}`} value={`${key}:${dir}`}>
+                {s.openingsTable.headers[key]} (
+                {dir === 'desc' ? s.gamesPage.sortDesc : s.gamesPage.sortAsc})
+              </option>
+            )),
+          )}
+        </Select>
+      </label>
+      <CardList>
+        {sorted.map((family) => {
+          const key = family.ecoCode ?? 'unknown'
+          const isOpen = expanded.has(key)
+          return (
+            <li key={key}>
+              <div className="relative flex flex-col gap-1.5 px-3 pt-1 pb-3">
+                {/* after: stretches the button over the whole card. */}
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => toggle(key)}
+                  className="flex min-h-11 items-center gap-2 text-left font-medium after:absolute after:inset-0"
+                >
+                  <span aria-hidden className="w-3 shrink-0 text-zinc-500 dark:text-zinc-400">
                     {isOpen ? '▾' : '▸'}
                   </span>
-                  <span className="flex flex-col gap-0.5">
-                    {family.label}
-                    {family.firstMoves && (
-                      <span className="flex text-xs font-normal">
-                        <MoveSequence fen={START_FEN} moves={family.firstMoves} />
-                      </span>
-                    )}
+                  <span className="min-w-0 flex-1">{family.label}</span>
+                  <span className="shrink-0 font-normal text-zinc-600 dark:text-zinc-400">
+                    {family.ecoCode ?? '—'}
                   </span>
-                </span>
-              </td>
-              <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">
-                {family.ecoCode ?? '—'}
-              </td>
-              <StatCells stats={family} cellClass="px-3 py-2" />
-            </tr>
-            {isOpen &&
-              [...family.lines].sort(compare).map((line) => (
-                <tr
-                  key={`${key}-${line.ecoName}`}
-                  className="bg-zinc-50/60 text-zinc-600 dark:bg-zinc-900/30 dark:text-zinc-400"
-                >
-                  <td className="py-1.5 pr-3 pl-7" colSpan={2}>
-                    {line.ecoName}
-                  </td>
-                  <StatCells stats={line} cellClass="px-3 py-1.5" />
-                </tr>
-              ))}
-          </Fragment>
-        )
-      })}
-    </TableShell>
+                </button>
+                {family.firstMoves && (
+                  <span className="flex text-xs">
+                    <MoveSequence fen={START_FEN} moves={family.firstMoves} />
+                  </span>
+                )}
+                <StatFacts stats={family} />
+              </div>
+              {isOpen && (
+                <ul className="divide-y divide-zinc-200 border-t border-zinc-200 bg-zinc-50/60 text-zinc-600 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900/30 dark:text-zinc-400">
+                  {[...family.lines].sort(compare).map((line) => (
+                    <li key={line.ecoName} className="flex flex-col gap-1.5 py-2.5 pr-3 pl-7">
+                      <span>{line.ecoName}</span>
+                      <StatFacts stats={line} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          )
+        })}
+      </CardList>
+      <TableShell
+        className="hidden md:block"
+        head={
+          <>
+            <th className="px-3 py-2">{s.openingsTable.headers.opening}</th>
+            <th className="px-3 py-2">{s.openingsTable.headers.eco}</th>
+            {header('games')}
+            <th className="px-3 py-2">{s.openingsTable.headers.wdl}</th>
+            {header('asWhite')}
+            {header('asBlack')}
+            {header('accuracy', s.openingsTable.accuracyTooltip)}
+          </>
+        }
+      >
+        {sorted.map((family) => {
+          const key = family.ecoCode ?? 'unknown'
+          const isOpen = expanded.has(key)
+          return (
+            <Fragment key={key}>
+              <tr
+                onClick={() => toggle(key)}
+                className="cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
+              >
+                <td className="px-3 py-2 font-medium">
+                  <span className="flex items-baseline">
+                    <span className="mr-1 inline-block w-3 shrink-0 text-zinc-500 dark:text-zinc-400">
+                      {isOpen ? '▾' : '▸'}
+                    </span>
+                    <span className="flex flex-col gap-0.5">
+                      {family.label}
+                      {family.firstMoves && (
+                        <span className="flex text-xs font-normal">
+                          <MoveSequence fen={START_FEN} moves={family.firstMoves} />
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                </td>
+                <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">
+                  {family.ecoCode ?? '—'}
+                </td>
+                <StatCells stats={family} cellClass="px-3 py-2" />
+              </tr>
+              {isOpen &&
+                [...family.lines].sort(compare).map((line) => (
+                  <tr
+                    key={`${key}-${line.ecoName}`}
+                    className="bg-zinc-50/60 text-zinc-600 dark:bg-zinc-900/30 dark:text-zinc-400"
+                  >
+                    <td className="py-1.5 pr-3 pl-7" colSpan={2}>
+                      {line.ecoName}
+                    </td>
+                    <StatCells stats={line} cellClass="px-3 py-1.5" />
+                  </tr>
+                ))}
+            </Fragment>
+          )
+        })}
+      </TableShell>
+    </>
   )
 }

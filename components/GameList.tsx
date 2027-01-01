@@ -8,6 +8,7 @@ import { deletePracticeGames } from '@/app/actions'
 import type { GameSort, SortDir } from '@/lib/gameSort'
 import { getStrings } from '@/lib/i18n/strings'
 import type { Game, GameAccuracy } from '@/lib/types'
+import { CardList } from './CardList'
 import { GameCard, GameRow } from './GameRow'
 import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from './NavIcons'
 import { buttonClass } from './styles'
@@ -118,7 +119,7 @@ export function GameList({
             {s.gameList.deleteSelected(selected.length)}
           </button>
         )}
-        <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-300 bg-white text-sm shadow-sm dark:divide-zinc-800 dark:border-zinc-800 dark:bg-transparent dark:shadow-none">
+        <CardList>
           {games.map((game) => (
             <GameCard
               key={game.id}
@@ -131,7 +132,7 @@ export function GameList({
               }
             />
           ))}
-        </ul>
+        </CardList>
       </div>
       <div className="hidden md:block">
         <TableShell

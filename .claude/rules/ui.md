@@ -34,7 +34,9 @@ is fixed at the bottom of the screen in the tab bar's place: a page using it mus
 `hidesTabBar()` covers, and `<main>` pads for it (`has-[[data-board-nav]]`). From `md` to `lg` it's
 sticky instead (fixed would cover the sidebar), only within its parent, the sidebar column, so
 content under a board goes at the top of that column, not in the board column. `/games` shows `GameCard`s
-below `md` instead of the table, and sorts from the filters panel.
+below `md` instead of the table, and sorts from the filters panel. Other tables too wide for a phone
+do the same with `CardList` and `CardFacts`, their `TableShell` taking `hidden md:block`: build each
+row's content once for both. `/openings` sorts from a `Select` above its cards.
 The trainers (`/drill`, `/symbols`, `/vision`) pin their main buttons the same way with
 `PhoneActionBar`, a plain row from `md`, one on screen at a time. A button in it can be pressed with
 the page scrolled, so Next and Start bring the board back into view. What matters most sits right
