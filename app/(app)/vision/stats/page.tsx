@@ -3,7 +3,7 @@ import { getVisionMissedSquares, getVisionStats } from '@/app/actions'
 import { Card, SectionLabel } from '@/components/Card'
 import { PageHeader } from '@/components/PageHeader'
 import { ResetVisionStatsButton } from '@/components/ResetVisionStatsButton'
-import { TableShell } from '@/components/TableShell'
+import { RunStatsTable } from '@/components/RunStatsTable'
 import { ScoreChart } from '@/components/ScoreChart'
 import { ViewFrom } from '@/components/ViewFrom'
 import { VisionMissHeatmap } from '@/components/VisionMissHeatmap'
@@ -43,29 +43,18 @@ export default async function VisionStatsPage() {
         <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.empty}</p>
       ) : (
         <>
-          <TableShell
-            head={
-              <>
-                <th className="px-3 py-2">{t.stats.mode}</th>
-                <th className="px-3 py-2">{t.stats.type}</th>
-                <th className="px-3 py-2 text-right">{t.stats.runs}</th>
-                <th className="px-3 py-2 text-right">{t.stats.best}</th>
-                <th className="px-3 py-2 text-right">{t.stats.average}</th>
-                <th className="px-3 py-2 text-right">{t.stats.last}</th>
-              </>
-            }
-          >
-            {played.map((c) => (
-              <tr key={key(c)} className="border-t border-zinc-200 dark:border-zinc-800">
-                <td className="px-3 py-2">{visionModeName(c.mode, c.answer)}</td>
-                <td className="px-3 py-2">{typeLabel(c)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{c.runs}</td>
-                <td className="px-3 py-2 text-right font-semibold tabular-nums">{c.best ?? '—'}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{c.recentAverage ?? '—'}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{c.last ?? '—'}</td>
-              </tr>
-            ))}
-          </TableShell>
+          <RunStatsTable
+            labels={t.stats}
+            rows={played.map((c) => ({
+              key: key(c),
+              mode: visionModeName(c.mode, c.answer),
+              type: typeLabel(c),
+              runs: c.runs,
+              best: c.best,
+              recentAverage: c.recentAverage,
+              last: c.last,
+            }))}
+          />
           <div className="grid gap-4 md:grid-cols-2">
             {played.map((c) => (
               <Card key={key(c)} title={`${visionModeName(c.mode, c.answer)} · ${typeLabel(c)}`}>

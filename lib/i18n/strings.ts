@@ -385,6 +385,7 @@ const en = {
       asBlack: 'As Black',
       accuracy: 'Accuracy',
     },
+    gameCount: (n: number) => `${n} game${n === 1 ? '' : 's'}`,
     accuracyTooltip:
       "Your average accuracy in the analyzed games of this opening (how many in brackets). Unlike the results, it doesn't depend on how strong your opponents were.",
   },
@@ -1873,6 +1874,7 @@ const es: Strings = {
       asBlack: 'Con negras',
       accuracy: 'Precisión',
     },
+    gameCount: (n: number) => `${n} partida${n === 1 ? '' : 's'}`,
     accuracyTooltip:
       'Tu precisión media en las partidas analizadas de esta apertura (cuántas, entre paréntesis). A diferencia de los resultados, no depende de lo fuertes que fueran tus rivales.',
   },

@@ -10,6 +10,7 @@ import { describeBetterMove } from '@/lib/tactics'
 import type { BlunderGroupStat, BlunderStats as BlunderStatsData } from '@/lib/types'
 import { BlunderSeverityBadge } from './BlunderSeverityBadge'
 import { SectionLabel } from './Card'
+import { CardList } from './CardList'
 import { LINK_CLASS } from './styles'
 import { TableShell } from './TableShell'
 import { useSettings } from './SettingsProvider'
@@ -48,6 +49,42 @@ export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
   const { chances, punished } = stats.punish
   // The worst list is mostly all one severity, and a badge on every row says nothing.
   const mixedSeverity = new Set(stats.worst.map((b) => blunderSeverity(b.winDrop))).size > 1
+  const worst = stats.worst.map((b) => {
+    const betterMove =
+      b.fenBefore &&
+      describeBetterMove(b.fenBefore, b.moveSan, b.evalBefore.bestMove, b.myColor, { formatSan })
+    return {
+      key: `${b.gameId}-${b.ply}`,
+      href: `/games/${b.gameId}?ply=${b.ply - 1}`,
+      label: b.gameLabel,
+      move: (
+        <span className="flex items-center gap-1.5">
+          {plyLabel(b.ply, b.initialFen)} <PieceMoveLabel san={b.moveSan} />
+          {mixedSeverity && <BlunderSeverityBadge winDrop={b.winDrop} />}
+        </span>
+      ),
+      evals: (
+        <>
+          <span className="whitespace-nowrap">
+            {formatEval(evalForSide(b.evalBefore, b.myColor))} →{' '}
+            {formatEval(evalForSide(b.evalAfter, b.myColor))}
+          </span>{' '}
+          ({formatSwing(b)})
+        </>
+      ),
+      details: (
+        <>
+          <div>{b.moveDescription}</div>
+          {(b.reason || b.loss) && <div>{explainBlunder(b.reason, b.loss)}</div>}
+          {betterMove && (
+            <div>
+              {s.common.betterWas} {betterMove}
+            </div>
+          )}
+        </>
+      ),
+    }
+  })
 
   return (
     <div className="flex flex-col gap-6">
@@ -175,7 +212,22 @@ export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
 
       <section id="worst" className="flex flex-col gap-2">
         <SectionLabel>{s.blunderStats.worstBlunders}</SectionLabel>
+        <CardList>
+          {worst.map((b) => (
+            <li key={b.key} className="flex flex-col gap-1 px-3 pt-1 pb-3">
+              <Link href={b.href} className={`flex min-h-11 items-center ${LINK_CLASS}`}>
+                {b.label}
+              </Link>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                {b.move}
+                <span className="text-zinc-600 dark:text-zinc-400">{b.evals}</span>
+              </div>
+              <div className="text-xs text-zinc-600 dark:text-zinc-400">{b.details}</div>
+            </li>
+          ))}
+        </CardList>
         <TableShell
+          className="hidden md:block"
           head={
             <>
               <th className="px-3 py-2">{s.blunderStats.worstHeaders.game}</th>
@@ -185,44 +237,18 @@ export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
             </>
           }
         >
-          {stats.worst.map((b) => {
-            const betterMove =
-              b.fenBefore &&
-              describeBetterMove(b.fenBefore, b.moveSan, b.evalBefore.bestMove, b.myColor, {
-                formatSan,
-              })
-            return (
-              <tr key={`${b.gameId}-${b.ply}`} className="align-top">
-                <td className="px-3 py-2 whitespace-nowrap">
-                  <Link href={`/games/${b.gameId}?ply=${b.ply - 1}`} className={LINK_CLASS}>
-                    {b.gameLabel}
-                  </Link>
-                </td>
-                <td className="px-3 py-2 whitespace-nowrap">
-                  <span className="flex items-center gap-1.5">
-                    {plyLabel(b.ply, b.initialFen)} <PieceMoveLabel san={b.moveSan} />
-                    {mixedSeverity && <BlunderSeverityBadge winDrop={b.winDrop} />}
-                  </span>
-                </td>
-                <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">
-                  <span className="whitespace-nowrap">
-                    {formatEval(evalForSide(b.evalBefore, b.myColor))} →{' '}
-                    {formatEval(evalForSide(b.evalAfter, b.myColor))}
-                  </span>{' '}
-                  ({formatSwing(b)})
-                </td>
-                <td className="px-3 py-2 text-xs text-zinc-600 dark:text-zinc-400">
-                  <div>{b.moveDescription}</div>
-                  {(b.reason || b.loss) && <div>{explainBlunder(b.reason, b.loss)}</div>}
-                  {betterMove && (
-                    <div>
-                      {s.common.betterWas} {betterMove}
-                    </div>
-                  )}
-                </td>
-              </tr>
-            )
-          })}
+          {worst.map((b) => (
+            <tr key={b.key} className="align-top">
+              <td className="px-3 py-2 whitespace-nowrap">
+                <Link href={b.href} className={LINK_CLASS}>
+                  {b.label}
+                </Link>
+              </td>
+              <td className="px-3 py-2 whitespace-nowrap">{b.move}</td>
+              <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">{b.evals}</td>
+              <td className="px-3 py-2 text-xs text-zinc-600 dark:text-zinc-400">{b.details}</td>
+            </tr>
+          ))}
         </TableShell>
       </section>
     </div>
