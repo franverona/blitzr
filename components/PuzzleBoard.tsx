@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { Chess, type Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import { BoardCoordinates } from './BoardCoordinates'
+import { DRAG_STYLES } from './boardTouch'
 import { markPuzzleRevealed, markPuzzleSolved, recordPuzzleFail } from '@/app/actions'
 import { getStrings } from '@/lib/i18n/strings'
 import { legalDestinations, moveBetween } from '@/lib/legalMoves'
@@ -324,6 +325,7 @@ export function PuzzleBoard({
                 lightSquareStyle: { backgroundColor: boardColors.light },
                 pieces: boardColors.pieces,
                 showNotation: false,
+                ...DRAG_STYLES,
               }}
             />
             {pendingPromotion && (

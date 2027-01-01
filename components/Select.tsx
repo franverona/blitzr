@@ -7,7 +7,7 @@ export function Select({ className = '', children, ...props }: ComponentProps<'s
     <div className="relative inline-flex">
       <select
         {...props}
-        className={`cursor-pointer appearance-none pr-7 disabled:cursor-default ${className}`}
+        className={`cursor-pointer appearance-none pr-7 disabled:cursor-default pointer-coarse:text-base/5 ${className}`}
       >
         {children}
       </select>

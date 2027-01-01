@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import { BoardCoordinates } from './BoardCoordinates'
+import { DRAG_STYLES } from './boardTouch'
 import { describeEval, evalSymbol, formatEval } from '@/lib/analysis'
 import { buildPositionChecklist, findingMarks } from '@/lib/checklist'
 import { whiteToMove } from '@/lib/drill'
@@ -390,6 +391,7 @@ export function BoardView({
                     lightSquareStyle: { backgroundColor: boardColors.light },
                     pieces: boardColors.pieces,
                     showNotation: false,
+                    ...DRAG_STYLES,
                     squareStyles: showLegalMoves ? undefined : boardSquareStyles,
                     arrows: boardArrows,
                   }}

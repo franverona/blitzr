@@ -133,7 +133,7 @@ export function AddPgnButton() {
           placeholder={s.addPgn.placeholder}
           rows={10}
           required
-          className="w-full rounded-md border border-zinc-300 bg-white p-2 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600"
+          className="w-full rounded-md border border-zinc-300 bg-white p-2 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600 pointer-coarse:text-base"
         />
         <label className="flex flex-wrap items-center gap-2 text-sm">
           {s.addPgn.sideLabel}

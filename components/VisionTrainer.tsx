@@ -55,6 +55,7 @@ import {
   type WeakSquares,
 } from '@/lib/visionWeak'
 import { BoardCoordinates } from './BoardCoordinates'
+import { DRAG_STYLES } from './boardTouch'
 import { ViewFrom } from './ViewFrom'
 import { Card } from './Card'
 import { ErrorText } from './ErrorText'
@@ -729,6 +730,7 @@ export function VisionTrainer({
                   : { backgroundColor: boardColors.light },
                 pieces: boardColors.pieces,
                 showNotation: false,
+                ...DRAG_STYLES,
               }}
             />
             {phase === 'countdown' && (

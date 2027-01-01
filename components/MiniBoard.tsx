@@ -20,7 +20,8 @@ export function MiniBoard({
       show={coordinates && boardColors.showCoordinates}
       orientation={boardOrientation}
     >
-      <div className="aspect-square w-full overflow-hidden rounded">
+      {/* No pointer events: the board would block swipes, and cancel taps on a link around it. */}
+      <div className="pointer-events-none aspect-square w-full overflow-hidden rounded">
         <Chessboard
           options={{
             position: fen,

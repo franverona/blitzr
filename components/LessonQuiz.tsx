@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Chess } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import { BoardCoordinates } from './BoardCoordinates'
+import { DRAG_STYLES } from './boardTouch'
 import { whiteToMove } from '@/lib/drill'
 import { getStrings } from '@/lib/i18n/strings'
 import { legalDestinations, moveBetween } from '@/lib/legalMoves'
@@ -249,6 +250,7 @@ export function LessonQuiz({
                 lightSquareStyle: { backgroundColor: boardColors.light },
                 pieces: boardColors.pieces,
                 showNotation: false,
+                ...DRAG_STYLES,
                 arrows,
               }}
             />

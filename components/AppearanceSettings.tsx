@@ -5,6 +5,7 @@ import { getStrings } from '@/lib/i18n/strings'
 import { START_FEN } from '@/lib/positions'
 import { BOARD_COLOR_PRESETS, MOVE_NOTATIONS, PIECE_SETS, REVEAL_ARROW_COLOR } from '@/lib/theme'
 import { BoardCoordinates } from './BoardCoordinates'
+import { STATIC_BOARD_STYLE } from './boardTouch'
 import { SectionLabel } from './Card'
 import { EvalBar } from './EvalBar'
 import { MoveSequence } from './MoveSequence'
@@ -152,6 +153,7 @@ export function BoardPreview() {
                 position: PREVIEW_FEN,
                 allowDragging: false,
                 showNotation: false,
+                boardStyle: STATIC_BOARD_STYLE,
                 darkSquareStyle: { backgroundColor: settings.dark },
                 lightSquareStyle: { backgroundColor: settings.light },
                 pieces: settings.pieces,

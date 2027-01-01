@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import { BoardCoordinates } from './BoardCoordinates'
+import { DRAG_STYLES } from './boardTouch'
 import { addRepertoireMove, deleteRepertoireMove, listRepertoire } from '@/app/actions'
 import { whiteToMove } from '@/lib/drill'
 import { getStrings } from '@/lib/i18n/strings'
@@ -222,6 +223,7 @@ export function RepertoireBoard({
                 lightSquareStyle: { backgroundColor: boardColors.light },
                 pieces: boardColors.pieces,
                 showNotation: false,
+                ...DRAG_STYLES,
               }}
             />
           </div>
