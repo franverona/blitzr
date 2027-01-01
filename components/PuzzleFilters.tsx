@@ -183,7 +183,12 @@ export function PuzzleFilters({
         className="md:hidden"
         bodyClassName="gap-4 p-5"
       >
-        <SheetField label={t.statusGroup}>{options('status', STATUS_TABS, sheetChip)}</SheetField>
+        <SheetField label={t.statusGroup}>
+          {options('status', STATUS_TABS, sheetChip)}
+          <p className="w-full text-xs text-zinc-600 dark:text-zinc-400">
+            {t.revealedOnly}: {t.revealedHelp}
+          </p>
+        </SheetField>
         <SheetField label={t.colorGroup}>{options('color', COLOR_TABS, sheetChip)}</SheetField>
         <SheetField label={t.kindGroup}>{options('kind', KIND_TABS, sheetChip)}</SheetField>
         <SheetField label={t.difficultyGroup}>{difficultySelect('min-h-11 w-full')}</SheetField>

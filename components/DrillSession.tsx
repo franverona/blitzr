@@ -31,6 +31,7 @@ import { PlayerAvatar } from './PlayerAvatar'
 import { SideToMove } from './SideToMove'
 import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
 import { buttonClass, LINK_CLASS, type Tone } from './styles'
+import { Tooltip } from './Tooltip'
 import { useKeepAwake } from './useKeepAwake'
 
 // 'helped': right move, but after the hint showed its square, so it's scheduled as a miss.
@@ -660,9 +661,9 @@ function DrillDeck({
         </div>
         {!feedback && <SideToMove color={prompt.color} className="max-md:-order-1" />}
         <div className="flex flex-col items-start gap-1.5 max-md:-order-1">
-          <Badge
-            tone={prompt.mistake?.tier === 'mistake' ? 'amber' : KIND_TONE[prompt.sourceType]}
-            title={
+          <Tooltip
+            className=""
+            text={
               prompt.mistake
                 ? s.analysisPanel.moveQualityTitles[prompt.mistake.tier]
                 : {
@@ -673,10 +674,14 @@ function DrillDeck({
                   }[prompt.sourceType]
             }
           >
-            {prompt.mistake
-              ? s.analysisPanel.moveQuality[prompt.mistake.tier]
-              : s.drill.kinds[prompt.sourceType]}
-          </Badge>
+            <Badge
+              tone={prompt.mistake?.tier === 'mistake' ? 'amber' : KIND_TONE[prompt.sourceType]}
+            >
+              {prompt.mistake
+                ? s.analysisPanel.moveQuality[prompt.mistake.tier]
+                : s.drill.kinds[prompt.sourceType]}
+            </Badge>
+          </Tooltip>
           <p className="font-medium">
             {prompt.mistake
               ? s.drillRetry.played(formatSan(prompt.mistake.san))

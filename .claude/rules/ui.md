@@ -73,6 +73,9 @@ offer it only over HTTPS or on localhost, so not on a plain-HTTP LAN address.
   which ignores the insets and overflows.
 - **Toasts** (react-hot-toast, rendered with our own classes by `components/Toast.tsx`): pass an
   `id` so a newer one from the same source replaces the last.
+- **`Tooltip`** explains a term on hover, focus or tap (a manual popover, so nothing clips it and it
+  opens over a dialog). Its trigger is a `<button>`: inside a link, button or label, move the term
+  out, or keep `<abbr title>` (`GameRow`, `MoveList`), which phones never show.
 - **`BoardNavControls`** binds its keys globally, ignoring form fields and `<dialog>`s.
 
 ## Light/dark theme

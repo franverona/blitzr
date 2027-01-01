@@ -73,7 +73,7 @@ Per-site API quirks live in `lib/chesscom/CLAUDE.md` and `lib/lichess/CLAUDE.md`
   it's only the view, so a flip button can't change whose moves count.
 - **A component seeding state from props (`useState(initialX)`) needs `key={id}`** wherever it can
   receive a different record (exceptions in `ui.md`).
-- **Beginner jargon is explained in place** (`<abbr title>` tooltips, `EvalHelp`), not removed.
+- **Beginner jargon is explained in place** (`Tooltip`, `EvalHelp`), not removed.
 - **Docs:** update README.md alongside this file and the rules.
 
 ## Games

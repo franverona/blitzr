@@ -4,6 +4,7 @@ import { BOT_ELOS, isApproximateElo, isBotElo, type BotElo } from '@/lib/botStre
 import { getStrings } from '@/lib/i18n/strings'
 import { Select } from './Select'
 import { INPUT_CLASS } from './styles'
+import { Tooltip } from './Tooltip'
 
 /** Locked mid-game, so a change never discards one. `null` is full strength, offered only when
  *  `fullStrengthOption` is set. */
@@ -20,9 +21,10 @@ export function BotStrengthSelect({
 }) {
   const s = getStrings()
   return (
-    <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
-      <abbr title={s.playBot.approximateHelp}>{s.playBot.strength}</abbr>
+    <div className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+      <Tooltip text={s.playBot.approximateHelp}>{s.playBot.strength}</Tooltip>
       <Select
+        aria-label={s.playBot.strength}
         value={value ?? ''}
         disabled={locked}
         onChange={(e) => {
@@ -54,6 +56,6 @@ export function BotStrengthSelect({
           <span className="sr-only">{s.playBot.strengthLocked}</span>
         </span>
       )}
-    </label>
+    </div>
   )
 }

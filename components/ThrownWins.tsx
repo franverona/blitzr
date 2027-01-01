@@ -8,6 +8,7 @@ import { SectionLabel } from './Card'
 import { CardList } from './CardList'
 import { LINK_CLASS } from './styles'
 import { TableShell } from './TableShell'
+import { Tooltip } from './Tooltip'
 
 const LIST_SIZE = 10
 
@@ -40,7 +41,7 @@ export function ThrownWins({ wins, analyzedGames }: { wins: ThrownWin[]; analyze
   return (
     <section id="thrown" className="flex flex-col gap-2">
       <SectionLabel>
-        <abbr title={s.thrownWins.tooltip(WINNING_WIN_PCT)}>{s.thrownWins.title}</abbr>
+        <Tooltip text={s.thrownWins.tooltip(WINNING_WIN_PCT)}>{s.thrownWins.title}</Tooltip>
       </SectionLabel>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
         {s.thrownWins.summary(wins.length, analyzedGames)}

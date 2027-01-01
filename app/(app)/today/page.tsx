@@ -32,6 +32,7 @@ import { KnightIcon } from '@/components/KnightIcon'
 import { PageHeader } from '@/components/PageHeader'
 import { SyncBadge } from '@/components/SyncBadge'
 import { buttonClass, LINK_CLASS, type Tone } from '@/components/styles'
+import { Tooltip } from '@/components/Tooltip'
 import { visionModeName } from '@/lib/visionStats'
 
 const mutedClassName = 'text-sm text-zinc-600 dark:text-zinc-400'
@@ -246,12 +247,12 @@ export default async function TodayPage() {
                   {/* One line: BOARD_INFO_CLASS has a fixed height at xl. */}
                   <span className={mutedClassName}>
                     {s.puzzlesPage.solvedCount(puzzles.solved, puzzles.total)} ·{' '}
-                    <span
-                      className="font-medium text-zinc-900 tabular-nums dark:text-zinc-100"
-                      title={s.puzzles.pointsHelp(SOLVE_POINTS_PER_MOVE, FAIL_POINTS)}
+                    <Tooltip
+                      text={s.puzzles.pointsHelp(SOLVE_POINTS_PER_MOVE, FAIL_POINTS)}
+                      className="font-medium text-zinc-900 tabular-nums underline decoration-dotted underline-offset-2 dark:text-zinc-100"
                     >
                       {s.puzzles.points(puzzles.points)}
-                    </span>
+                    </Tooltip>
                   </span>
                 </div>
               )}
@@ -325,12 +326,12 @@ export default async function TodayPage() {
                 </div>
                 {today.timeTroubleLosses.count > 0 && (
                   <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                    <abbr title={s.today.timeTroubleTooltip}>
+                    <Tooltip text={s.today.timeTroubleTooltip}>
                       {s.today.timeTroubleLosses(
                         today.timeTroubleLosses.count,
                         today.timeTroubleLosses.whileAhead,
                       )}
-                    </abbr>
+                    </Tooltip>
                   </p>
                 )}
               </FocusRow>
