@@ -59,6 +59,7 @@ import { ViewFrom } from './ViewFrom'
 import { Card } from './Card'
 import { ErrorText } from './ErrorText'
 import { LegalMoveSquare } from './LegalMoveSquare'
+import { PhoneActionBar } from './PhoneActionBar'
 import { PieceGlyph } from './PieceGlyph'
 import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
 import { Segmented } from './Segmented'
@@ -112,6 +113,7 @@ export function VisionTrainer({
   const t = s.vision
   const boardColors = useSettings()
   const boardId = useId()
+  const boardRef = useRef<HTMLDivElement>(null)
 
   const [mode, setMode] = useState<VisionMode>(initialSetup.mode ?? 'squares')
   const [chosenAnswer, setChosenAnswer] = useState<VisionAnswer>(initialSetup.answer ?? 'click')
@@ -335,6 +337,8 @@ export function VisionTrainer({
 
   function start() {
     clearScheduled()
+    // Start stays on a phone's screen while the settings are scrolled, which hides the board.
+    boardRef.current?.scrollIntoView({ block: 'nearest' })
     runIdRef.current += 1
     hitsRef.current = 0
     mistakesRef.current = 0
@@ -673,6 +677,7 @@ export function VisionTrainer({
           className="w-full"
         >
           <div
+            ref={boardRef}
             className={`relative w-full overflow-hidden rounded shadow-lg ${gameMode || typing || colorMode ? '' : 'cursor-pointer'}`}
           >
             <Chessboard
@@ -759,7 +764,7 @@ export function VisionTrainer({
 
       {/* lg+: scrolls on its own, so a long reveal doesn't scroll the board away; 3rem = main's padding. */}
       <div className="flex w-full flex-col gap-4 lg:max-h-[calc(100dvh-3rem)] lg:max-w-xs lg:flex-1 lg:overflow-y-auto xl:max-w-sm">
-        <div className="flex flex-col gap-1">
+        <div className={`flex flex-col gap-1 ${inRun ? 'max-md:hidden' : ''}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-base font-semibold">{t.title}</h1>
             {!inRun && (
@@ -923,7 +928,7 @@ export function VisionTrainer({
         )}
 
         {phase === 'over' && endReason && (
-          <Card>
+          <Card className="max-md:-order-1">
             <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
               {endReason === 'time' ? t.timeUp : endReason === 'streak' ? t.streakOver : t.stopped}
             </p>
@@ -972,15 +977,17 @@ export function VisionTrainer({
           <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.best(best)}</p>
         )}
 
-        <div className="flex flex-wrap gap-2">
-          {inRun ? (
+        {inRun ? (
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={() => (running ? finish('stopped') : cancelCountdown())}
               className={buttonClass()}
             >
               {t.stop}
             </button>
-          ) : (
+          </div>
+        ) : (
+          <PhoneActionBar>
             <button
               onClick={start}
               disabled={tooFewWeak}
@@ -988,8 +995,8 @@ export function VisionTrainer({
             >
               {phase === 'over' ? t.playAgain : t.start}
             </button>
-          )}
-        </div>
+          </PhoneActionBar>
+        )}
       </div>
     </div>
   )

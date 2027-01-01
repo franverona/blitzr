@@ -24,11 +24,13 @@ import { SectionLabel } from './Card'
 import { ErrorText } from './ErrorText'
 import { LightbulbIcon } from './NavIcons'
 import { PieceMoveLabel, useFormatSan } from './PieceMoveLabel'
+import { PhoneActionBar } from './PhoneActionBar'
 import { PlanBoardButton } from './PlanBoard'
 import { PlayerAvatar } from './PlayerAvatar'
 import { SideToMove } from './SideToMove'
 import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
 import { buttonClass, LINK_CLASS, type Tone } from './styles'
+import { useKeepAwake } from './useKeepAwake'
 
 // 'helped': right move, but after the hint showed its square, so it's scheduled as a miss.
 type Feedback = 'correct' | 'alternative' | 'helped' | 'incorrect' | null
@@ -142,7 +144,8 @@ export function DrillSession(props: Omit<Parameters<typeof DrillDeck>[0], 'resum
     return (
       <div className={LAYOUT_CLASS}>
         <div className={`aspect-square ${BOARD_CLASS}`} />
-        <div className={SIDEBAR_CLASS}>
+        {/* Phones show the card above the header. */}
+        <div className={`max-md:invisible ${SIDEBAR_CLASS}`}>
           <SessionHeader {...props} />
         </div>
       </div>
@@ -214,6 +217,7 @@ function DrillDeck({
   // and fresh props would reshuffle the active session (or jump to the empty
   // state after the last card). The setter is only for "Shuffle and restart".
   const s = getStrings()
+  useKeepAwake()
   const boardColors = useSettings()
   const formatSan = useFormatSan()
   const [sessionPrompts, setSessionPrompts] = useState<SessionPrompt[]>(resumed?.prompts ?? prompts)
@@ -247,6 +251,7 @@ function DrillDeck({
 
   // A ref, not state, so a move can't be graded twice within the same tick.
   const answeredRef = useRef(false)
+  const boardRef = useRef<HTMLDivElement>(null)
   // Created on the first non-engine answer to a blunder card.
   const engineRef = useRef<StockfishEngine | null>(null)
   useEffect(() => () => engineRef.current?.terminate(), [])
@@ -337,6 +342,8 @@ function DrillDeck({
     setAlternativeLine(null)
     setSelectedSquare(null)
     setIndex((i) => i + 1)
+    // Next stays on a phone's screen while the explanation is scrolled, which hides the board.
+    boardRef.current?.scrollIntoView({ block: 'nearest' })
   }, [prompt, feedback])
 
   const handleHint = useCallback(() => {
@@ -582,7 +589,7 @@ function DrillDeck({
         orientation={prompt.color}
         className={BOARD_CLASS}
       >
-        <div className="relative w-full overflow-hidden rounded shadow-lg">
+        <div ref={boardRef} className="relative w-full overflow-hidden rounded shadow-lg">
           <Chessboard
             options={{
               position: committedFen ?? prompt.fen,
@@ -619,6 +626,7 @@ function DrillDeck({
         </div>
       </BoardCoordinates>
 
+      {/* Negative orders: phones show the verdict, then the card, above the rest. */}
       <div className={SIDEBAR_CLASS}>
         {header}
         <div className="flex flex-col gap-1.5">
@@ -648,8 +656,8 @@ function DrillDeck({
             {prompt.gameLabel}
           </a>
         </div>
-        {!feedback && <SideToMove color={prompt.color} />}
-        <div className="flex flex-col items-start gap-1.5">
+        {!feedback && <SideToMove color={prompt.color} className="max-md:-order-1" />}
+        <div className="flex flex-col items-start gap-1.5 max-md:-order-1">
           <Badge
             tone={prompt.mistake?.tier === 'mistake' ? 'amber' : KIND_TONE[prompt.sourceType]}
             title={
@@ -681,18 +689,22 @@ function DrillDeck({
         </div>
 
         {!feedback && (
-          <button
-            onClick={handleHint}
-            disabled={hintLevel >= 3 || checking}
-            className={`inline-flex w-fit items-center gap-1.5 ${buttonClass()}`}
-          >
-            <LightbulbIcon className="size-4 shrink-0" />
-            {s.drill.hint}
-          </button>
+          <PhoneActionBar>
+            <button
+              onClick={handleHint}
+              disabled={hintLevel >= 3 || checking}
+              className={`inline-flex w-fit items-center gap-1.5 max-md:justify-center ${buttonClass()}`}
+            >
+              <LightbulbIcon className="size-4 shrink-0" />
+              {s.drill.hint}
+            </button>
+          </PhoneActionBar>
         )}
 
         {hintLevel >= 1 && (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p
+            className={`text-sm text-zinc-600 dark:text-zinc-400 ${feedback ? 'max-md:-order-1' : 'max-md:-order-2'}`}
+          >
             {s.drill.hintText(
               [...new Set(activePrompt.correctMoves.map((san) => hintPieceName(san)))].join(
                 ` ${s.drill.or} `,
@@ -704,11 +716,13 @@ function DrillDeck({
         )}
 
         {checking && (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">{s.drill.checkingMove}</p>
+          <p className="text-sm text-zinc-600 max-md:-order-2 dark:text-zinc-400">
+            {s.drill.checkingMove}
+          </p>
         )}
 
         {feedback && (
-          <>
+          <div className="flex flex-col gap-3 max-md:-order-2 max-md:gap-2">
             <p
               className={`text-sm ${feedback === 'incorrect' ? 'text-rose-600 dark:text-rose-400' : feedback === 'helped' ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}
             >
@@ -750,8 +764,12 @@ function DrillDeck({
                 </p>
               </div>
             )}
-            <div className="flex flex-wrap gap-2">
-              <button onClick={handleNext} disabled={undoing} className={`w-fit ${buttonClass()}`}>
+            <PhoneActionBar>
+              <button
+                onClick={handleNext}
+                disabled={undoing}
+                className={`w-fit max-md:border-transparent max-md:bg-zinc-900 max-md:text-zinc-50 max-md:dark:bg-zinc-100 max-md:dark:text-zinc-900 ${buttonClass()}`}
+              >
                 {s.drill.next}
               </button>
               {!prompt.retry && !retryGameId && (
@@ -763,13 +781,13 @@ function DrillDeck({
                   {s.drill.undo}
                 </button>
               )}
-            </div>
-            {undoError && <ErrorText>{undoError}</ErrorText>}
-          </>
+            </PhoneActionBar>
+            {undoError && <ErrorText className="text-sm max-md:-order-1">{undoError}</ErrorText>}
+          </div>
         )}
 
         {unsaved.length > 0 && (
-          <ErrorText>
+          <ErrorText className="text-sm max-md:-order-3">
             {s.drill.saveFailed(unsaved.length)}{' '}
             <button onClick={retryUnsaved} className="font-medium underline">
               {s.drill.retrySave}
