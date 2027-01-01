@@ -25,6 +25,7 @@ import { IconButton } from './IconButton'
 import { NavButton, NavIcon } from './BoardNavControls'
 import { ColorSwitch, ModeTabs } from './RepertoireQuiz'
 import { buttonClass } from './styles'
+import { Tooltip } from './Tooltip'
 
 export function RepertoireBoard({
   color,
@@ -301,7 +302,7 @@ export function RepertoireBoard({
         {gaps.length > 0 && (
           <section className="flex flex-col gap-2">
             <h2 className="text-xs font-semibold tracking-wide text-zinc-600 uppercase dark:text-zinc-400">
-              <abbr title={s.repertoire.gapsTooltip}>{s.repertoire.gapsTitle}</abbr>
+              <Tooltip text={s.repertoire.gapsTooltip}>{s.repertoire.gapsTitle}</Tooltip>
             </h2>
             <ul className="flex flex-col gap-1.5 text-sm">
               {gaps.map((gap) => (

@@ -15,6 +15,7 @@ import { TableShell } from './TableShell'
 import { useSettings } from './SettingsProvider'
 import { PieceGlyph } from './PieceGlyph'
 import { PieceMoveLabel, useFormatSan } from './PieceMoveLabel'
+import { Tooltip } from './Tooltip'
 
 // Castling is a king move.
 const GLYPH_BY_KEY: Record<string, SanPiece | 'P'> = {
@@ -54,7 +55,7 @@ export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
       {chances > 0 && (
         <section className="flex flex-col gap-2">
           <SectionLabel>
-            <abbr title={s.blunderStats.punishTooltip}>{s.blunderStats.punishTitle}</abbr>
+            <Tooltip text={s.blunderStats.punishTooltip}>{s.blunderStats.punishTitle}</Tooltip>
           </SectionLabel>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             {s.blunderStats.punishSummary(
@@ -74,7 +75,7 @@ export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
               <th className="px-3 py-2">{s.openingsTable.headers.opening}</th>
               <th className="px-3 py-2">{s.nav.blunders}</th>
               <th className="px-3 py-2">
-                <abbr title={s.blunderStats.avgSwingTooltip}>{s.blunderStats.avgSwing}</abbr>
+                <Tooltip text={s.blunderStats.avgSwingTooltip}>{s.blunderStats.avgSwing}</Tooltip>
               </th>
             </>
           }
@@ -116,16 +117,16 @@ export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
 
         <section className="flex flex-col gap-2">
           <SectionLabel>
-            <abbr title={s.blunderStats.byPhaseTooltip}>{s.blunderStats.byPhase}</abbr>
+            <Tooltip text={s.blunderStats.byPhaseTooltip}>{s.blunderStats.byPhase}</Tooltip>
           </SectionLabel>
           <CountBars groups={stats.byPhase} />
         </section>
 
         <section className="flex flex-col gap-2">
           <SectionLabel>
-            <abbr title={s.blunderStats.byColorAndTimeClassTooltip}>
+            <Tooltip text={s.blunderStats.byColorAndTimeClassTooltip}>
               {s.blunderStats.byColorAndTimeClass}
-            </abbr>
+            </Tooltip>
           </SectionLabel>
           <ul className="flex flex-col gap-1.5 text-sm">
             {[
@@ -165,7 +166,7 @@ export function BlunderStats({ stats }: { stats: BlunderStatsData }) {
             groups.length > 0 && (
               <section key={title} className="flex flex-col gap-2">
                 <SectionLabel>
-                  <abbr title={tooltip}>{title}</abbr>
+                  <Tooltip text={tooltip}>{title}</Tooltip>
                 </SectionLabel>
                 <CountBars groups={groups} />
               </section>

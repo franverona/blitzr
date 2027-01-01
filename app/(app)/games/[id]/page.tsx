@@ -32,6 +32,7 @@ import { isStandardChess } from '@/lib/positions'
 import type { Game, MyColor, MyResult } from '@/lib/types'
 import { Card } from '@/components/Card'
 import { LINK_CLASS, PRACTICE_CARD_ID } from '@/components/styles'
+import { Tooltip } from '@/components/Tooltip'
 import {
   practiceBotElo,
   practiceRecords,
@@ -263,7 +264,12 @@ function OpeningLine({ game }: { game: Game }) {
       ) : (
         game.ecoName
       )}{' '}
-      ({game.ecoCode ? <abbr title={s.gamePage.ecoTooltip}>{game.ecoCode}</abbr> : s.gamePage.noEco}
+      (
+      {game.ecoCode ? (
+        <Tooltip text={s.gamePage.ecoTooltip}>{game.ecoCode}</Tooltip>
+      ) : (
+        s.gamePage.noEco
+      )}
       )
     </>
   )

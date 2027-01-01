@@ -1,6 +1,7 @@
 import { getStrings } from '@/lib/i18n/strings'
 import { FAIL_POINTS, SOLVE_POINTS_PER_MOVE } from '@/lib/puzzlePoints'
 import { TrophyIcon } from './NavIcons'
+import { Tooltip } from './Tooltip'
 
 const SIZE_CLASS = {
   sm: 'gap-1.5 px-2.5 py-0.5 text-sm [&>svg]:size-4',
@@ -25,11 +26,11 @@ export function PuzzlePointsLabel({ points }: { points: number }) {
 export function PuzzlePoints({ points, size = 'md' }: { points: number; size?: PuzzlePointsSize }) {
   const s = getStrings()
   return (
-    <p
+    <Tooltip
+      text={s.puzzles.pointsHelp(SOLVE_POINTS_PER_MOVE, FAIL_POINTS)}
       className={puzzlePointsClass(size)}
-      title={s.puzzles.pointsHelp(SOLVE_POINTS_PER_MOVE, FAIL_POINTS)}
     >
       <PuzzlePointsLabel points={points} />
-    </p>
+    </Tooltip>
   )
 }
