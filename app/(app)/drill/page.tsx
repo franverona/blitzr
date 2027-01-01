@@ -1,4 +1,3 @@
-import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { getDrillDeck, getRetrySession } from '@/app/actions'
 import { DrillSession } from '@/components/DrillSession'
@@ -13,9 +12,8 @@ export default async function DrillPage({
   searchParams: Promise<{ type?: string; opening?: string; game?: string | string[] }>
 }) {
   const { type, opening, game } = await searchParams
-  const initialAutoAdvance = (await cookies()).get('blitzr-drill-auto-advance')?.value === '1'
   if (game !== undefined) {
-    return <RetryGame game={game} initialAutoAdvance={initialAutoAdvance} />
+    return <RetryGame game={game} />
   }
   const sourceType: DrillSourceType | undefined =
     type === 'deviation' || type === 'blunder' || type === 'punish' || type === 'mate'
@@ -38,7 +36,6 @@ export default async function DrillPage({
         totalCards={totalCards}
         dueCount={dueCount}
         filtered={Boolean(sourceType || opening)}
-        initialAutoAdvance={initialAutoAdvance}
         sourceType={sourceType}
         opening={opening}
       />
@@ -46,13 +43,7 @@ export default async function DrillPage({
   )
 }
 
-async function RetryGame({
-  game,
-  initialAutoAdvance,
-}: {
-  game: string | string[]
-  initialAutoAdvance: boolean
-}) {
+async function RetryGame({ game }: { game: string | string[] }) {
   const session = await getRetrySession(game)
   if (!session.ok) {
     const t = getStrings().drillRetry
@@ -84,7 +75,6 @@ async function RetryGame({
       totalCards={prompts.length}
       dueCount={prompts.length}
       filtered={false}
-      initialAutoAdvance={initialAutoAdvance}
       retryGameId={gameId}
     />
   )

@@ -21,11 +21,11 @@ get_routes
 # notFound() still answers 200 (loading.tsx streams), so check each page's content too.
 check() {
   body=$(curl -fsS --max-time 30 "$base$1") || { echo "::error::$1 failed"; exit 1; }
-  grep -qF "$2" <<< "$body" || { echo "::error::$1 lacks \"$2\""; exit 1; }
+  grep -qF -- "$2" <<< "$body" || { echo "::error::$1 lacks \"$2\""; exit 1; }
 }
 check_absent() {
   body=$(curl -fsS --max-time 30 "$base$1") || { echo "::error::$1 failed"; exit 1; }
-  ! grep -qF "$2" <<< "$body" || { echo "::error::$1 shows \"$2\""; exit 1; }
+  ! grep -qF -- "$2" <<< "$body" || { echo "::error::$1 shows \"$2\""; exit 1; }
 }
 check /games/smoke smoke-black
 check '/games/smoke/play?ply=2&elo=1600' 'Bot strength'
@@ -93,3 +93,7 @@ check '/puzzles?difficulty=medium' 'href="/puzzles/10298?difficulty=medium"'
 check_absent '/puzzles?difficulty=medium' 'href="/puzzles/10296?difficulty=medium"'
 # The badge is a button only with points stored.
 check /puzzles '10 points</button>'
+# Stored settings: the accent color on <html>, and the first sidebar section as home.
+check /games '--color-accent:#b58863'
+home=$(curl -fsS -o /dev/null -w '%{http_code} %{redirect_url}' "$base/")
+[[ "$home" =~ ^307\ http://[^/]+/games$ ]] || { echo "::error::/ answered $home"; exit 1; }

@@ -156,6 +156,7 @@ const en = {
   settings: {
     trigger: 'Settings',
     title: 'Settings',
+    saveFailed: 'Couldn’t save that setting. It will be lost when you reload.',
     darkTheme: 'Dark theme',
     boardColors: 'Board colors',
     presets: {
@@ -1627,6 +1628,7 @@ const es: Strings = {
   settings: {
     trigger: 'Ajustes',
     title: 'Ajustes',
+    saveFailed: 'No se ha podido guardar el ajuste. Se perderá al recargar.',
     darkTheme: 'Tema oscuro',
     boardColors: 'Colores del tablero',
     presets: {

@@ -5,11 +5,12 @@ import { basename } from 'node:path'
 import { promisify } from 'node:util'
 import { gzip } from 'node:zlib'
 import { revalidatePath } from 'next/cache'
-import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { buildAccuracyTrend, recentAccuracy } from '@/lib/accuracyTrend'
 import { buildBlunderStats, type BlunderFactsMemo } from '@/lib/blunders'
 import { ChesscomApiError } from '@/lib/chesscom/client'
+import { isValidSetting, type SettingKey } from '@/lib/settings'
+import { getSettings, SETTING_PREFIX } from '@/lib/settingsServer'
 import { logSlow } from '@/lib/timing'
 import { avatarAccount, fetchAccountAvatar, fetchGameAvatar } from '@/lib/gameAvatars'
 import { LichessApiError } from '@/lib/lichess/client'
@@ -49,7 +50,6 @@ import {
   findDeviationCandidates,
   reconcileDrillDeck,
   scheduleReview,
-  getSessionSize,
   selectSessionCards,
 } from '@/lib/drill'
 import type { DrillCandidate } from '@/lib/drill'
@@ -797,6 +797,22 @@ export async function setOnboardingStep(step: StoredOnboardingStep): Promise<voi
   if (step === 'done') revalidatePath('/', 'layout')
 }
 
+/** Saves one setting for every device; `value` is in its stored form (`lib/settings.ts`). */
+export async function saveSetting(
+  key: SettingKey,
+  value: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const error = getStrings().settings.saveFailed
+  if (!isValidSetting(key, value)) return { ok: false, error }
+  try {
+    await getRepository().setAppState(SETTING_PREFIX + key, value)
+  } catch (err) {
+    console.error(err)
+    return { ok: false, error }
+  }
+  return { ok: true }
+}
+
 /** Gets a fresh id, so a later sync can never overwrite it. */
 export async function addManualGame(
   pgn: string,
@@ -1320,7 +1336,7 @@ export async function getDrillDeck(filters?: {
     return game && openingFamilyLabel(game, familyLabels)
   }
   const filteredDue = dueDrillCards(liveCards, now, filters, openingOf)
-  const sessionSize = getSessionSize((await cookies()).get('blitzr-drill-session-size')?.value)
+  const { drillSessionSize: sessionSize } = await getSettings()
   const sessionCards = selectSessionCards(filteredDue, sessionSize)
   const analysesByGameId = await analysesByGameIdOf(sessionCards.map((c) => c.gameId))
 
@@ -1616,7 +1632,7 @@ export async function getTodaySummary(): Promise<{
       dueBlunders: due.filter((c) => c.sourceType === 'blunder').length,
       duePunishes: due.filter((c) => c.sourceType === 'punish').length,
       dueMates: due.filter((c) => c.sourceType === 'mate').length,
-      sessionSize: getSessionSize((await cookies()).get('blitzr-drill-session-size')?.value),
+      sessionSize: (await getSettings()).drillSessionSize,
       streak: drillStreak(reviewDays, now),
       week: drillWeek(reviewDays, now),
     },

@@ -1,4 +1,3 @@
-import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { Fragment } from 'react'
 import { getTodaySummary } from '@/app/actions'
@@ -23,7 +22,8 @@ import { getStrings } from '@/lib/i18n/strings'
 import { puzzleColorToMove, puzzleKindLabel } from '@/lib/mateProblems'
 import { FAIL_POINTS, SOLVE_POINTS_PER_MOVE } from '@/lib/puzzlePoints'
 import { getMateProblem } from '@/lib/puzzleSet'
-import { getTrainingOrientation, resolveOrientation } from '@/lib/theme'
+import { getSettings } from '@/lib/settingsServer'
+import { resolveOrientation } from '@/lib/theme'
 import type { LossReason } from '@/lib/today'
 import { Badge } from '@/components/Badge'
 import { Card } from '@/components/Card'
@@ -42,9 +42,7 @@ export default async function TodayPage() {
     today
   const lossCount = today.losses.reduce((sum, l) => sum + l.count, 0)
   const puzzle = puzzles.nextId === null ? undefined : getMateProblem(puzzles.nextId)
-  const orientation = getTrainingOrientation(
-    (await cookies()).get('blitzr-training-orientation')?.value,
-  )
+  const { trainingOrientation: orientation } = await getSettings()
   const delta =
     accuracy.recent !== null && accuracy.overall !== null
       ? Math.round((accuracy.recent - accuracy.overall) * 10) / 10

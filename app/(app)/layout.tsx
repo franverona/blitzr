@@ -13,19 +13,11 @@ import { SyncProvider } from '@/components/SyncProvider'
 import { fetchPlayerAvatar } from '@/lib/chesscom/client'
 import { siteUsername } from '@/lib/config'
 import { getRepository } from '@/lib/db'
-import { getSessionSize } from '@/lib/drill'
 import { ONBOARDING_STEP_KEY, onboardingView, type OnboardingStep } from '@/lib/onboarding'
+import { getSettings } from '@/lib/settingsServer'
 import { profileUrl } from '@/lib/share'
-import { parseSidebarLayout } from '@/lib/sidebar'
 import { isLoopbackHost } from '@/lib/localHost'
 import { autoSyncMinutes, isSyncStale } from '@/lib/sync'
-import {
-  getBoardColorPreset,
-  getPieceSet,
-  getMoveNotation,
-  getPlaySpeed,
-  getTrainingOrientation,
-} from '@/lib/theme'
 
 // Every page here reads the database: without this, `next build` renders each one against it (and
 // Chess.com) before finding out it's dynamic, hanging the build on a slow or remote database.
@@ -80,12 +72,11 @@ export default async function AppLayout({ children }: Readonly<{ children: React
       // A database error belongs to the page's error boundary, not the layout.
     }
   }
-  // Settings are read from cookies server-side so the first paint is right
-  // (no flash). Board colors in particular are inline-style props on
-  // react-chessboard, so they can't be patched after render.
+  // Read server-side so the first paint is right (no flash). Board colors in particular are
+  // inline-style props on react-chessboard, so they can't be patched after render.
+  const settings = await getSettings()
+  // Per browser, unlike the settings: it depends on the screen.
   const sidebarCollapsed = (await cookies()).get('blitzr-sidebar-collapsed')?.value === '1'
-  const theme = (await cookies()).get('blitzr-theme')?.value === 'light' ? 'light' : 'dark'
-  const boardColorPreset = getBoardColorPreset((await cookies()).get('blitzr-board-color')?.value)
   // Hosted means behind the login (proxy.ts), so there's a session to end.
   const hosted = !isLoopbackHost((await headers()).get('host'))
 
@@ -94,27 +85,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
       <Suspense fallback={null}>
         <RouteProgressBar />
       </Suspense>
-      <SettingsProvider
-        initialTheme={theme}
-        initialPresetId={boardColorPreset.id}
-        initialPieceSet={getPieceSet((await cookies()).get('blitzr-piece-set')?.value)}
-        initialAnalysisStrength={(await cookies()).get('blitzr-analysis-strength')?.value}
-        initialHideEngineHints={(await cookies()).get('blitzr-hide-engine-hints')?.value === '1'}
-        initialShowCoordinates={(await cookies()).get('blitzr-show-coordinates')?.value !== '0'}
-        initialMoveSounds={(await cookies()).get('blitzr-move-sounds')?.value !== '0'}
-        initialMoveNotation={getMoveNotation((await cookies()).get('blitzr-move-notation')?.value)}
-        initialTrainingOrientation={getTrainingOrientation(
-          (await cookies()).get('blitzr-training-orientation')?.value,
-        )}
-        initialPlaySpeed={getPlaySpeed((await cookies()).get('blitzr-play-speed')?.value)}
-        initialDrillSessionSize={getSessionSize(
-          (await cookies()).get('blitzr-drill-session-size')?.value,
-        )}
-        initialAutoAdvancePuzzles={
-          (await cookies()).get('blitzr-auto-advance-puzzles')?.value === '1'
-        }
-        initialSidebarLayout={parseSidebarLayout((await cookies()).get('blitzr-sidebar')?.value)}
-      >
+      <SettingsProvider initialSettings={settings}>
         <BulkAnalysisProvider>
           <SyncProvider autoSync={autoSync}>
             {onboardingStep ? (

@@ -2,75 +2,44 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { PieceRenderObject } from 'react-chessboard'
-import {
-  ANALYSIS_STRENGTHS,
-  type AnalysisStrength,
-  DEFAULT_ANALYSIS_STRENGTH,
-} from '@/lib/stockfish/analyze'
-import { MOVE_SOUNDS, type MoveSound, moveSoundFor } from '@/lib/moveSound'
-import { piecesFor } from './pieceSets'
+import { toast } from 'react-hot-toast'
+import { saveSetting } from '@/app/actions'
 import type { SessionSize } from '@/lib/drill'
+import { getStrings } from '@/lib/i18n/strings'
+import { MOVE_SOUNDS, type MoveSound, moveSoundFor } from '@/lib/moveSound'
+import type { SettingKey, Settings } from '@/lib/settings'
 import { type SidebarItem, serializeSidebarLayout } from '@/lib/sidebar'
+import type { AnalysisStrength } from '@/lib/stockfish/analyze'
 import {
+  type BoardColorPreset,
   getBoardColorPreset,
   type MoveNotation,
   type PieceSet,
   type PlaySpeed,
   type TrainingOrientation,
 } from '@/lib/theme'
+import { piecesFor } from './pieceSets'
 
-// Duplicated in app/layout.tsx and app/(app)/layout.tsx on purpose: a constant exported from a
-// 'use client' module reads as undefined in a Server Component.
-const THEME_COOKIE = 'blitzr-theme'
-const BOARD_COLOR_COOKIE = 'blitzr-board-color'
-const ANALYSIS_STRENGTH_COOKIE = 'blitzr-analysis-strength'
-const HIDE_ENGINE_HINTS_COOKIE = 'blitzr-hide-engine-hints'
-const SHOW_COORDINATES_COOKIE = 'blitzr-show-coordinates'
-const MOVE_SOUNDS_COOKIE = 'blitzr-move-sounds'
-const MOVE_NOTATION_COOKIE = 'blitzr-move-notation'
-const TRAINING_ORIENTATION_COOKIE = 'blitzr-training-orientation'
-const PLAY_SPEED_COOKIE = 'blitzr-play-speed'
-const DRILL_SESSION_SIZE_COOKIE = 'blitzr-drill-session-size'
-const PIECE_SET_COOKIE = 'blitzr-piece-set'
-const AUTO_ADVANCE_PUZZLES_COOKIE = 'blitzr-auto-advance-puzzles'
-const SIDEBAR_COOKIE = 'blitzr-sidebar'
-
-function setCookie(name: string, value: string) {
-  document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`
-}
-
-interface SettingsContextValue {
-  theme: 'light' | 'dark'
-  setTheme: (theme: 'light' | 'dark') => void
-  presetId: string
+interface SettingsContextValue extends Omit<Settings, 'boardColor' | 'sidebar'> {
+  setTheme: (theme: Settings['theme']) => void
+  presetId: BoardColorPreset['id']
   dark: string
   light: string
   hint: string
-  setBoardColorPreset: (id: string) => void
-  pieceSet: PieceSet
+  setBoardColorPreset: (id: BoardColorPreset['id']) => void
   setPieceSet: (set: PieceSet) => void
   /** For react-chessboard's `pieces` option; `undefined` is its built-in set. */
   pieces: PieceRenderObject | undefined
-  analysisStrength: AnalysisStrength
   setAnalysisStrength: (strength: AnalysisStrength) => void
-  /** Spoiler-free review: hides the eval bar and engine best-move arrows. */
-  hideEngineHints: boolean
   setHideEngineHints: (hide: boolean) => void
-  showCoordinates: boolean
   setShowCoordinates: (show: boolean) => void
-  moveSounds: boolean
   setMoveSounds: (on: boolean) => void
-  moveNotation: MoveNotation
   setMoveNotation: (notation: MoveNotation) => void
-  trainingOrientation: TrainingOrientation
   setTrainingOrientation: (orientation: TrainingOrientation) => void
-  playSpeed: PlaySpeed
   setPlaySpeed: (speed: PlaySpeed) => void
-  drillSessionSize: SessionSize
   setDrillSessionSize: (size: SessionSize) => void
-  autoAdvancePuzzles: boolean
+  setDrillAutoAdvance: (on: boolean) => void
   setAutoAdvancePuzzles: (on: boolean) => void
-  /** Nav sections in sidebar order; hidden ones show under "More". */
   sidebarLayout: SidebarItem[]
   setSidebarLayout: (layout: SidebarItem[]) => void
 }
@@ -83,164 +52,74 @@ export function useSettings(): SettingsContextValue {
   return ctx
 }
 
-// Seeded from cookies read server-side in app/(app)/layout.tsx, so board colors
+async function save(key: SettingKey, value: string) {
+  const error = await saveSetting(key, value).then(
+    (result) => (result.ok ? null : result.error),
+    () => getStrings().settings.saveFailed,
+  )
+  if (error) toast.error(error, { id: 'save-setting' })
+}
+
+// Seeded from the database server-side in app/(app)/layout.tsx, so board colors
 // (inline-style props on react-chessboard) are right on first paint.
 export function SettingsProvider({
-  initialTheme,
-  initialPresetId,
-  initialPieceSet,
-  initialAnalysisStrength,
-  initialHideEngineHints,
-  initialShowCoordinates,
-  initialMoveSounds,
-  initialMoveNotation,
-  initialTrainingOrientation,
-  initialPlaySpeed,
-  initialDrillSessionSize,
-  initialAutoAdvancePuzzles,
-  initialSidebarLayout,
+  initialSettings,
   children,
 }: {
-  initialTheme: 'light' | 'dark'
-  initialPresetId: string
-  initialPieceSet: PieceSet
-  initialAnalysisStrength: string | undefined
-  initialHideEngineHints: boolean
-  initialShowCoordinates: boolean
-  initialMoveSounds: boolean
-  initialMoveNotation: MoveNotation
-  initialTrainingOrientation: TrainingOrientation
-  initialPlaySpeed: PlaySpeed
-  initialDrillSessionSize: SessionSize
-  initialAutoAdvancePuzzles: boolean
-  initialSidebarLayout: SidebarItem[]
+  initialSettings: Settings
   children: React.ReactNode
 }) {
-  const [theme, setThemeState] = useState(initialTheme)
-  const [moveSounds, setMoveSoundsState] = useState(initialMoveSounds)
+  const [settings, setSettings] = useState(initialSettings)
+  const { boardColor, sidebar, ...shared } = settings
+  const { moveSounds } = settings
   useEffect(() => {
     if (moveSounds) preloadMoveSounds()
   }, [moveSounds])
-  const [moveNotation, setMoveNotationState] = useState(initialMoveNotation)
-  const [trainingOrientation, setTrainingOrientationState] = useState(initialTrainingOrientation)
-  const [playSpeed, setPlaySpeedState] = useState(initialPlaySpeed)
-  const [drillSessionSize, setDrillSessionSizeState] = useState(initialDrillSessionSize)
-  const [autoAdvancePuzzles, setAutoAdvancePuzzlesState] = useState(initialAutoAdvancePuzzles)
-  const [sidebarLayout, setSidebarLayoutState] = useState(initialSidebarLayout)
-  const [showCoordinates, setShowCoordinatesState] = useState(initialShowCoordinates)
-  const [hideEngineHints, setHideEngineHintsState] = useState(initialHideEngineHints)
-  const [presetId, setPresetId] = useState(initialPresetId)
-  const [pieceSet, setPieceSetState] = useState(initialPieceSet)
-  const [analysisStrength, setAnalysisStrengthState] = useState<AnalysisStrength>(
-    initialAnalysisStrength && Object.hasOwn(ANALYSIS_STRENGTHS, initialAnalysisStrength)
-      ? (initialAnalysisStrength as AnalysisStrength)
-      : DEFAULT_ANALYSIS_STRENGTH,
-  )
-  const preset = getBoardColorPreset(presetId)
+  const preset = getBoardColorPreset(boardColor)
+
+  function update<K extends SettingKey>(key: K, value: Settings[K], stored: string) {
+    setSettings((prev) => ({ ...prev, [key]: value }))
+    void save(key, stored)
+  }
+  const flag = (on: boolean) => (on ? '1' : '0')
 
   // The `dark` class lives on <html>, outside this provider.
-  function setTheme(next: 'light' | 'dark') {
-    setThemeState(next)
+  function setTheme(next: Settings['theme']) {
+    update('theme', next, next)
     document.documentElement.classList.toggle('dark', next === 'dark')
-    setCookie(THEME_COOKIE, next)
   }
 
-  function setBoardColorPreset(id: string) {
-    setPresetId(id)
-    setCookie(BOARD_COLOR_COOKIE, id)
+  function setBoardColorPreset(id: BoardColorPreset['id']) {
+    update('boardColor', id, id)
     // --color-accent is used via Tailwind classes, so set it on <html> directly.
     document.documentElement.style.setProperty('--color-accent', getBoardColorPreset(id).dark)
-  }
-
-  function setPieceSet(set: PieceSet) {
-    setPieceSetState(set)
-    setCookie(PIECE_SET_COOKIE, set)
-  }
-
-  function setAnalysisStrength(strength: AnalysisStrength) {
-    setAnalysisStrengthState(strength)
-    setCookie(ANALYSIS_STRENGTH_COOKIE, strength)
-  }
-
-  function setHideEngineHints(hide: boolean) {
-    setHideEngineHintsState(hide)
-    setCookie(HIDE_ENGINE_HINTS_COOKIE, hide ? '1' : '0')
-  }
-
-  function setShowCoordinates(show: boolean) {
-    setShowCoordinatesState(show)
-    setCookie(SHOW_COORDINATES_COOKIE, show ? '1' : '0')
-  }
-
-  function setMoveSounds(on: boolean) {
-    setMoveSoundsState(on)
-    setCookie(MOVE_SOUNDS_COOKIE, on ? '1' : '0')
-  }
-
-  function setMoveNotation(notation: MoveNotation) {
-    setMoveNotationState(notation)
-    setCookie(MOVE_NOTATION_COOKIE, notation)
-  }
-
-  function setTrainingOrientation(orientation: TrainingOrientation) {
-    setTrainingOrientationState(orientation)
-    setCookie(TRAINING_ORIENTATION_COOKIE, orientation)
-  }
-
-  function setPlaySpeed(speed: PlaySpeed) {
-    setPlaySpeedState(speed)
-    setCookie(PLAY_SPEED_COOKIE, speed)
-  }
-
-  // Read server-side by getDrillDeck(); applies from the next /drill load.
-  function setDrillSessionSize(size: SessionSize) {
-    setDrillSessionSizeState(size)
-    setCookie(DRILL_SESSION_SIZE_COOKIE, String(size))
-  }
-
-  function setAutoAdvancePuzzles(on: boolean) {
-    setAutoAdvancePuzzlesState(on)
-    setCookie(AUTO_ADVANCE_PUZZLES_COOKIE, on ? '1' : '0')
-  }
-
-  function setSidebarLayout(layout: SidebarItem[]) {
-    setSidebarLayoutState(layout)
-    setCookie(SIDEBAR_COOKIE, serializeSidebarLayout(layout))
   }
 
   return (
     <SettingsContext.Provider
       value={{
-        theme,
+        ...shared,
         setTheme,
         presetId: preset.id,
         dark: preset.dark,
         light: preset.light,
         hint: preset.hint,
         setBoardColorPreset,
-        pieceSet,
-        setPieceSet,
-        pieces: piecesFor(pieceSet),
-        analysisStrength,
-        setAnalysisStrength,
-        hideEngineHints,
-        setHideEngineHints,
-        showCoordinates,
-        setShowCoordinates,
-        moveSounds,
-        setMoveSounds,
-        moveNotation,
-        setMoveNotation,
-        trainingOrientation,
-        setTrainingOrientation,
-        playSpeed,
-        setPlaySpeed,
-        drillSessionSize,
-        setDrillSessionSize,
-        autoAdvancePuzzles,
-        setAutoAdvancePuzzles,
-        sidebarLayout,
-        setSidebarLayout,
+        setPieceSet: (set) => update('pieceSet', set, set),
+        pieces: piecesFor(settings.pieceSet),
+        setAnalysisStrength: (strength) => update('analysisStrength', strength, strength),
+        setHideEngineHints: (hide) => update('hideEngineHints', hide, flag(hide)),
+        setShowCoordinates: (show) => update('showCoordinates', show, flag(show)),
+        setMoveSounds: (on) => update('moveSounds', on, flag(on)),
+        setMoveNotation: (notation) => update('moveNotation', notation, notation),
+        setTrainingOrientation: (side) => update('trainingOrientation', side, side),
+        setPlaySpeed: (speed) => update('playSpeed', speed, speed),
+        // Read server-side by getDrillDeck(); applies from the next /drill load.
+        setDrillSessionSize: (size) => update('drillSessionSize', size, String(size)),
+        setDrillAutoAdvance: (on) => update('drillAutoAdvance', on, flag(on)),
+        setAutoAdvancePuzzles: (on) => update('autoAdvancePuzzles', on, flag(on)),
+        sidebarLayout: sidebar,
+        setSidebarLayout: (layout) => update('sidebar', layout, serializeSidebarLayout(layout)),
       }}
     >
       {children}

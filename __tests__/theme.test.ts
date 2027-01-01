@@ -10,7 +10,7 @@ import {
 } from '@/lib/theme'
 
 describe('training orientation', () => {
-  it('parses the cookie, defaulting to auto', () => {
+  it('parses the stored value, defaulting to auto', () => {
     expect(getTrainingOrientation('black')).toBe('black')
     expect(getTrainingOrientation(undefined)).toBe('auto')
     expect(getTrainingOrientation('sideways')).toBe('auto')
@@ -23,7 +23,7 @@ describe('training orientation', () => {
 })
 
 describe('play speed', () => {
-  it('parses the cookie, defaulting to normal', () => {
+  it('parses the stored value, defaulting to normal', () => {
     expect(getPlaySpeed('fast')).toBe('fast')
     expect(getPlaySpeed(undefined)).toBe('normal')
     expect(getPlaySpeed('ludicrous')).toBe('normal')
@@ -37,7 +37,7 @@ describe('play speed', () => {
 })
 
 describe('piece sets', () => {
-  it('parses the cookie, defaulting to the built-in set', () => {
+  it('parses the stored value, defaulting to the built-in set', () => {
     expect(getPieceSet('merida')).toBe('merida')
     expect(getPieceSet(undefined)).toBe('default')
     expect(getPieceSet('comic-sans')).toBe('default')

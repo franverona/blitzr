@@ -760,6 +760,13 @@ describe('SqliteGameRepository app state', () => {
     await repo.setAppState('onboarding_step', 'next')
     expect(await repo.getAppState('onboarding_step')).toBe('next')
   })
+
+  it('lists one prefix, and adds without replacing', async () => {
+    await repo.setAppState('setting.theme', 'light')
+    await repo.addAppState('setting.', { theme: 'dark', pieceSet: 'merida' })
+    await repo.addAppState('setting.', {})
+    expect(await repo.listAppState('setting.')).toEqual({ theme: 'light', pieceSet: 'merida' })
+  })
 })
 
 describe('SqliteGameRepository account changes', () => {

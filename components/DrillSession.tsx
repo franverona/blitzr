@@ -185,7 +185,6 @@ function DrillDeck({
   totalCards,
   dueCount,
   filtered,
-  initialAutoAdvance,
   sourceType,
   opening,
   retryGameId,
@@ -201,7 +200,6 @@ function DrillDeck({
   /** Due cards matching the filter, before the session cap. */
   dueCount: number
   filtered: boolean
-  initialAutoAdvance: boolean
   sourceType?: DrillSourceType
   opening?: string
   /** Retrying this game's mistakes: nothing is saved, so there's nothing to undo either. */
@@ -237,7 +235,7 @@ function DrillDeck({
   )
 
   const [checking, setChecking] = useState(false)
-  const [autoAdvance, setAutoAdvance] = useState(initialAutoAdvance)
+  const autoAdvance = boardColors.drillAutoAdvance
   // Answers whose save failed. Kept across cards so auto-advance can't hide the error.
   const [unsaved, setUnsaved] = useState<DrillAnswer[]>([])
   // The current card's answer, until Next: its save resolves to what undoing it needs.
@@ -784,10 +782,7 @@ function DrillDeck({
             <input
               type="checkbox"
               checked={autoAdvance}
-              onChange={(e) => {
-                setAutoAdvance(e.target.checked)
-                document.cookie = `blitzr-drill-auto-advance=${e.target.checked ? '1' : '0'}; path=/; max-age=31536000; samesite=lax`
-              }}
+              onChange={(e) => boardColors.setDrillAutoAdvance(e.target.checked)}
               className="accent-accent"
             />
             {retryGameId ? s.drillRetry.next : s.drill.autoAdvance}

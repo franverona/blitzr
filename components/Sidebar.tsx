@@ -8,10 +8,13 @@ import { BulkAnalysisIndicator } from '@/components/BulkAnalysisIndicator'
 import { NavLinks } from '@/components/NavLinks'
 import { PlayerAvatar } from '@/components/PlayerAvatar'
 import { getStrings } from '@/lib/i18n/strings'
+import { homeHref } from '@/lib/sidebar'
 import type { GameSite } from '@/lib/types'
 import { ChevronLeftIcon, LogOutIcon, SettingsIcon } from './NavIcons'
+import { useSettings } from './SettingsProvider'
 
-// Duplicated in app/(app)/layout.tsx; see SettingsProvider.tsx for why.
+// Duplicated in app/(app)/layout.tsx on purpose: a constant exported from a 'use client' module
+// reads as undefined in a Server Component.
 const COLLAPSED_COOKIE = 'blitzr-sidebar-collapsed'
 
 export interface SidebarAccount {
@@ -33,6 +36,7 @@ export function Sidebar({
   showLogout: boolean
 }) {
   const [collapsed, setCollapsed] = useState(initialCollapsed)
+  const { sidebarLayout } = useSettings()
   const settingsActive = usePathname() === '/settings'
   const s = getStrings()
 
@@ -54,7 +58,7 @@ export function Sidebar({
     <div className={`relative hidden h-full shrink-0 md:flex ${collapsed ? 'w-14' : 'w-40'}`}>
       <aside className="flex w-full flex-col gap-4 overflow-y-auto border-r border-zinc-300 bg-white px-2 py-4 dark:border-zinc-800 dark:bg-transparent">
         <Link
-          href="/"
+          href={homeHref(sidebarLayout)}
           className={`flex h-10 min-w-0 items-center gap-2 text-lg font-semibold tracking-tight ${iconRowClassName}`}
         >
           <Image src="/icon.svg" alt="" width={24} height={24} className="shrink-0" />

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useRef } from 'react'
 import { getStrings } from '@/lib/i18n/strings'
-import { hidesTabBar } from '@/lib/sidebar'
+import { hidesTabBar, homeHref } from '@/lib/sidebar'
 import { MobileNavSheet, MobileNavTriggerIcon } from './MobileNavSheet'
 import { useSettings } from './SettingsProvider'
 import type { SidebarAccount } from './Sidebar'
@@ -30,7 +30,10 @@ export function MobileHeader({
 
   return (
     <div className="mb-3 flex items-center justify-between md:hidden">
-      <Link href="/" className="flex w-fit items-center gap-2 font-semibold tracking-tight">
+      <Link
+        href={homeHref(sidebarLayout)}
+        className="flex w-fit items-center gap-2 font-semibold tracking-tight"
+      >
         <Image src="/icon.svg" alt="" width={20} height={20} className="shrink-0" />
         Blitzr
       </Link>

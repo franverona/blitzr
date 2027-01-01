@@ -1,4 +1,3 @@
-import { cookies } from 'next/headers'
 import Link from 'next/link'
 import {
   getPuzzlePoints,
@@ -20,7 +19,8 @@ import {
   puzzleFiltersQuery,
 } from '@/lib/puzzleFilters'
 import { allMateProblems } from '@/lib/puzzleSet'
-import { getTrainingOrientation, resolveOrientation } from '@/lib/theme'
+import { getSettings } from '@/lib/settingsServer'
+import { resolveOrientation } from '@/lib/theme'
 import { Badge } from '@/components/Badge'
 import { PageHeader } from '@/components/PageHeader'
 import { Pagination } from '@/components/Pagination'
@@ -35,9 +35,7 @@ export default async function PuzzlesPage({
 }) {
   const params = await searchParams
   const s = getStrings()
-  const orientation = getTrainingOrientation(
-    (await cookies()).get('blitzr-training-orientation')?.value,
-  )
+  const { trainingOrientation: orientation } = await getSettings()
 
   const page = parsePageParam(typeof params.page === 'string' ? params.page : undefined)
   const filters = parsePuzzleFilters(params)

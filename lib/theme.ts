@@ -22,7 +22,7 @@ export const BOARD_COLOR_PRESETS: BoardColorPreset[] = [
   { id: 'grey', dark: '#8f8f8f', light: '#dedede', hint: HINT_BLUE },
 ]
 
-/** Falls back to green for a missing or invalid cookie value. */
+/** Falls back to green for a missing or invalid value. */
 export function getBoardColorPreset(id: string | undefined): BoardColorPreset {
   return BOARD_COLOR_PRESETS.find((preset) => preset.id === id) ?? BOARD_COLOR_PRESETS[0]
 }
