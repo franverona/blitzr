@@ -656,6 +656,29 @@ export class SqliteGameRepository {
       .execute()
   }
 
+  /** The values whose key starts with `prefix`, keyed by the rest of it. */
+  async listAppState(prefix: string): Promise<Record<string, string>> {
+    const db = await this.ready()
+    const rows = await db
+      .selectFrom('app_state')
+      .select(['key', 'value'])
+      .where('key', 'like', `${prefix}%`)
+      .execute()
+    return Object.fromEntries(rows.map((row) => [row.key.slice(prefix.length), row.value]))
+  }
+
+  /** Stores `values` under `prefix`, keeping any already there. */
+  async addAppState(prefix: string, values: Record<string, string>): Promise<void> {
+    const rows = Object.entries(values).map(([key, value]) => ({ key: prefix + key, value }))
+    if (rows.length === 0) return
+    const db = await this.ready()
+    await db
+      .insertInto('app_state')
+      .values(rows)
+      .onConflict((oc) => oc.column('key').doNothing())
+      .execute()
+  }
+
   /** What replacing or removing `site`'s account would delete. */
   async countSiteSyncedGameData(site: GameSite): Promise<GameDataCounts> {
     return countGameData(await this.ready(), siteSyncedGames(site))

@@ -27,7 +27,7 @@ Built incrementally, one feature or fix at a time — don't scaffold speculative
 - `lib/` — pure logic (aggregations, drill, tactics, repertoire diff), one test file each.
   `lib/chesscom/`, `lib/lichess/` (API clients), `lib/stockfish/` (UCI wrapper), `lib/db/`.
 - `components/` — `styles.ts` holds shared class helpers.
-- `proxy.ts` — host check, hosted login, CSP nonce, redirect of `/`.
+- `proxy.ts` — host check, hosted login, CSP nonce. `app/route.ts` redirects `/`.
 - `app/layout.tsx` is only `<html>`/`<body>`; the app shell is `app/(app)/layout.tsx`.
 - `instrumentation.ts` — runs once at server start: warms the Chess.com avatar.
 - `scripts/` — postinstall, `pnpm backup`, the puzzle importers, `check-defenses.mjs`,

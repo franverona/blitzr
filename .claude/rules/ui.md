@@ -70,33 +70,39 @@ offer it only over HTTPS or on localhost, so not on a plain-HTTP LAN address.
 
 ## Light/dark theme
 
-`blitzr-theme` cookie (default `dark`), read in `app/layout.tsx` to set `.dark` before first paint.
+The `theme` setting (default `dark`), read in `app/layout.tsx` to set `.dark` before first paint.
+Signed out on a hosted site, that layout uses the defaults: `/login` must not reach the database.
 Every component needs an explicit light class alongside its `dark:` one. `EvalBar` is deliberately
 not themed. Light surfaces (cards, tables, panels) are `bg-white` with `border-zinc-300 shadow-sm`
 on the `zinc-100` canvas, paired with `dark:shadow-none`; muted light text is no fainter than
 `text-zinc-500`. A light class with no `dark:` partner applies in both themes, so changing one means
 adding the old value as its `dark:` class.
 
-## Per-viewer settings
+## Settings
 
-Each lives in `SettingsProvider`, in a `blitzr-*` cookie read in `app/(app)/layout.tsx` — cookies,
-not localStorage, because react-chessboard's square colors are inline-style props and must be right
-on first render. **Cookie names are duplicated as literals** in `layout.tsx` and the client
-modules — a constant exported from a `'use client'` module reads as `undefined` in a Server
-Component. Two live outside it: the drill's auto-advance checkbox writes
-`blitzr-drill-auto-advance` itself (`DrillSession.tsx`), read in `app/(app)/drill/page.tsx`, and
-the sidebar's collapse toggle writes `blitzr-sidebar-collapsed` (`Sidebar.tsx`), read in
-`app/(app)/layout.tsx`.
+Stored in the database, one `app_state` row each (`setting.<key>`), so every device shares them: a
+device picks up another's change on its next full load. `getSettings()` (`lib/settingsServer.ts`,
+once per request) reads them server-side, since react-chessboard's square colors are inline-style
+props and must be right on first render; `SettingsProvider` holds them client-side and saves
+through `saveSetting()`. A new one needs a `Settings` field and a parser (`lib/settings.ts`), and a
+setter in the provider, which passes the stored form (`'1'`/`'0'` for a flag). Import only types from
+`lib/settings.ts` in client code: it pulls in `lib/drill.ts`.
+
+With no setting stored, `getSettings()` imports the `blitzr-*` cookies they used to live in, once.
+
+Only the sidebar's collapse toggle is still per browser, as it depends on the screen: the
+`blitzr-sidebar-collapsed` cookie (`Sidebar.tsx`), its name duplicated in `app/(app)/layout.tsx`, as
+a constant exported from a `'use client'` module reads as `undefined` in a Server Component.
 
 ## Sidebar sections
 
-`NAV_KEYS` (`lib/sidebar.ts`) in the order and visibility saved in `blitzr-sidebar` (Settings →
+`NAV_KEYS` (`lib/sidebar.ts`) in the order and visibility saved in the `sidebar` setting (Settings →
 Sidebar, dragged with dnd-kit); hidden ones sit under "More", which opens on a hidden page. A new
 page needs `NAV_KEYS` and `NAV_HREFS` entries and a `NAV_ICONS` one (`NavLinks.tsx`); saved layouts
 get it appended at the end. On phones, the first four shown are `MobileTabBar`'s tabs and the rest
 (then the hidden ones, Settings, accounts) sit in its "More" sheet (`Dialog`
-`placement="bottom"`). Today lives at `/today`: `/` has no page, `proxy.ts` redirects it to the
-first section shown (`homeHref()`).
+`placement="bottom"`). Today lives at `/today`: `/` has no page, `app/route.ts` redirects it to
+the first section shown (`homeHref()`).
 
 ## State seeded from props
 

@@ -9,7 +9,6 @@ import {
   type AuthConfig,
 } from '@/lib/auth'
 import { isAllowedHost, isLoopbackHost } from '@/lib/localHost'
-import { homeHref, parseSidebarLayout } from '@/lib/sidebar'
 
 const isDev = process.env.NODE_ENV === 'development'
 
@@ -114,12 +113,6 @@ export async function proxy(request: NextRequest) {
   }
   const denied = await authGate(request)
   if (denied) return denied
-  // Here, not in a page: a page's redirect() under the root loading.tsx is a client-side one, after
-  // the loading skeleton has painted.
-  if (request.nextUrl.pathname === '/') {
-    const layout = parseSidebarLayout(request.cookies.get('blitzr-sidebar')?.value)
-    return NextResponse.redirect(new URL(homeHref(layout), request.url))
-  }
   // Next reads the nonce from the request's CSP header and puts it on its scripts.
   const csp = contentSecurityPolicy(btoa(crypto.randomUUID()))
   const requestHeaders = new Headers(request.headers)

@@ -1,8 +1,12 @@
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
+import { SESSION_COOKIE } from '@/lib/auth'
 import { getLocale } from '@/lib/i18n/locale'
 import { getStrings } from '@/lib/i18n/strings'
+import { isLoopbackHost } from '@/lib/localHost'
+import { parseSettings } from '@/lib/settings'
+import { getSettings } from '@/lib/settingsServer'
 import { getBoardColorPreset } from '@/lib/theme'
 import './globals.css'
 
@@ -28,10 +32,12 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 }
 
-// The app's shell is app/(app)/layout.tsx: this one reads no database, so /login stays apart.
+// The app's shell is app/(app)/layout.tsx.
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const theme = (await cookies()).get('blitzr-theme')?.value === 'light' ? 'light' : 'dark'
-  const boardColorPreset = getBoardColorPreset((await cookies()).get('blitzr-board-color')?.value)
+  // Signed out, this is the public /login, which must not reach the database.
+  const signedOut =
+    !isLoopbackHost((await headers()).get('host')) && !(await cookies()).has(SESSION_COOKIE)
+  const { theme, boardColor } = signedOut ? parseSettings({}) : await getSettings()
 
   return (
     <html
@@ -44,7 +50,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       ]
         .filter(Boolean)
         .join(' ')}
-      style={{ '--color-accent': boardColorPreset.dark } as React.CSSProperties}
+      style={{ '--color-accent': getBoardColorPreset(boardColor).dark } as React.CSSProperties}
     >
       {/* dvh: on phones, h-full can reach behind the browser toolbar, which never hides
           because the page itself doesn't scroll (main does). */}

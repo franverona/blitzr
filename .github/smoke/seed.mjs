@@ -192,6 +192,10 @@ const data = [
     `INSERT INTO puzzle_reveals (puzzle_id, revealed_at)
       VALUES (10295, '1970-01-01T00:00:00.000Z')`,
   ],
+  [
+    `INSERT INTO app_state (key, value) VALUES
+      ('setting.boardColor', 'brown'), ('setting.sidebar', 'games.today')`,
+  ],
   // The app fills these on write (foldForSearch()); the seeds are ASCII, so lower() agrees.
   [
     `UPDATE games SET white_folded = lower(white_username), black_folded = lower(black_username),

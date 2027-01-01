@@ -53,8 +53,7 @@ function isNavKey(value: string): value is NavKey {
 }
 
 /**
- * Reads the `blitzr-sidebar` cookie: keys in order joined by `.` (a comma isn't valid in a cookie),
- * hidden ones prefixed with `-`.
+ * Reads the stored `sidebar` setting: keys in order joined by `.`, hidden ones prefixed with `-`.
  * Unknown and repeated keys are dropped; missing ones (a page added later) are appended, shown.
  */
 export function parseSidebarLayout(raw: string | undefined): SidebarItem[] {
