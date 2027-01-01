@@ -6,6 +6,7 @@ export function TableShell({
   head,
   headClassName = 'bg-zinc-100 dark:bg-zinc-900',
   stickyHead = false,
+  className = '',
   children,
 }: {
   head: ReactNode
@@ -14,12 +15,13 @@ export function TableShell({
   /** Header sticks to the top of `<main>` as it scrolls, at lg+ only: sticky needs the wrapper not
    *  to be a scroll container, so narrower screens keep horizontal scrolling instead. */
   stickyHead?: boolean
+  className?: string
   children: ReactNode
 }) {
   return (
     <div
       // clip (unlike auto) isn't a scroll container, so sticky still works and the corners stay round.
-      className={`overflow-x-auto ${stickyHead ? 'lg:overflow-clip' : ''} rounded-lg border border-zinc-300 bg-white shadow-sm dark:border-zinc-800 dark:bg-transparent dark:shadow-none`}
+      className={`overflow-x-auto ${stickyHead ? 'lg:overflow-clip' : ''} rounded-lg border border-zinc-300 bg-white shadow-sm dark:border-zinc-800 dark:bg-transparent dark:shadow-none ${className}`}
     >
       <table className="w-full text-sm">
         <thead
