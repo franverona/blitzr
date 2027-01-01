@@ -38,8 +38,17 @@ function redirect(request: NextRequest, path: string): NextResponse {
   return NextResponse.redirect(new URL(path, request.url), 303)
 }
 
-// Without a session, an allowed host serves only these: the login page and its assets, and the
-// Stockfish build (a public npm file, no user data), so post-deploy can check the deploy has it.
+// Browsers fetch these without cookies to add the app to a home screen.
+const INSTALL_PATHS = new Set([
+  '/manifest.webmanifest',
+  '/apple-icon.png',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/icon-maskable-512.png',
+])
+
+// Without a session, an allowed host serves only these: the login page and its assets, the
+// manifest and its icons, and the Stockfish build (a public npm file, no user data), so post-deploy can check the deploy has it.
 function isPublic(request: NextRequest): boolean {
   const { pathname } = request.nextUrl
   return (
@@ -47,6 +56,7 @@ function isPublic(request: NextRequest): boolean {
     !request.headers.has('next-action') &&
     (pathname === '/login' ||
       pathname === '/icon.svg' ||
+      INSTALL_PATHS.has(pathname) ||
       pathname.startsWith('/_next/static/') ||
       pathname.startsWith('/stockfish/'))
   )

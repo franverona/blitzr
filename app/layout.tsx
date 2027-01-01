@@ -7,7 +7,7 @@ import { getStrings } from '@/lib/i18n/strings'
 import { isLoopbackHost } from '@/lib/localHost'
 import { parseSettings } from '@/lib/settings'
 import { getSettings } from '@/lib/settingsServer'
-import { getBoardColorPreset } from '@/lib/theme'
+import { getBoardColorPreset, THEME_BACKGROUND } from '@/lib/theme'
 import './globals.css'
 
 const geistSans = Geist({
@@ -23,21 +23,35 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: getStrings().metadata.title,
   description: getStrings().metadata.description,
+  appleWebApp: {
+    title: getStrings().metadata.title,
+    // Not 'black-translucent', which puts the page under the status bar.
+    statusBarStyle: 'black',
+  },
+  // iOS ignores the status bar style without it; Next only writes the unprefixed name.
+  other: { 'apple-mobile-web-app-capable': 'yes' },
 }
 
-export const viewport: Viewport = {
-  // Pre-hydration fallback; globals.css sets color-scheme per theme.
-  colorScheme: 'light dark',
-  // Else env(safe-area-inset-*) is always 0.
-  viewportFit: 'cover',
+// Signed out, this is the public /login, which must not reach the database.
+async function pageSettings() {
+  const signedOut =
+    !isLoopbackHost((await headers()).get('host')) && !(await cookies()).has(SESSION_COOKIE)
+  return signedOut ? parseSettings({}) : getSettings()
+}
+
+export async function generateViewport(): Promise<Viewport> {
+  return {
+    // Pre-hydration fallback; globals.css sets color-scheme per theme.
+    colorScheme: 'light dark',
+    // Else env(safe-area-inset-*) is always 0.
+    viewportFit: 'cover',
+    themeColor: THEME_BACKGROUND[(await pageSettings()).theme],
+  }
 }
 
 // The app's shell is app/(app)/layout.tsx.
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  // Signed out, this is the public /login, which must not reach the database.
-  const signedOut =
-    !isLoopbackHost((await headers()).get('host')) && !(await cookies()).has(SESSION_COOKIE)
-  const { theme, boardColor } = signedOut ? parseSettings({}) : await getSettings()
+  const { theme, boardColor } = await pageSettings()
 
   return (
     <html
