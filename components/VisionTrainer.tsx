@@ -66,7 +66,7 @@ import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
 import { Segmented } from './Segmented'
 import { Select } from './Select'
 import { playMoveSound, useMoveSound, useSettings } from './SettingsProvider'
-import { INPUT_CLASS, LINK_CLASS, buttonClass } from './styles'
+import { INPUT_CLASS, LINK_CLASS, TAP_AREA_CLASS, buttonClass } from './styles'
 import { useKeepAwake } from './useKeepAwake'
 
 type Color = 'white' | 'black'
@@ -770,7 +770,7 @@ export function VisionTrainer({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-base font-semibold">{t.title}</h1>
             {!inRun && (
-              <Link href="/vision/stats" className={`text-sm ${LINK_CLASS}`}>
+              <Link href="/vision/stats" className={`text-sm ${TAP_AREA_CLASS} ${LINK_CLASS}`}>
                 {t.statsLink}
               </Link>
             )}
@@ -867,7 +867,7 @@ export function VisionTrainer({
             )}
 
             {!typing && !colorMode && (
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-2 text-sm pointer-coarse:py-2.5">
                 <input
                   type="checkbox"
                   checked={showCoords}

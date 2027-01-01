@@ -7,7 +7,7 @@ import { ResetSymbolStatsButton } from '@/components/ResetSymbolStatsButton'
 import { RunStatsTable } from '@/components/RunStatsTable'
 import { ScoreChart } from '@/components/ScoreChart'
 import { TableShell } from '@/components/TableShell'
-import { LINK_CLASS } from '@/components/styles'
+import { LINK_CLASS, TAP_AREA_CLASS } from '@/components/styles'
 import { getStrings } from '@/lib/i18n/strings'
 import { symbolOf, type SymbolAnswer } from '@/lib/symbols'
 import {
@@ -33,7 +33,7 @@ export default async function SymbolStatsPage() {
         title={t.stats.title}
         subtitle={<p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.intro}</p>}
         actions={
-          <Link href="/symbols" className={`text-sm ${LINK_CLASS}`}>
+          <Link href="/symbols" className={`text-sm ${TAP_AREA_CLASS} ${LINK_CLASS}`}>
             {t.stats.back}
           </Link>
         }

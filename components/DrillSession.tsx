@@ -30,7 +30,7 @@ import { PlanBoardButton } from './PlanBoard'
 import { PlayerAvatar } from './PlayerAvatar'
 import { SideToMove } from './SideToMove'
 import { PromotionPicker, type PromotionPiece } from './PromotionPicker'
-import { buttonClass, LINK_CLASS, type Tone } from './styles'
+import { buttonClass, LINK_CLASS, TAP_AREA_CLASS, type Tone } from './styles'
 import { Tooltip } from './Tooltip'
 import { useKeepAwake } from './useKeepAwake'
 
@@ -172,7 +172,7 @@ function SessionHeader({
         <h1 className="text-base font-semibold">{t.title}</h1>
         <Link
           href={`/games/${encodeURIComponent(retryGameId)}?view=summary`}
-          className={`text-sm ${LINK_CLASS}`}
+          className={`text-sm ${TAP_AREA_CLASS} ${LINK_CLASS}`}
         >
           {t.backToGame}
         </Link>
@@ -411,7 +411,7 @@ function DrillDeck({
           {moreDue > 0 && (
             // Plain <a>: a full reload is needed so the snapshotted session resets.
             // eslint-disable-next-line @next/next/no-html-link-for-pages
-            <a href="/drill" className={`text-sm ${LINK_CLASS}`}>
+            <a href="/drill" className={`text-sm ${TAP_AREA_CLASS} ${LINK_CLASS}`}>
               {s.drill.moreDue(moreDue)}
             </a>
           )}
@@ -654,7 +654,7 @@ function DrillDeck({
             href={`/games/${prompt.gameId}?ply=${prompt.ply - 1}`}
             target="_blank"
             rel="noopener"
-            className={`text-sm ${LINK_CLASS}`}
+            className={`text-sm ${TAP_AREA_CLASS} ${LINK_CLASS}`}
           >
             {prompt.gameLabel}
           </a>
@@ -803,7 +803,7 @@ function DrillDeck({
         )}
 
         <div className="mt-2 flex flex-col gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
-          <label className="flex items-center gap-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+          <label className="flex items-center gap-1.5 text-sm text-zinc-600 dark:text-zinc-400 pointer-coarse:py-2.5">
             <input
               type="checkbox"
               checked={autoAdvance}

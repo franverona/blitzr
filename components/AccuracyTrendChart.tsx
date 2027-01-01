@@ -118,7 +118,7 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
         <p className="text-xs text-zinc-600 dark:text-zinc-500">
           {s.accuracyTrend.caption(ROLLING_AVERAGE_WINDOW)}
         </p>
-        <label className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-500">
+        <label className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-500 pointer-coarse:py-3">
           <input
             type="checkbox"
             checked={showDots}

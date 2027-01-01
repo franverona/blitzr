@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { LINK_CLASS, toneClass, type Tone } from './styles'
+import { LINK_CLASS, TAP_AREA_CLASS, toneClass, type Tone } from './styles'
 
 /** A tinted icon tile, a small label and its content: Today's sections. Renders an `<li>`. */
 export function FocusRow({
@@ -30,7 +30,7 @@ export function FocusRow({
         {action && (
           <Link
             href={action.href}
-            className={`mt-1 inline-block text-xs font-medium ${LINK_CLASS}`}
+            className={`mt-1 inline-block text-xs font-medium ${TAP_AREA_CLASS} ${LINK_CLASS}`}
           >
             {action.label} →
           </Link>

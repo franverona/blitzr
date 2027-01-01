@@ -2,6 +2,7 @@
 
 import { useEffect, useId, type ComponentProps, type ReactNode, type RefObject } from 'react'
 import { getStrings } from '@/lib/i18n/strings'
+import { TAP_AREA_CLASS } from './styles'
 
 /**
  * Modal shell: centered (or a full-height panel on the right, or a sheet along the bottom), closes
@@ -42,7 +43,7 @@ export function Dialog({
           type="button"
           onClick={(e) => e.currentTarget.closest('dialog')?.close()}
           aria-label={s.common.close}
-          className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-500 dark:hover:text-zinc-200"
+          className={`${TAP_AREA_CLASS} text-zinc-600 hover:text-zinc-900 dark:text-zinc-500 dark:hover:text-zinc-200`}
         >
           ✕
         </button>
@@ -67,7 +68,7 @@ export function Dialog({
             `transition-[translate,display,overlay] transition-discrete duration-200 ease-out backdrop:opacity-0 backdrop:transition-[opacity,display,overlay] backdrop:transition-discrete backdrop:duration-200 open:backdrop:opacity-100 motion-reduce:transition-none motion-reduce:backdrop:transition-none starting:open:backdrop:opacity-0 ${
               placement === 'right'
                 ? 'top-0 right-0 left-auto h-dvh max-h-none max-w-full translate-x-full border-l open:translate-x-0 starting:open:translate-x-full'
-                : 'top-auto right-0 bottom-0 left-0 max-h-[85dvh] w-full max-w-none translate-y-full rounded-t-xl border-t pb-[env(safe-area-inset-bottom)] open:translate-y-0 starting:open:translate-y-full'
+                : 'top-auto right-0 bottom-0 left-0 max-h-[85dvh] w-full max-w-none translate-y-full overflow-x-hidden rounded-t-xl border-t pb-[env(safe-area-inset-bottom)] open:translate-y-0 starting:open:translate-y-full'
             }`
       } ${className}`}
     >

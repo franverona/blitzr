@@ -10,6 +10,7 @@ import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from './NavIcons'
 import { Select } from './Select'
 import { accuracyTone, INPUT_CLASS, TONE_TEXT_CLASS } from './styles'
 import { TableShell } from './TableShell'
+import { Tooltip } from './Tooltip'
 
 const SORT_KEYS = ['games', 'asWhite', 'asBlack', 'accuracy'] as const
 type SortKey = (typeof SORT_KEYS)[number]
@@ -188,26 +189,31 @@ export function OpeningsTable({ families }: { families: OpeningFamily[] }) {
 
   return (
     <>
-      <label className="flex items-center gap-2 text-sm md:hidden">
-        <span className="text-zinc-600 dark:text-zinc-400">{s.gamesPage.sortBy}</span>
-        <Select
-          value={`${sort.key}:${sort.dir}`}
-          onChange={(e) => {
-            const [key, dir] = e.target.value.split(':')
-            setSort({ key: key as SortKey, dir: dir as 'asc' | 'desc' })
-          }}
-          className={`min-h-11 ${INPUT_CLASS}`}
-        >
-          {SORT_KEYS.flatMap((key) =>
-            (['desc', 'asc'] as const).map((dir) => (
-              <option key={`${key}:${dir}`} value={`${key}:${dir}`}>
-                {s.openingsTable.headers[key]} (
-                {dir === 'desc' ? s.gamesPage.sortDesc : s.gamesPage.sortAsc})
-              </option>
-            )),
-          )}
-        </Select>
-      </label>
+      <div className="flex flex-col items-start gap-3 text-sm md:hidden">
+        <label className="flex items-center gap-2 text-sm">
+          <span className="text-zinc-600 dark:text-zinc-400">{s.gamesPage.sortBy}</span>
+          <Select
+            value={`${sort.key}:${sort.dir}`}
+            onChange={(e) => {
+              const [key, dir] = e.target.value.split(':')
+              setSort({ key: key as SortKey, dir: dir as 'asc' | 'desc' })
+            }}
+            className={`min-h-11 ${INPUT_CLASS}`}
+          >
+            {SORT_KEYS.flatMap((key) =>
+              (['desc', 'asc'] as const).map((dir) => (
+                <option key={`${key}:${dir}`} value={`${key}:${dir}`}>
+                  {s.openingsTable.headers[key]} (
+                  {dir === 'desc' ? s.gamesPage.sortDesc : s.gamesPage.sortAsc})
+                </option>
+              )),
+            )}
+          </Select>
+        </label>
+        <span className="text-zinc-600 dark:text-zinc-400">
+          <Tooltip text={s.openingsTable.accuracyTooltip}>{s.openingsTable.accuracyHelp}</Tooltip>
+        </span>
+      </div>
       <CardList>
         {sorted.map((family) => {
           const key = family.ecoCode ?? 'unknown'

@@ -51,7 +51,7 @@ export function MoveStrip({
       ref={scrollRef}
       className={`relative [scrollbar-width:none] overflow-x-auto rounded border border-zinc-300 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none ${className}`}
     >
-      <ol className="flex w-max items-center gap-0.5 px-1 py-1 text-base whitespace-nowrap">
+      <ol className="flex w-max items-center gap-0.5 px-1 py-1 text-base whitespace-nowrap pointer-coarse:py-0">
         {movesSan.map((san, i) => {
           const movePly = i + 1
           const white = whiteToMove(movePly, positions[0])
@@ -69,7 +69,7 @@ export function MoveStrip({
                 ref={isActive ? activeRef : undefined}
                 onClick={() => onSelect(movePly)}
                 aria-current={isActive ? 'step' : undefined}
-                className={`flex items-center gap-1 rounded px-1.5 py-1 ${
+                className={`flex items-center gap-1 rounded px-1.5 py-1 pointer-coarse:py-2 ${
                   isActive
                     ? 'bg-accent/50 font-semibold text-zinc-900 dark:text-white'
                     : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800/60'

@@ -7,7 +7,7 @@ import { RunStatsTable } from '@/components/RunStatsTable'
 import { ScoreChart } from '@/components/ScoreChart'
 import { ViewFrom } from '@/components/ViewFrom'
 import { VisionMissHeatmap } from '@/components/VisionMissHeatmap'
-import { LINK_CLASS } from '@/components/styles'
+import { LINK_CLASS, TAP_AREA_CLASS } from '@/components/styles'
 import { getStrings } from '@/lib/i18n/strings'
 import { SQUARE_MISS_CATEGORIES, visionCategoryKey, visionModeName } from '@/lib/visionStats'
 
@@ -34,7 +34,7 @@ export default async function VisionStatsPage() {
         title={t.stats.title}
         subtitle={<p className="text-sm text-zinc-600 dark:text-zinc-400">{t.stats.intro}</p>}
         actions={
-          <Link href="/vision" className={`text-sm ${LINK_CLASS}`}>
+          <Link href="/vision" className={`text-sm ${TAP_AREA_CLASS} ${LINK_CLASS}`}>
             {t.stats.back}
           </Link>
         }
@@ -93,7 +93,7 @@ export default async function VisionStatsPage() {
                             {mode !== 'color' && (
                               <Link
                                 href={`/vision?mode=weak&answer=${answer}&side=${m.color}`}
-                                className={`w-fit text-sm ${LINK_CLASS}`}
+                                className={`w-fit text-sm ${TAP_AREA_CLASS} ${LINK_CLASS}`}
                               >
                                 {t.stats.practiseWeak}
                               </Link>

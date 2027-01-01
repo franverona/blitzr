@@ -3,7 +3,8 @@ import { getStrings } from '@/lib/i18n/strings'
 import { pageWindow } from '@/lib/pagination'
 import { buttonClass } from './styles'
 
-const ITEM_CLASS = 'flex h-8 min-w-8 items-center justify-center tabular-nums'
+const ITEM_CLASS =
+  'flex h-8 min-w-8 items-center justify-center tabular-nums pointer-coarse:h-11 pointer-coarse:min-w-10'
 
 /** Previous/next and numbered page links, the first and last always among them. */
 export function Pagination({
