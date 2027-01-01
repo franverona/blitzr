@@ -247,6 +247,9 @@ both free and both blocking rather than billing past a limit.
     it every day (drill due dates, the streak, date filters, dates shown) starts at UTC midnight.
     It's read at build time: redeploy after changing it. Locally, unset, the machine's zone is used.
 - **Domain**: add it to the project, then a CNAME to the target Vercel shows at your DNS provider.
+- **On a phone**: open the site, then **Share → Add to Home Screen** (iPhone) or the browser menu's
+  **Install app** / **Add to Home screen** (Android). It opens without the browser's bars, which
+  leaves more room for the board. It still needs a connection, and may ask you to log in once more.
 - **Deploys** come from Vercel's Git integration. `vercel.json`'s `git.deploymentEnabled` lets only
   the production branch deploy, so pull requests and Dependabot branches never build. The build
   never reads the database: the app's pages are `force-dynamic`.

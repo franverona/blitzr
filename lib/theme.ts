@@ -100,3 +100,6 @@ export function getPlaySpeed(raw: string | undefined): PlaySpeed {
 
 /** Blue, apart from the reveal amber: the move to judge on /symbols, shown with the engine's. */
 export const JUDGED_MOVE_ARROW_COLOR = 'rgba(59, 130, 246, 0.85)'
+
+/** <body>'s zinc-950 / zinc-100 as hex, for the browser's own bars. */
+export const THEME_BACKGROUND = { dark: '#09090b', light: '#f4f4f5' }
