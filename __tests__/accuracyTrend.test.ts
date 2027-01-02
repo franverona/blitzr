@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildAccuracyTrend, recentAccuracy, rollingAverageAccuracy } from '@/lib/accuracyTrend'
+import { buildAccuracyTrend, recentAccuracy, rollingAverage } from '@/lib/accuracyTrend'
 import type { AccuracyTrendPoint, Game, GameAccuracy } from '@/lib/types'
 
 function makeGame(overrides: Partial<Game>): Game {
@@ -35,7 +35,7 @@ function makeGame(overrides: Partial<Game>): Game {
 }
 
 function point(overrides: Partial<AccuracyTrendPoint>): AccuracyTrendPoint {
-  return { gameId: 'g', endTime: 0, accuracy: 100, gameLabel: '', ...overrides }
+  return { gameId: 'g', endTime: 0, accuracy: 100, blunders: 0, gameLabel: '', ...overrides }
 }
 
 function accuracy(value: number): GameAccuracy {
@@ -56,6 +56,14 @@ describe('buildAccuracyTrend', () => {
     ])
   })
 
+  it("carries each game's blunder count", () => {
+    const game = makeGame({})
+    const trend = buildAccuracyTrend([game], {
+      [game.id]: { accuracy: 75, mistakes: 1, blunders: 3 },
+    })
+    expect(trend[0].blunders).toBe(3)
+  })
+
   it('skips games without an accuracy', () => {
     const unanalyzed = makeGame({})
     const analyzed = makeGame({})
@@ -64,15 +72,20 @@ describe('buildAccuracyTrend', () => {
   })
 })
 
-describe('rollingAverageAccuracy', () => {
+describe('rollingAverage', () => {
   it('averages exactly the trailing window once enough points exist', () => {
     const points = [10, 20, 30, 40].map((accuracy) => point({ accuracy }))
-    expect(rollingAverageAccuracy(points, 2)).toEqual([10, 15, 25, 35])
+    expect(rollingAverage(points, 'accuracy', 2)).toEqual([10, 15, 25, 35])
   })
 
   it('shrinks the window for the first points instead of leaving them undefined', () => {
     const points = [point({ accuracy: 50 })]
-    expect(rollingAverageAccuracy(points, 10)).toEqual([50])
+    expect(rollingAverage(points, 'accuracy', 10)).toEqual([50])
+  })
+
+  it('averages blunder counts to one decimal', () => {
+    const points = [0, 1, 1, 3].map((blunders) => point({ blunders }))
+    expect(rollingAverage(points, 'blunders', 3)).toEqual([0, 0.5, 0.7, 1.7])
   })
 })
 
@@ -82,6 +95,7 @@ describe('recentAccuracy', () => {
     gameId: `${daysAgo}`,
     endTime: now.getTime() / 1000 - daysAgo * 86400,
     accuracy,
+    blunders: 0,
     gameLabel: '',
   })
 

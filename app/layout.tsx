@@ -5,7 +5,7 @@ import { getStrings } from '@/lib/i18n/strings'
 import { hasAccess } from '@/lib/session'
 import { parseSettings } from '@/lib/settings'
 import { getSettings } from '@/lib/settingsServer'
-import { getBoardColorPreset, THEME_BACKGROUND } from '@/lib/theme'
+import { getBoardColorPreset } from '@/lib/theme'
 import './globals.css'
 
 const geistSans = Geist({
@@ -35,14 +35,12 @@ async function pageSettings() {
   return (await hasAccess()) ? getSettings() : parseSettings({})
 }
 
-export async function generateViewport(): Promise<Viewport> {
-  return {
-    // Pre-hydration fallback; globals.css sets color-scheme per theme.
-    colorScheme: 'light dark',
-    // Else env(safe-area-inset-*) is always 0.
-    viewportFit: 'cover',
-    themeColor: THEME_BACKGROUND[(await pageSettings()).theme],
-  }
+// No themeColor: SettingsProvider renders that tag, so it follows the theme switch.
+export const viewport: Viewport = {
+  // Pre-hydration fallback; globals.css sets color-scheme per theme.
+  colorScheme: 'light dark',
+  // Else env(safe-area-inset-*) is always 0.
+  viewportFit: 'cover',
 }
 
 // The app's shell is app/(app)/layout.tsx.

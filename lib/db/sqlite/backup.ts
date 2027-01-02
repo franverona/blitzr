@@ -7,12 +7,12 @@ import { isRemoteDb } from './libsql'
 
 /**
  * Copies the database to `backups/<kind>-<time>.db` next to it, dropping the oldest such copies
- * past `BLITZR_BACKUPS_KEEP`; no-op in memory or on libSQL. A pruning error only logs. Not `manual`: that's
- * `pnpm backup`'s, named `blitzr-*`.
+ * past `BLITZR_BACKUPS_KEEP`; no-op in memory or on libSQL. A pruning error only logs.
+ * `local` and `hosted` are `pnpm backup`'s.
  */
 export async function backupDatabase(
   db: Kysely<DbSchema>,
-  kind: Exclude<BackupKind, 'manual'>,
+  kind: Exclude<BackupKind, 'local' | 'hosted'>,
 ): Promise<void> {
   // Turso's point-in-time restore covers it; there's no file here to copy.
   if (isRemoteDb(db)) return
