@@ -10,7 +10,8 @@ import {
   pruneBackups,
 } from '@/lib/backups'
 
-const manual = (day: number) => `blitzr-2026-12-${String(day).padStart(2, '0')}T10-00-00-000Z.db`
+const local = (day: number) => `local-2026-12-${String(day).padStart(2, '0')}T10-00-00-000Z.db`
+const hosted = (day: number) => local(day).replace('local-', 'hosted-')
 const preMigration = (day: number) =>
   `pre-migration-2026-12-${String(day).padStart(2, '0')}T10-00-00-000Z.db`
 
@@ -35,13 +36,13 @@ describe('backupsToKeep', () => {
 
 describe('backupsToPrune', () => {
   it('picks the oldest past the limit, whatever order the listing is in', () => {
-    const files = [manual(4), manual(1), manual(3), manual(2)]
-    expect(backupsToPrune(files, 'manual', 2)).toEqual([manual(1), manual(2)])
+    const files = [local(4), local(1), local(3), local(2)]
+    expect(backupsToPrune(files, 'local', 2)).toEqual([local(1), local(2)])
   })
 
   it('counts each kind on its own', () => {
-    const files = [manual(1), manual(2), preMigration(1), preMigration(2), preMigration(3)]
-    expect(backupsToPrune(files, 'manual', 2)).toEqual([])
+    const files = [local(1), local(2), preMigration(1), preMigration(2), preMigration(3)]
+    expect(backupsToPrune(files, 'local', 2)).toEqual([])
     expect(backupsToPrune(files, 'pre-migration', 2)).toEqual([preMigration(1)])
     const accountChange = (day: number) =>
       `pre-account-change-2026-12-${String(day).padStart(2, '0')}T10-00-00-000Z.db`
@@ -50,28 +51,41 @@ describe('backupsToPrune', () => {
     expect(backupsToPrune(withAccount, 'pre-migration', 2)).toEqual([preMigration(1)])
   })
 
+  it('never counts hosted copies with local ones', () => {
+    const files = [hosted(1), hosted(2), hosted(3), local(4), local(5)]
+    expect(backupsToPrune(files, 'local', 1)).toEqual([local(4)])
+    expect(backupsToPrune(files, 'hosted', 2)).toEqual([hosted(1)])
+  })
+
+  it('never picks an old blitzr-* copy, which could be hosted or local', () => {
+    const old = [1, 2, 3].map((day) => local(day).replace('local-', 'blitzr-'))
+    for (const kind of ['local', 'hosted'] as const) {
+      expect(backupsToPrune([...old, local(4), hosted(4)], kind, 1)).toEqual([])
+    }
+  })
+
   it('never picks a file that is not a backup of that kind', () => {
     const files = [
       'blitzr.db',
       'notes.txt',
-      'blitzr-2026-12-01T10-00-00-000Z.db.bak',
-      'my-blitzr-2026-12-01T10-00-00-000Z.db',
-      'blitzr-old.db',
+      'local-2026-12-01T10-00-00-000Z.db.bak',
+      'my-local-2026-12-01T10-00-00-000Z.db',
+      'local-old.db',
       'pre-migration-keep.db',
-      manual(5),
+      local(5),
     ]
-    expect(backupsToPrune(files, 'manual', 1)).toEqual([])
+    expect(backupsToPrune(files, 'local', 1)).toEqual([])
     expect(backupsToPrune(files, 'pre-migration', 1)).toEqual([])
   })
 
   it('never picks the backup just written', () => {
     // A clock set back makes the new one sort oldest.
-    const files = [manual(1), manual(2), manual(3)]
-    expect(backupsToPrune(files, 'manual', 2, manual(1))).toEqual([])
+    const files = [local(1), local(2), local(3)]
+    expect(backupsToPrune(files, 'local', 2, local(1))).toEqual([])
   })
 
   it('keeps everything when the limit is 0', () => {
-    expect(backupsToPrune([manual(1), manual(2)], 'manual', 0)).toEqual([])
+    expect(backupsToPrune([local(1), local(2)], 'local', 0)).toEqual([])
   })
 })
 
@@ -80,11 +94,11 @@ describe('pruneBackups', () => {
   afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
 
   it('deletes the old backups of one kind and leaves everything else', () => {
-    const names = [manual(1), manual(2), manual(3), preMigration(1), 'blitzr.db', 'readme.txt']
+    const names = [local(1), local(2), local(3), preMigration(1), 'blitzr.db', 'readme.txt']
     for (const name of names) fs.writeFileSync(path.join(dir, name), '')
-    expect(pruneBackups(dir, 'manual', manual(3), 2)).toEqual([manual(1)])
+    expect(pruneBackups(dir, 'local', local(3), 2)).toEqual([local(1)])
     expect(fs.readdirSync(dir).sort()).toEqual(
-      ['blitzr.db', manual(2), manual(3), preMigration(1), 'readme.txt'].sort(),
+      ['blitzr.db', local(2), local(3), preMigration(1), 'readme.txt'].sort(),
     )
   })
 })
