@@ -35,8 +35,10 @@ paths:
   count as blunders, and the deck sync deletes cards whose ply no longer qualifies. Accepted.
 - **`/drill?game=<id>`** retries your `?`/`??` moves in one game (`findRetryPlies()`, by
   `summarizeMoveQuality()`'s tiers) in the same `DrillSession`, with `retryGameId`. It must stay
-  ungraded (no cards, no review day) and read only that game: `getRetrySession()` never calls
+  ungraded (no cards, no review or its day) and read only that game: `getRetrySession()` never calls
   `reconcileDrillCards()`.
+- **Recall** (`drillRecall()`) counts only answers to a card last answered on an earlier local day, so
+  "Shuffle and restart" repeats don't; a miss's ungraded second try writes no row at all.
 - The game page's summary (`buildGameStory()`) words positions in `describeEval()`'s bands
   (`EVAL_BANDS_CP`), so it agrees with the text under the board, but counts a mistake or blunder as
   a turning point only if it changes the coarser `TURN_GROUP`, so slips that stay winning don't pad

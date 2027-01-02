@@ -139,6 +139,17 @@ export interface DrillReviewDaysTable {
   day: string
 }
 
+/** One graded drill answer. */
+export interface DrillReviewsTable {
+  id: Generated<number>
+  /** Local "YYYY-MM-DD", like `previous_day`. */
+  day: string
+  /** When the card was last answered before; null on its first answer. */
+  previous_day: string | null
+  source_type: string
+  correct: number
+}
+
 /** One finished /vision run. */
 export interface VisionRunsTable {
   id: Generated<number>
@@ -197,6 +208,7 @@ export interface DbSchema {
   puzzle_reveals: PuzzleRevealsTable
   puzzle_points: PuzzlePointsTable
   drill_review_days: DrillReviewDaysTable
+  drill_reviews: DrillReviewsTable
   lesson_progress: LessonProgressTable
   vision_runs: VisionRunsTable
   vision_misses: VisionMissesTable

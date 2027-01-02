@@ -3,7 +3,7 @@ import { sql } from 'kysely'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SqliteGameRepository } from '@/lib/db/sqlite/repository'
 import type { AnalysisSummary } from '@/lib/analysisSummary'
-import type { Game, PositionEval } from '@/lib/types'
+import type { DrillSchedule, Game, PositionEval } from '@/lib/types'
 import { testDb } from './helpers/testDb'
 
 // In-memory SQLite (or CI's libSQL server): exercises the real SQL, never touches data/blitzr.db.
@@ -361,12 +361,78 @@ describe('SqliteGameRepository.resetPuzzleProgress', () => {
   })
 })
 
-describe('SqliteGameRepository drill review days', () => {
-  it('records each day once', async () => {
-    await repo.recordDrillReviewDay('2026-10-18')
-    await repo.recordDrillReviewDay('2026-10-19')
-    await repo.recordDrillReviewDay('2026-10-19')
+describe('SqliteGameRepository drill answers', () => {
+  const card = {
+    gameId: '3',
+    sourceType: 'punish' as const,
+    ply: 4,
+    dueAt: '2026-10-18T00:00:00.000Z',
+    intervalDays: 0,
+    easeFactor: 2.5,
+    repetitions: 0,
+    lastReviewedAt: null,
+    createdAt: 'x',
+  }
+  const schedule = (reviewedAt: string, repetitions: number) => ({
+    dueAt: '2026-10-25T00:00:00.000Z',
+    intervalDays: 1,
+    easeFactor: 2.6,
+    repetitions,
+    lastReviewedAt: reviewedAt,
+  })
+  const first = schedule('2026-10-18T09:00:00.000Z', 1)
+  const second = schedule('2026-10-19T09:00:00.000Z', 2)
+  const third = schedule('2026-10-19T09:05:00.000Z', 3)
+  const undoOf = (previous: DrillSchedule, answer: typeof first, reviewId: number) => ({
+    previous,
+    reviewedAt: answer.lastReviewedAt,
+    reviewId,
+  })
+  const row = (day: string, previousDay: string | null, correct: boolean) => ({
+    day,
+    previousDay,
+    sourceType: 'punish',
+    correct,
+  })
+
+  it('saves the schedule, review and day, and undoes exactly the latest answer', async () => {
+    await repo.upsertDrillCard(card)
+    const a = { day: '2026-10-18', previousDay: null, correct: true }
+    const b = { day: '2026-10-19', previousDay: '2026-10-18', correct: false }
+    const c = { day: '2026-10-19', previousDay: '2026-10-19', correct: true }
+    const idA = (await repo.recordDrillAnswer(card, first, a))!
+    const idB = (await repo.recordDrillAnswer(card, second, b))!
+    const idC = (await repo.recordDrillAnswer(card, third, c))!
+
+    expect(await repo.getDrillCard('3', 'punish', 4)).toEqual({ ...card, ...third })
     expect((await repo.listDrillReviewDays()).sort()).toEqual(['2026-10-18', '2026-10-19'])
+    expect(await repo.listDrillReviews('2026-10-19')).toEqual([
+      row('2026-10-19', '2026-10-18', false),
+      row('2026-10-19', '2026-10-19', true),
+    ])
+
+    // Not the latest answer: nothing changes.
+    expect(await repo.undoDrillAnswer(card, undoOf(card, first, idA))).toBe(false)
+    expect(await repo.listDrillReviews('2026-10-01')).toHaveLength(3)
+
+    expect(await repo.undoDrillAnswer(card, undoOf(second, third, idC))).toBe(true)
+    expect(await repo.getDrillCard('3', 'punish', 4)).toEqual({ ...card, ...second })
+    expect(await repo.undoDrillAnswer(card, undoOf(second, third, idC))).toBe(false)
+    expect(await repo.undoDrillAnswer(card, undoOf(first, second, idB))).toBe(true)
+    expect(await repo.listDrillReviews('2026-10-01')).toEqual([row('2026-10-18', null, true)])
+    expect((await repo.listDrillReviewDays()).sort()).toEqual(['2026-10-18', '2026-10-19'])
+  })
+
+  it('writes nothing for a card that is gone', async () => {
+    await repo.deleteDrillCards([card])
+    const before = await repo.listDrillReviews('2026-10-01')
+    const review = { day: '2026-10-20', previousDay: null, correct: true }
+    expect(await repo.recordDrillAnswer(card, first, review)).toBeNull()
+    expect(await repo.getDrillCard('3', 'punish', 4)).toBeUndefined()
+    // The earlier review outlived its card.
+    expect(before).toHaveLength(1)
+    expect(await repo.listDrillReviews('2026-10-01')).toEqual(before)
+    expect(await repo.listDrillReviewDays()).not.toContain('2026-10-20')
   })
 })
 
@@ -816,7 +882,13 @@ describe('SqliteGameRepository account changes', () => {
     }
     await r.upsertDrillCard(card('synced'))
     await r.upsertDrillCard(card('pasted'))
-    await r.recordDrillReviewDay('2026-12-01')
+    for (const id of ['synced', 'pasted']) {
+      await r.recordDrillAnswer(card(id), card(id), {
+        day: '2026-12-01',
+        previousDay: null,
+        correct: true,
+      })
+    }
     await r.addRepertoireNode({
       id: 'n',
       color: 'white',
@@ -864,6 +936,7 @@ describe('SqliteGameRepository account changes', () => {
     expect(await r.getGameAnalysis('pasted')).toBeDefined()
     expect((await r.listDrillCards()).map((c) => c.gameId)).toEqual(['pasted'])
     expect(await r.listDrillReviewDays()).toEqual(['2026-12-01'])
+    expect(await r.listDrillReviews('2026-12-01')).toHaveLength(2)
     expect(await r.listRepertoireNodes('white')).toHaveLength(1)
     expect((await r.getArchiveSyncStatus()).map((s) => s.archiveYm)).toEqual(['lichess:2026-09'])
     expect(await r.getAccount('chesscom')).toEqual(next)
@@ -904,6 +977,7 @@ describe('SqliteGameRepository account changes', () => {
     expect(await r.getGame('pasted')).toBeUndefined()
     expect(await r.getGame('p-pasted')).toBeUndefined()
     expect(await r.getGame('pasted-l')).toBeDefined()
+    expect(await r.listDrillReviews('2026-12-01')).toHaveLength(2)
     expect(await r.getGame('synced')).toBeDefined()
   })
 

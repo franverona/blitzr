@@ -168,8 +168,14 @@ const isCount = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && 
 /** A schedule `submitDrillAnswer()` returned, sent back to undo that answer. */
 export function isValidDrillUndo(v: unknown): boolean {
   if (typeof v !== 'object' || v === null) return false
-  const { previous, reviewedAt } = v as Record<string, unknown>
-  if (!isIsoDate(reviewedAt) || typeof previous !== 'object' || previous === null) return false
+  const { previous, reviewedAt, reviewId } = v as Record<string, unknown>
+  if (
+    !isCount(reviewId) ||
+    !isIsoDate(reviewedAt) ||
+    typeof previous !== 'object' ||
+    previous === null
+  )
+    return false
   const { dueAt, intervalDays, easeFactor, repetitions, lastReviewedAt } = previous as Record<
     string,
     unknown

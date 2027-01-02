@@ -41,7 +41,8 @@ any way that implies endorsement.
   mates, showing the game's note once you've answered and, after a right answer, the line that
   follows (each reply marked when it was forced), so a lucky guess still shows why it works. An
   analyzed game's **Summary** also links to a retry of your `?` and `??` moves in that game only,
-  which saves nothing and leaves your cards alone
+  which saves nothing and leaves your cards alone. Drill also shows your 30-day recall per type:
+  how often you got a card right when it came back on a later day, once a type has 10 such answers
 - **Blunders**: cross-game stats (by opening, piece, tactic, phase, clock), won positions you didn't
   win, and an accuracy trend; opens on the last week (all time is one click away)
 - **Learn**: opening, endgame and classic-position lessons with study, quiz and play-it-out modes

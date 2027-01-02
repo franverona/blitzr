@@ -257,6 +257,18 @@ async function runMigrations(db: Kysely<DbSchema>): Promise<void> {
     `.execute(db)
   }
 
+  // One row per graded answer, for recall. No reference to its card or game, so it outlives both.
+  await sql`
+    CREATE TABLE IF NOT EXISTS drill_reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      day TEXT NOT NULL,
+      previous_day TEXT,
+      source_type TEXT NOT NULL,
+      correct INTEGER NOT NULL
+    )
+  `.execute(db)
+  await sql`CREATE INDEX IF NOT EXISTS drill_reviews_day_idx ON drill_reviews (day)`.execute(db)
+
   await sql`
     CREATE TABLE IF NOT EXISTS puzzle_progress (
       puzzle_id INTEGER PRIMARY KEY,
