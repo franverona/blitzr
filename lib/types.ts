@@ -319,10 +319,26 @@ export type DrillSchedule = Pick<
   'dueAt' | 'intervalDays' | 'easeFactor' | 'repetitions' | 'lastReviewedAt'
 >
 
-/** What `undoDrillAnswer()` needs: the schedule before the answer, and when the answer was saved. */
+/** What `undoDrillAnswer()` needs: the schedule before the answer, when the answer was saved and
+ *  its `drill_reviews` row. */
 export interface DrillUndo {
   previous: DrillSchedule
   reviewedAt: string
+  reviewId: number
+}
+
+/** One graded answer. Days are local "YYYY-MM-DD"; `previousDay` is null on a card's first. */
+export interface DrillReview {
+  day: string
+  previousDay: string | null
+  sourceType: DrillSourceType
+  correct: boolean
+}
+
+export interface DrillRecall {
+  sourceType: DrillSourceType
+  correct: number
+  total: number
 }
 
 export interface BlunderGroupStat {

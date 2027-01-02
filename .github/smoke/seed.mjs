@@ -72,6 +72,13 @@ const data = [
       VALUES ('smoke', 'blunder', 3, '1970-01-02T00:00:00.000Z', 1, 1.9, 0,
       '1970-01-01T00:00:01.000Z', '1970-01-01T00:00:01.000Z')`,
   ],
+  // Just enough reviews for the blunder cards' recall: 9 of 12.
+  [
+    `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 12)
+      INSERT INTO drill_reviews (day, previous_day, source_type, correct)
+      SELECT ?, '1970-01-01', 'blunder', i > 3 FROM n`,
+    [new Date().toISOString().slice(0, 10)],
+  ],
   // A practice game played from it: listed only on its source and under ?practice=1.
   [
     `INSERT INTO games (id, url, pgn, moves_san, initial_fen, time_control, time_class, rules,

@@ -53,6 +53,10 @@ paths:
   `PIECES_REACHED_VERSION`** when what they store changes meaning. Lists read summaries; only the
   evals a page shows are fetched (`getGameAnalyses(ids)`): the drill session's cards, Today's week
   and last game, a `/blunders` range. `/symbols` and all-time `/blunders` still read them all.
+- **`drill_reviews`** has one row per graded drill answer, for `/drill`'s recall. It stores days and
+  the card type, never the game or card, so the history survives a re-analysis, an account change
+  and a pasted-game removal, like the streak's `drill_review_days`. `recordDrillAnswer()` writes it
+  in the schedule's transaction; `undoDrillAnswer()` deletes it by id.
 - **Search folds:** the games list's `?q=` searches `white_folded`, `black_folded` and
   `note_folded`, copies the repository folds (`foldForSearch()`) whenever it writes their source
   column, since SQLite's `lower()` is ASCII-only and a remote libSQL connection can't call our JS.

@@ -869,6 +869,10 @@ const en = {
     undo: 'Undo',
     undoFailed: "Couldn't undo that answer.",
     autoAdvance: 'Go to the next card after a correct answer',
+    recall: (days: number) => `Recall, last ${days} days`,
+    recallTooltip: (min: number) =>
+      `How often you got a card right, without help, when it came back on a later day. First answers and same-day repeats don't count. Each card type appears once it has ${min} answers.`,
+    recallCount: (correct: number, total: number) => `(${correct} of ${total})`,
     saveFailed: (n: number) =>
       n === 1
         ? "Couldn't save an answer, so its card keeps its old schedule."
@@ -2384,6 +2388,10 @@ const es: Strings = {
     undo: 'Deshacer',
     undoFailed: 'No se pudo deshacer la respuesta.',
     autoAdvance: 'Pasar a la siguiente tarjeta tras acertar',
+    recall: (days: number) => `Retención, últimos ${days} días`,
+    recallTooltip: (min: number) =>
+      `Con qué frecuencia aciertas una tarjeta, sin ayuda, cuando vuelve otro día. No cuentan la primera respuesta ni las repeticiones del mismo día. Cada tipo de tarjeta aparece cuando suma ${min} respuestas.`,
+    recallCount: (correct: number, total: number) => `(${correct} de ${total})`,
     saveFailed: (n: number) =>
       n === 1
         ? 'No se pudo guardar una respuesta, así que su tarjeta mantiene su programación anterior.'

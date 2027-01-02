@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   buildDrillPrompt,
   buildRetryPrompts,
+  drillRecall,
   dueDrillCards,
   findBlunderCandidates,
   findDeviationCandidates,
@@ -12,6 +13,7 @@ import {
   isNearBestMove,
   keepsForcedMate,
   newCardSchedule,
+  recallSince,
   reconcileDrillDeck,
   scheduleReview,
   selectSessionCards,
@@ -21,6 +23,7 @@ import { summarizeMoveQuality } from '@/lib/moveQuality'
 import { buildPositions } from '@/lib/positions'
 import type {
   DrillCard,
+  DrillReview,
   Game,
   GameAnalysis,
   PositionEval,
@@ -699,5 +702,61 @@ describe('dueDrillCards', () => {
   it('filters by source type and opening; a missing game fails the opening filter', () => {
     expect(dueDrillCards(cards, now, { sourceType: 'deviation' }, openingOf)).toEqual([deviation])
     expect(dueDrillCards(cards, now, { opening: 'Italian Game' }, openingOf)).toEqual([due])
+  })
+})
+
+describe('drillRecall', () => {
+  const now = new Date(2026, 9, 30, 12)
+  const reviews = (n: number, correct: number, overrides: Partial<DrillReview> = {}) =>
+    Array.from({ length: n }, (_, i) => ({
+      day: '2026-10-30',
+      previousDay: '2026-10-29',
+      sourceType: 'blunder' as const,
+      correct: i < correct,
+      ...overrides,
+    }))
+
+  it('counts right answers per card type, and only types with enough of them', () => {
+    expect(
+      drillRecall(
+        [
+          ...reviews(12, 9),
+          ...reviews(10, 0, { sourceType: 'deviation' }),
+          ...reviews(9, 9, { sourceType: 'mate' }),
+        ],
+        now,
+      ),
+    ).toEqual([
+      { sourceType: 'deviation', correct: 0, total: 10 },
+      { sourceType: 'blunder', correct: 9, total: 12 },
+    ])
+    expect(drillRecall([], now)).toEqual([])
+  })
+
+  it('ignores first answers and same-day repeats', () => {
+    expect(
+      drillRecall(
+        [
+          ...reviews(10, 5),
+          ...reviews(10, 0, { previousDay: null }),
+          ...reviews(10, 10, { previousDay: '2026-10-30' }),
+        ],
+        now,
+      ),
+    ).toEqual([{ sourceType: 'blunder', correct: 5, total: 10 }])
+  })
+
+  it('covers 30 days, today included', () => {
+    expect(recallSince(now)).toBe('2026-10-01')
+    const old = { previousDay: '2026-09-01' }
+    expect(
+      drillRecall(
+        [
+          ...reviews(10, 10, { ...old, day: '2026-10-01' }),
+          ...reviews(10, 0, { ...old, day: '2026-09-30' }),
+        ],
+        now,
+      ),
+    ).toEqual([{ sourceType: 'blunder', correct: 10, total: 10 }])
   })
 })

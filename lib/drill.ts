@@ -10,6 +10,8 @@ import { detectBlunderReason } from './tactics'
 import type {
   DrillCard,
   DrillPrompt,
+  DrillRecall,
+  DrillReview,
   DrillSourceType,
   Game,
   GameAnalysis,
@@ -414,4 +416,32 @@ export function scheduleReview(
     repetitions,
     lastReviewedAt: now.toISOString(),
   }
+}
+
+export const RECALL_DAYS = 30
+/** Fewer answers than this make a percentage mostly noise. */
+export const RECALL_MIN_ANSWERS = 10
+
+/** First local day of the recall window, which ends today. */
+export function recallSince(now: Date): string {
+  return addDays(localDay(now), 1 - RECALL_DAYS)
+}
+
+/**
+ * Right answers per card type, among cards last answered on an earlier day: a first answer has
+ * nothing to recall, and a same-day repeat ("Shuffle and restart") was just shown the move. Types
+ * with fewer than `RECALL_MIN_ANSWERS` are left out.
+ */
+export function drillRecall(reviews: DrillReview[], now: Date): DrillRecall[] {
+  const since = recallSince(now)
+  const recalls = reviews.filter(
+    (r) => r.day >= since && r.previousDay !== null && r.previousDay < r.day,
+  )
+  const types: DrillSourceType[] = ['deviation', 'blunder', 'punish', 'mate']
+  return types
+    .map((sourceType) => {
+      const own = recalls.filter((r) => r.sourceType === sourceType)
+      return { sourceType, correct: own.filter((r) => r.correct).length, total: own.length }
+    })
+    .filter((r) => r.total >= RECALL_MIN_ANSWERS)
 }
