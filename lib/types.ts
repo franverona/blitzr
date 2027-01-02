@@ -78,6 +78,7 @@ export interface ArchiveSyncStatus {
 }
 
 export interface OpeningStats {
+  /** Coach games included; every other number leaves them out. */
   games: number
   wins: number
   draws: number

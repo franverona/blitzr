@@ -1208,6 +1208,7 @@ const en = {
   openingsPage: {
     title: 'Openings',
     intro: 'Grouped by ECO family. Click a row to see the specific named lines within it.',
+    coachGames: 'Games against the coach only count in the number of games.',
   },
   gamePage: {
     info: 'Game info',
@@ -2767,6 +2768,7 @@ const es: Strings = {
     title: 'Aperturas',
     intro:
       'Agrupadas por familia ECO. Haz clic en una fila para ver las líneas específicas dentro de ella.',
+    coachGames: 'Las partidas contra el entrenador solo cuentan en el número de partidas.',
   },
   gamePage: {
     info: 'Información de la partida',

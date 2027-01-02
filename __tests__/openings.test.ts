@@ -127,6 +127,29 @@ describe('buildOpeningFamilies', () => {
     expect(sicilian).toMatchObject({ openingEvalGames: 0, avgOpeningEvalCp: null })
   })
 
+  it('counts coach games in the number of games only', () => {
+    const own = makeGame({ ecoCode: 'C50', myResult: 'loss' })
+    const coach = makeGame({ ecoCode: 'C50', myResult: 'win', timeClass: 'coach' })
+    const onlyCoach = makeGame({ ecoCode: 'B20', myResult: 'win', timeClass: 'coach' })
+    const [family, sicilian] = buildOpeningFamilies(
+      [own, coach, onlyCoach],
+      { [coach.id]: { accuracy: 90, mistakes: 0, blunders: 0 } },
+      { [own.id]: -50, [coach.id]: 700 },
+    )
+    const expected = {
+      games: 2,
+      wins: 0,
+      losses: 1,
+      whiteGames: 1,
+      whiteScore: 0,
+      avgAccuracy: null,
+      avgOpeningEvalCp: -50,
+    }
+    expect(family).toMatchObject(expected)
+    expect(family.lines[0]).toMatchObject(expected)
+    expect(sicilian).toMatchObject({ games: 1, wins: 0, whiteGames: 0, avgOpeningEvalCp: null })
+  })
+
   it('nests distinct named lines under their shared ECO code', () => {
     const games = [
       makeGame({ ecoCode: 'C50', ecoName: 'Italian Game: 3...Bc5', myResult: 'win' }),

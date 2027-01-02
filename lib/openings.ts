@@ -75,6 +75,8 @@ export function openingFamilyLabel(
 
 /** Results, per-color scores, mean accuracy and mean opening eval shared by a family and each of its lines. */
 interface StatsAcc {
+  /** Coach games included, unlike the rest. */
+  games: number
   overall: ScoreAcc
   white: ScoreAcc
   black: ScoreAcc
@@ -86,6 +88,7 @@ interface StatsAcc {
 
 function emptyStats(): StatsAcc {
   return {
+    games: 0,
     overall: emptyScore(),
     white: emptyScore(),
     black: emptyScore(),
@@ -102,6 +105,9 @@ function addGame(
   accuracy: number | undefined,
   openingEval: number | undefined,
 ): void {
+  stats.games++
+  // Mostly wins with help along the way: they'd drown out the other games.
+  if (game.timeClass === 'coach') return
   addResult(stats.overall, game.myResult)
   addResult(game.myColor === 'white' ? stats.white : stats.black, game.myResult)
   if (accuracy !== undefined) {
@@ -116,7 +122,7 @@ function addGame(
 
 function openingStats(stats: StatsAcc): OpeningStats {
   return {
-    games: stats.overall.games,
+    games: stats.games,
     wins: stats.overall.wins,
     draws: stats.overall.draws,
     losses: stats.overall.losses,

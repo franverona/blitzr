@@ -51,7 +51,9 @@ function Score({ games, score }: { games: number; score: number }) {
 }
 
 function ResultBar({ stats }: { stats: OpeningStats }) {
-  const width = (n: number) => ({ width: `${(n / stats.games) * 100}%` })
+  const results = stats.wins + stats.draws + stats.losses
+  if (results === 0) return <span className="text-zinc-500">—</span>
+  const width = (n: number) => ({ width: `${(n / results) * 100}%` })
   return (
     <div className="flex items-center gap-2">
       <div
