@@ -1,10 +1,10 @@
 ---
 paths:
   - lib/stockfish/**
-  - lib/{analysis,blunders,blunderLoss,moveQuality,tactics,hangingPiece,checklist,gameStory,annotatedPgn,material,endgameGames,drill}.ts
-  - components/{GameAnalysisPanel,LiveAnalysis,LiveAnalysisPanel,BulkAnalysisProvider,BulkAnalysisIndicator,BulkAnalyzeButton,EvalGraph,EvalBar,BlunderStats,MoveQualityBadge,BoardContext}.tsx
+  - lib/{analysis,blunders,blunderLoss,castling,moveQuality,tactics,hangingPiece,checklist,gameStory,annotatedPgn,material,endgameGames,drill}.ts
+  - components/{GameAnalysisPanel,LiveAnalysis,LiveAnalysisPanel,BulkAnalysisProvider,BulkAnalysisIndicator,BulkAnalyzeButton,EvalGraph,EvalBar,BlunderStats,CastlingHabits,MoveQualityBadge,BoardContext}.tsx
   - app/*/blunders/**
-  - __tests__/{analysis,blunders,blunderLoss,moveQuality,tactics,hangingPiece,checklist,gameStory,annotatedPgn,material,endgameGames,drill}.test.ts
+  - __tests__/{analysis,blunders,blunderLoss,castling,moveQuality,tactics,hangingPiece,checklist,gameStory,annotatedPgn,material,endgameGames,drill}.test.ts
 ---
 
 # Engine analysis
@@ -51,6 +51,10 @@ paths:
   your blunders' positions, reason and phase, per game, recomputed when its `analyzedAt`, color or
   move count changes. A change to what a fact holds needs no invalidation: a deploy restarts the
   server.
+- **Castling habits** (`lib/castling.ts`) covers every game in the range, analyzed or not. Games
+  under 20 own moves are left out of every bucket, and coach games are their own group: mostly
+  wins, they'd hide the pattern in the rest. A bucket needs 10 games for a score, a group two
+  such buckets to show, so the default week usually has none.
 - `/blunders` opens on the last week, since all time recomputes every stat over every game and
   made a bare visit slow. All time is `?range=all`. Today's weak spot covers the same week, so its
   link agrees.

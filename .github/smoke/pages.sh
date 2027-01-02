@@ -53,6 +53,7 @@ check /games/smoke-practice 'practice vs the bot'
 check '/blunders?range=all' smoke-black
 check '/blunders?range=all' 'By time left'
 check '/blunders?range=all' 'href="/games/smoke-thrown/play?ply=2"'
+check '/blunders?range=all' 'By move 10'
 check_absent /blunders 'By time left'
 # No ?elo=, as the thrown-win link goes: the level comes from the game's rating.
 check '/games/smoke-thrown/play?ply=2' 'value="1800" selected=""'

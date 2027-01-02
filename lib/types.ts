@@ -423,6 +423,16 @@ export interface BlunderStats {
   trend: AccuracyTrendPoint[]
   /** `findThrownWins()`: drawn or lost after reaching a winning position, newest first. */
   thrownWins: ThrownWin[]
+  /** `buildCastlingStats()`: over every game in scope, analyzed or not. */
+  castling: CastlingGroup[]
+}
+
+export type CastlingBucket = 'early' | 'later' | 'never'
+
+export interface CastlingGroup {
+  key: 'other' | 'coach'
+  /** `score`: a win 1, a draw ½, over `games`; null with too few. */
+  buckets: { key: CastlingBucket; games: number; score: number | null }[]
 }
 
 export interface ThrownWin {
