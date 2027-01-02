@@ -51,7 +51,7 @@ made only in `app/actions.ts` loads none of them: read the matching one first.
 - `repertoire.md` — repertoire PGN export
 - `symbols.md`, `vision.md` — the two trainers
 - `toolchain.md` — Node version, pnpm install scripts, Stockfish setup, CI smoke test
-- `ui.md` — layout, phones, theme, settings cookies, sidebar, shared components, boards
+- `ui.md` — layout, phones, theme, settings, sidebar, shared components, boards
 
 Per-site API quirks live in `lib/chesscom/CLAUDE.md` and `lib/lichess/CLAUDE.md`.
 
