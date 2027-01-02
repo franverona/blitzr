@@ -46,8 +46,9 @@ any way that implies endorsement.
   which saves nothing and leaves your cards alone. Drill also shows your 30-day recall per type:
   how often you got a card right when it came back on a later day, once a type has 10 such answers
 - **Blunders**: cross-game stats (by opening, piece, tactic, phase, clock), won positions you didn't
-  win, and a trend of your accuracy or blunders per game; opens on the last week (all time is one
-  click away)
+  win, your score by when you castled (by move 10, later or never, in games of 20+ moves, with coach
+  games apart), and a trend of your accuracy or blunders per game; opens on the last week (all time
+  is one click away)
 - **Learn**: opening, endgame and classic-position lessons with study, quiz and play-it-out modes
   (endgames and positions can be played out as either color)
 - **Puzzles**: mate-in-N and defence puzzles (you play your moves, the opponent's replies play

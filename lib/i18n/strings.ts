@@ -440,6 +440,20 @@ const en = {
     playOut: 'Play it out against the bot',
     result: { draw: 'Drawn', loss: 'Lost' },
   },
+  castling: {
+    title: 'Castling habits',
+    tooltip: (min: number) =>
+      `Your score (a win 1, a draw ½) by when you castled, which tucks the king away and brings a rook out. Games in brackets; a score needs ${min}. Games against the coach are kept apart.`,
+    help: (moves: number) =>
+      `Every game where you made at least ${moves} moves, analyzed or not. A habit to look at, not proof: a hard opening can also keep you from castling.`,
+    groups: { other: 'Other games', coach: 'Against the coach' },
+    buckets: {
+      early: (move: number) => `By move ${move}`,
+      later: () => 'Later',
+      never: () => 'Never',
+    },
+    tooFew: 'Too few',
+  },
   evalHelp: {
     summary: 'How to read this',
     entries: [
@@ -1950,6 +1964,20 @@ const es: Strings = {
       move ? `${evaluation} tras ${move}` : `${evaluation} desde el inicio`,
     playOut: 'Juégala contra el bot',
     result: { draw: 'Tablas', loss: 'Derrota' },
+  },
+  castling: {
+    title: 'Cuándo enrocas',
+    tooltip: (min: number) =>
+      `Tus puntos (victoria 1, tablas ½) según cuándo enrocaste, que pone al rey a salvo y activa una torre. Partidas entre paréntesis; hacen falta ${min} para dar un porcentaje. Las partidas contra el entrenador van aparte.`,
+    help: (moves: number) =>
+      `Todas las partidas en las que hiciste al menos ${moves} jugadas, analizadas o no. Es un hábito que revisar, no una prueba: una apertura difícil también puede impedirte enrocar.`,
+    groups: { other: 'Otras partidas', coach: 'Contra el entrenador' },
+    buckets: {
+      early: (move: number) => `Hasta la jugada ${move}`,
+      later: () => 'Más tarde',
+      never: () => 'Nunca',
+    },
+    tooFew: 'Muy pocas',
   },
   evalHelp: {
     summary: 'Cómo interpretar esto',

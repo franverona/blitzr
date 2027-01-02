@@ -8,6 +8,7 @@ import { revalidatePath } from 'next/cache'
 import { cache } from 'react'
 import { buildAccuracyTrend, recentAccuracy } from '@/lib/accuracyTrend'
 import { buildBlunderStats, type BlunderFactsMemo } from '@/lib/blunders'
+import { buildCastlingStats } from '@/lib/castling'
 import { ChesscomApiError } from '@/lib/chesscom/client'
 import { isValidSetting, type SettingKey } from '@/lib/settings'
 import { getSettings, SETTING_PREFIX } from '@/lib/settingsServer'
@@ -393,6 +394,7 @@ export async function getBlunderStats(filters?: {
     ...buildBlunderStats(games, analysesByGameId, undefined, familyLabels, blunderFactsMemo),
     trend: buildAccuracyTrend(games, accuracyById),
     thrownWins: findThrownWins(games, analysesByGameId),
+    castling: buildCastlingStats(games),
   }
 }
 

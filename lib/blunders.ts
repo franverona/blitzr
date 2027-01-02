@@ -184,7 +184,7 @@ export function buildBlunderStats(
   familyLabels: Map<string, string> = openingFamilyLabels(games),
   /** Kept across calls by the caller; without it every game is replayed. */
   memo?: BlunderFactsMemo,
-): Omit<BlunderStats, 'trend' | 'thrownWins'> {
+): Omit<BlunderStats, 'trend' | 'thrownWins' | 'castling'> {
   const byOpening = new Map<string, GroupAcc>()
   const byPiece = new Map<string, GroupAcc>()
   const byReason = new Map<string, GroupAcc>()

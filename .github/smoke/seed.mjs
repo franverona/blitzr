@@ -21,6 +21,13 @@ const account = [
   ],
 ]
 
+// 20 own moves each, the fewest /blunders' castling block counts.
+const longGame = (castle) =>
+  JSON.stringify([
+    ...['e4', 'e5', 'Nf3', 'Nc6', 'Be2', 'Be7', ...(castle ? ['O-O', 'Nf6'] : ['d3', 'd6'])],
+    ...Array(8).fill(['Nc3', 'Nb8', 'Nb1', 'Nc6']).flat(),
+  ])
+
 const data = [
   // One game, for a real /games/[id].
   [
@@ -138,6 +145,16 @@ const data = [
       VALUES ('smoke-opening', ?, '1970-01-01T00:00:01.000Z', 150)`,
     [JSON.stringify(Array.from({ length: 25 }, () => e(-130, null)))],
   ],
+  // Ten games castled early and ten never, the fewest that get a score each.
+  ...[true, false].map((castle) => [
+    `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10)
+      INSERT INTO games (id, url, pgn, moves_san, initial_fen, time_control, time_class, rules,
+      rated, end_time, white_username, white_result, black_username, black_result, my_color,
+      my_result, archive_ym, created_at, site)
+      SELECT ? || i, '', '', ?, ?, '180', 'blitz', 'chess', 0, 0, 'castler', 'win',
+      'castling-opponent', 'resigned', 'white', 'win', 'manual', '', 'lichess' FROM n`,
+    [castle ? 'castled-' : 'uncastled-', longGame(castle), START_FEN],
+  ]),
   // The games list's search and "With a note" filter find it by this.
   [`UPDATE games SET note = 'Threw it, smoke-noted' WHERE id = 'smoke-thrown'`],
   // A white repertoire line the smoke game follows, for the quiz and its per-line game counts.
