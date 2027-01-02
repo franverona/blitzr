@@ -1,13 +1,14 @@
 'use client'
 
 import { useMemo, useRef, useState } from 'react'
-import { ROLLING_AVERAGE_WINDOW, rollingAverageAccuracy } from '@/lib/accuracyTrend'
+import { ROLLING_AVERAGE_WINDOW, rollingAverage, type TrendMetric } from '@/lib/accuracyTrend'
 import { formatDate } from '@/lib/dates'
 import { getStrings } from '@/lib/i18n/strings'
 import type { AccuracyTrendPoint } from '@/lib/types'
 import { SectionLabel } from './Card'
 import { useDateRangePending } from './DateRangePending'
 import { Spinner } from './Spinner'
+import { SEGMENTED_CLASS, segmentClass } from './styles'
 
 const WIDTH = 640
 const HEIGHT = 200
@@ -28,14 +29,25 @@ function xFor(index: number, count: number): number {
   return PAD_LEFT + (index / (count - 1)) * PLOT_WIDTH
 }
 
-/** The y-axis floor: zoomed to the data (in steps of 10), since most games sit well above 50%. */
-function yAxisMin(points: AccuracyTrendPoint[]): number {
-  const lowest = Math.min(...points.map((p) => p.accuracy))
-  return Math.max(0, Math.min(80, Math.floor((lowest - 5) / 10) * 10))
+interface Axis {
+  min: number
+  max: number
 }
 
-function yFor(accuracy: number, yMin: number): number {
-  return PAD_TOP + (1 - (accuracy - yMin) / (100 - yMin)) * PLOT_HEIGHT
+/**
+ * Accuracy's floor is zoomed to the data (in steps of 10), since most games sit well above 50%.
+ * Blunders start at 0 and end on an even count, so the middle gridline is a whole number.
+ */
+function yAxis(points: AccuracyTrendPoint[], metric: TrendMetric): Axis {
+  const values = points.map((p) => p[metric])
+  if (metric === 'blunders')
+    return { min: 0, max: Math.max(2, Math.ceil(Math.max(...values) / 2) * 2) }
+  const min = Math.max(0, Math.min(80, Math.floor((Math.min(...values) - 5) / 10) * 10))
+  return { min, max: 100 }
+}
+
+function yFor(value: number, { min, max }: Axis): number {
+  return PAD_TOP + (1 - (value - min) / (max - min)) * PLOT_HEIGHT
 }
 
 /** `X_TICK_COUNT` evenly spaced indices including first and last. */
@@ -57,13 +69,16 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
   const s = getStrings()
   const svgRef = useRef<SVGSVGElement>(null)
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
+  const [metric, setMetric] = useState<TrendMetric>('accuracy')
   const [showDots, setShowDots] = useState(true)
   const pending = useDateRangePending()?.isPending ?? false
 
-  const averages = useMemo(() => rollingAverageAccuracy(points), [points])
+  const averages = useMemo(() => rollingAverage(points, metric), [points, metric])
   const xTicks = useMemo(() => xTickIndices(points.length), [points.length])
-  const yMin = useMemo(() => (points.length > 0 ? yAxisMin(points) : 0), [points])
-  const gridValues = [yMin, (yMin + 100) / 2, 100]
+  const axis = useMemo(() => yAxis(points, metric), [points, metric])
+  const gridValues = [axis.min, (axis.min + axis.max) / 2, axis.max]
+  const formatAverage = (average: number) =>
+    metric === 'accuracy' ? `${average}%` : average.toFixed(1)
 
   // Reset hover when the date filter changes `points`, or a stale index could
   // overrun a shorter series. Done during render rather than in an effect.
@@ -85,7 +100,7 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
   }
 
   const linePath = averages
-    .map((avg, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i, points.length)} ${yFor(avg, yMin)}`)
+    .map((avg, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i, points.length)} ${yFor(avg, axis)}`)
     .join(' ')
   const areaPath = `${linePath} L ${xFor(points.length - 1, points.length)} ${BASELINE_Y} L ${xFor(0, points.length)} ${BASELINE_Y} Z`
 
@@ -112,11 +127,27 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
 
   return (
     <section id="trend" className="flex flex-col gap-2">
-      <SectionLabel>{s.accuracyTrend.title}</SectionLabel>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SectionLabel>{s.accuracyTrend.titles[metric]}</SectionLabel>
+        <div role="group" aria-label={s.accuracyTrend.metric} className={SEGMENTED_CLASS}>
+          {(['accuracy', 'blunders'] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={id === metric}
+              onClick={() => setMetric(id)}
+              className={segmentClass(id === metric)}
+            >
+              {s.accuracyTrend.metrics[id]}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-zinc-600 dark:text-zinc-500">
           {s.accuracyTrend.caption(ROLLING_AVERAGE_WINDOW)}
+          {metric === 'blunders' && ` ${s.accuracyTrend.blundersHint}`}
         </p>
         <label className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-500 pointer-coarse:py-3">
           <input
@@ -132,6 +163,12 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
       <div className="relative pt-8">
         <svg
           ref={svgRef}
+          role="img"
+          aria-label={s.accuracyTrend.chartLabel(
+            s.accuracyTrend.titles[metric],
+            ROLLING_AVERAGE_WINDOW,
+            formatAverage(averages[averages.length - 1]),
+          )}
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           className={`w-full ${pending ? 'pointer-events-none opacity-40' : ''}`}
           aria-hidden={pending || undefined}
@@ -143,15 +180,15 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
               <line
                 x1={PAD_LEFT}
                 x2={WIDTH - PAD_RIGHT}
-                y1={yFor(value, yMin)}
-                y2={yFor(value, yMin)}
+                y1={yFor(value, axis)}
+                y2={yFor(value, axis)}
                 className="stroke-zinc-200 dark:stroke-zinc-800"
                 strokeWidth={1}
                 vectorEffect="non-scaling-stroke"
               />
               <text
                 x={PAD_LEFT - 6}
-                y={yFor(value, yMin)}
+                y={yFor(value, axis)}
                 textAnchor="end"
                 dominantBaseline="middle"
                 className="fill-zinc-500 text-[7px]"
@@ -206,7 +243,7 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
                   <circle
                     key={p.gameId}
                     cx={xFor(i, points.length)}
-                    cy={yFor(p.accuracy, yMin)}
+                    cy={yFor(p[metric], axis)}
                     r={2}
                     className="fill-zinc-500/35"
                   />
@@ -226,7 +263,7 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
               />
               <circle
                 cx={xFor(shownIndex, points.length)}
-                cy={yFor(hovered.accuracy, yMin)}
+                cy={yFor(hovered[metric], axis)}
                 r={4}
                 className="fill-accent stroke-zinc-50 dark:stroke-zinc-950"
                 strokeWidth={2}
@@ -255,9 +292,14 @@ export function AccuracyTrendChart({ points }: { points: AccuracyTrendPoint[] })
             <span className="font-medium text-zinc-900 dark:text-zinc-100">
               {hovered.gameLabel}
             </span>
-            <span className="text-zinc-600 dark:text-zinc-400">{hovered.accuracy}%</span>
+            <span className="text-zinc-600 dark:text-zinc-400">
+              {metric === 'accuracy'
+                ? `${hovered.accuracy}%`
+                : s.accuracyTrend.blunders(hovered.blunders)}
+            </span>
             <span className="text-zinc-600 dark:text-zinc-500">
-              {s.accuracyTrend.tooltipAverage(ROLLING_AVERAGE_WINDOW)}: {hoveredAverage}%
+              {s.accuracyTrend.tooltipAverage(ROLLING_AVERAGE_WINDOW)}:{' '}
+              {formatAverage(hoveredAverage)}
             </span>
           </div>
         )}

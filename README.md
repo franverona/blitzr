@@ -43,7 +43,8 @@ any way that implies endorsement.
   analyzed game's **Summary** also links to a retry of your `?` and `??` moves in that game only,
   which saves nothing and leaves your cards alone
 - **Blunders**: cross-game stats (by opening, piece, tactic, phase, clock), won positions you didn't
-  win, and an accuracy trend; opens on the last week (all time is one click away)
+  win, and a trend of your accuracy or blunders per game; opens on the last week (all time is one
+  click away)
 - **Learn**: opening, endgame and classic-position lessons with study, quiz and play-it-out modes
   (endgames and positions can be played out as either color)
 - **Puzzles**: mate-in-N and defence puzzles (you play your moves, the opponent's replies play
