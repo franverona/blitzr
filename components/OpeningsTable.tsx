@@ -1,6 +1,7 @@
 'use client'
 
 import { Fragment, useState } from 'react'
+import { EVAL_BANDS_CP, formatEval } from '@/lib/analysis'
 import { getStrings } from '@/lib/i18n/strings'
 import { START_FEN } from '@/lib/positions'
 import type { OpeningFamily, OpeningStats } from '@/lib/types'
@@ -12,17 +13,18 @@ import { accuracyTone, INPUT_CLASS, TONE_TEXT_CLASS } from './styles'
 import { TableShell } from './TableShell'
 import { Tooltip } from './Tooltip'
 
-const SORT_KEYS = ['games', 'asWhite', 'asBlack', 'accuracy'] as const
+const SORT_KEYS = ['games', 'asWhite', 'asBlack', 'accuracy', 'openingEval'] as const
 type SortKey = (typeof SORT_KEYS)[number]
 
 function sortValue(stats: OpeningStats, key: SortKey): number | null {
   if (key === 'games') return stats.games
   if (key === 'asWhite') return stats.whiteGames > 0 ? stats.whiteScore : null
   if (key === 'asBlack') return stats.blackGames > 0 ? stats.blackScore : null
-  return stats.avgAccuracy
+  if (key === 'accuracy') return stats.avgAccuracy
+  return stats.avgOpeningEvalCp
 }
 
-// Rows without a value (no games with that color, none analyzed) stay last either way.
+// Rows without a value (no games with that color, none analyzed that far) stay last either way.
 function compareBy(key: SortKey, dir: 'asc' | 'desc') {
   return (a: OpeningStats, b: OpeningStats) => {
     const va = sortValue(a, key)
@@ -79,6 +81,25 @@ function Accuracy({ stats }: { stats: OpeningStats }) {
   )
 }
 
+function openingEvalClass(cp: number): string {
+  if (cp >= EVAL_BANDS_CP.edge) return TONE_TEXT_CLASS.emerald
+  if (cp <= -EVAL_BANDS_CP.edge) return TONE_TEXT_CLASS.rose
+  return 'text-zinc-600 dark:text-zinc-400'
+}
+
+function OpeningEval({ stats }: { stats: OpeningStats }) {
+  const cp = stats.avgOpeningEvalCp
+  if (cp === null) return <span className="text-zinc-500">—</span>
+  return (
+    <>
+      <span className={`font-medium ${openingEvalClass(cp)}`}>
+        {formatEval({ cp, mate: null, bestMove: null })}
+      </span>{' '}
+      <span className="text-zinc-500">({stats.openingEvalGames})</span>
+    </>
+  )
+}
+
 /** What `StatCells` shows, for a phone card. */
 function StatFacts({ stats }: { stats: OpeningStats }) {
   const s = getStrings()
@@ -90,7 +111,7 @@ function StatFacts({ stats }: { stats: OpeningStats }) {
         <span className="whitespace-nowrap tabular-nums">{gameCount(stats.games)}</span>
       </div>
       <CardFacts
-        className="grid-cols-3"
+        className="grid-cols-2"
         facts={[
           {
             label: headers.asWhite,
@@ -101,6 +122,7 @@ function StatFacts({ stats }: { stats: OpeningStats }) {
             value: <Score games={stats.blackGames} score={stats.blackScore} />,
           },
           { label: headers.accuracy, value: <Accuracy stats={stats} /> },
+          { label: headers.openingEval, value: <OpeningEval stats={stats} /> },
         ]}
       />
     </>
@@ -123,6 +145,9 @@ function StatCells({ stats, cellClass }: { stats: OpeningStats; cellClass: strin
       </td>
       <td className={`${cellClass} tabular-nums`}>
         <Accuracy stats={stats} />
+      </td>
+      <td className={`${cellClass} tabular-nums`}>
+        <OpeningEval stats={stats} />
       </td>
     </>
   )
@@ -213,6 +238,11 @@ export function OpeningsTable({ families }: { families: OpeningFamily[] }) {
         <span className="text-zinc-600 dark:text-zinc-400">
           <Tooltip text={s.openingsTable.accuracyTooltip}>{s.openingsTable.accuracyHelp}</Tooltip>
         </span>
+        <span className="text-zinc-600 dark:text-zinc-400">
+          <Tooltip text={s.openingsTable.openingEvalTooltip}>
+            {s.openingsTable.openingEvalHelp}
+          </Tooltip>
+        </span>
       </div>
       <CardList>
         {sorted.map((family) => {
@@ -268,6 +298,7 @@ export function OpeningsTable({ families }: { families: OpeningFamily[] }) {
             {header('asWhite')}
             {header('asBlack')}
             {header('accuracy', s.openingsTable.accuracyTooltip)}
+            {header('openingEval', s.openingsTable.openingEvalTooltip)}
           </>
         }
       >

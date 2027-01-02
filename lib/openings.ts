@@ -73,13 +73,15 @@ export function openingFamilyLabel(
   return byCode ?? (game.ecoName ? ecoFamilyLabel(game.ecoName) : unknownOpeningLabel(locale))
 }
 
-/** Results, per-color scores and mean accuracy shared by a family and each of its lines. */
+/** Results, per-color scores, mean accuracy and mean opening eval shared by a family and each of its lines. */
 interface StatsAcc {
   overall: ScoreAcc
   white: ScoreAcc
   black: ScoreAcc
   accuracySum: number
   analyzedGames: number
+  openingEvalSum: number
+  openingEvalGames: number
 }
 
 function emptyStats(): StatsAcc {
@@ -89,15 +91,26 @@ function emptyStats(): StatsAcc {
     black: emptyScore(),
     accuracySum: 0,
     analyzedGames: 0,
+    openingEvalSum: 0,
+    openingEvalGames: 0,
   }
 }
 
-function addGame(stats: StatsAcc, game: Game, accuracy: number | undefined): void {
+function addGame(
+  stats: StatsAcc,
+  game: Game,
+  accuracy: number | undefined,
+  openingEval: number | undefined,
+): void {
   addResult(stats.overall, game.myResult)
   addResult(game.myColor === 'white' ? stats.white : stats.black, game.myResult)
   if (accuracy !== undefined) {
     stats.accuracySum += accuracy
     stats.analyzedGames++
+  }
+  if (openingEval !== undefined) {
+    stats.openingEvalSum += openingEval
+    stats.openingEvalGames++
   }
 }
 
@@ -113,6 +126,9 @@ function openingStats(stats: StatsAcc): OpeningStats {
     blackScore: score(stats.black),
     analyzedGames: stats.analyzedGames,
     avgAccuracy: stats.analyzedGames > 0 ? stats.accuracySum / stats.analyzedGames : null,
+    openingEvalGames: stats.openingEvalGames,
+    avgOpeningEvalCp:
+      stats.openingEvalGames > 0 ? stats.openingEvalSum / stats.openingEvalGames : null,
   }
 }
 
@@ -142,11 +158,13 @@ function sharedFirstMoves(games: Game[]): string[] {
 
 /**
  * Groups games by 3-char ECO family, with named lines nested underneath. Each family and line also
- * averages the own-side accuracy of its games in `accuracyByGameId` (the analyzed ones).
+ * averages the own-side accuracy of its games in `accuracyByGameId` (the analyzed ones), and the
+ * evals after move 12 in `openingEvalByGameId` (those that got there).
  */
 export function buildOpeningFamilies(
   games: Game[],
   accuracyByGameId: Record<string, GameAccuracy> = {},
+  openingEvalByGameId: Record<string, number> = {},
   locale: Locale = getLocale(),
 ): OpeningFamily[] {
   const families = new Map<
@@ -171,7 +189,8 @@ export function buildOpeningFamilies(
     }
     const family = families.get(code)!
     const accuracy = accuracyByGameId[game.id]?.accuracy
-    addGame(family.stats, game, accuracy)
+    const openingEval = openingEvalByGameId[game.id]
+    addGame(family.stats, game, accuracy, openingEval)
     family.games.push(game)
 
     const label = game.ecoName ? ecoFamilyLabel(game.ecoName) : unknownOpeningLabel(locale)
@@ -181,7 +200,7 @@ export function buildOpeningFamilies(
     if (!family.lines.has(lineKey)) {
       family.lines.set(lineKey, { ecoUrl: game.ecoUrl, stats: emptyStats() })
     }
-    addGame(family.lines.get(lineKey)!.stats, game, accuracy)
+    addGame(family.lines.get(lineKey)!.stats, game, accuracy, openingEval)
   }
 
   const result: OpeningFamily[] = []

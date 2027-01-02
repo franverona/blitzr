@@ -154,6 +154,22 @@ describe('ensureSchema upgrades', () => {
     expect(await raw.all('SELECT game_id FROM game_analysis')).toEqual([{ game_id: 'std' }])
   })
 
+  it('adds analysis_summaries.opening_eval_cp, null on the rows already there', async () => {
+    const raw = await testRawDb()
+    await raw.exec(`
+      CREATE TABLE analysis_summaries (game_id TEXT PRIMARY KEY, analyzed_at TEXT NOT NULL,
+        moves_count INTEGER NOT NULL, my_color TEXT NOT NULL, version INTEGER NOT NULL,
+        accuracy REAL, mistakes INTEGER NOT NULL, blunders INTEGER NOT NULL,
+        drill_plies TEXT NOT NULL);
+      INSERT INTO analysis_summaries VALUES ('g1', 'x', 30, 'white', 1, 80.5, 1, 2, '{}');
+    `)
+    const ensureSchema = await freshEnsureSchema()
+    await ensureSchema(raw.db)
+    expect(
+      await raw.all('SELECT game_id, accuracy, opening_eval_cp FROM analysis_summaries'),
+    ).toEqual([{ game_id: 'g1', accuracy: 80.5, opening_eval_cp: null }])
+  })
+
   it('adds vision_misses and vision_runs.answer to a database with vision runs, keeping them', async () => {
     const raw = await testRawDb()
     await raw.exec(`

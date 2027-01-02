@@ -153,6 +153,7 @@ describe('SqliteGameRepository stored per-game facts', () => {
     accuracy: 87.5,
     mistakes: 1,
     blunders: 2,
+    openingEvalCp: -90,
     drillPlies: { blunder: [3], punish: [], mate: [5] },
   })
 
@@ -173,9 +174,15 @@ describe('SqliteGameRepository stored per-game facts', () => {
 
   it('stores, replaces and cascades analysis summaries', async () => {
     await repo.upsertAnalysisSummaries([summary('facts-0', 'a'), summary('facts-1', 'a')])
-    await repo.upsertAnalysisSummaries([{ ...summary('facts-0', 'b'), accuracy: null }])
+    await repo.upsertAnalysisSummaries([
+      { ...summary('facts-0', 'b'), accuracy: null, openingEvalCp: null },
+    ])
     const stored = new Map((await repo.listAnalysisSummaries()).map((s) => [s.gameId, s]))
-    expect(stored.get('facts-0')).toEqual({ ...summary('facts-0', 'b'), accuracy: null })
+    expect(stored.get('facts-0')).toEqual({
+      ...summary('facts-0', 'b'),
+      accuracy: null,
+      openingEvalCp: null,
+    })
     expect(stored.get('facts-1')).toEqual(summary('facts-1', 'a'))
 
     await repo.deleteGame('facts-1')

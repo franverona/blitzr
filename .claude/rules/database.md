@@ -44,9 +44,9 @@ paths:
   logs, so it can't block a migration.
 - **Stored per-game facts (#568):** hosted, reading every `game_analysis.evals` from Turso made
   each list slow, and Vercel restarts servers often, so in-memory memos start empty. So
-  `analysis_summaries` (`lib/analysisSummary.ts`: own accuracy, mistakes, blunders and drill
-  candidate plies per analysis) and `game_material` (`piecesReached()`) are tables, filled lazily
-  on read in `app/actions.ts` (`cachedAnalysisSummaries()`, `withEndgameGamesMemo()`), never by a
+  `analysis_summaries` (`lib/analysisSummary.ts`: own accuracy, mistakes, blunders, drill
+  candidate plies and eval after move 12 per analysis) and `game_material` (`piecesReached()`) are
+  tables, filled lazily on read in `app/actions.ts` (`cachedAnalysisSummaries()`, `withEndgameGamesMemo()`), never by a
   write path, and stored per chunk of 100, so a fill cut short by a timeout keeps its work. A summary is used only while its `analyzedAt`, move count, color and version match;
   a stale one is recomputed from just its analysis. **Bump `ANALYSIS_SUMMARY_VERSION` or
   `PIECES_REACHED_VERSION`** when what they store changes meaning. Lists read summaries; only the

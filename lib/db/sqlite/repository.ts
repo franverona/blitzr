@@ -326,6 +326,7 @@ function rowToAnalysisSummary(row: AnalysisSummariesTable): AnalysisSummary {
     mistakes: row.mistakes,
     blunders: row.blunders,
     drillPlies: JSON.parse(row.drill_plies) as AnalysisSummary['drillPlies'],
+    openingEvalCp: row.opening_eval_cp,
   }
 }
 
@@ -340,6 +341,7 @@ function analysisSummaryToRow(summary: AnalysisSummary): AnalysisSummariesTable 
     mistakes: summary.mistakes,
     blunders: summary.blunders,
     drill_plies: JSON.stringify(summary.drillPlies),
+    opening_eval_cp: summary.openingEvalCp,
   }
 }
 
@@ -876,6 +878,7 @@ export class SqliteGameRepository {
             mistakes: eb.ref('excluded.mistakes'),
             blunders: eb.ref('excluded.blunders'),
             drill_plies: eb.ref('excluded.drill_plies'),
+            opening_eval_cp: eb.ref('excluded.opening_eval_cp'),
           })),
         )
         .execute()

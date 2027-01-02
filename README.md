@@ -34,6 +34,8 @@ any way that implies endorsement.
   stays in view: moves run on one row under it, and the game's details, engine lines and summary
   open on demand
 - **Openings** by ECO and a **repertoire** you build, with deviation detection and a quiz.
+  Each opening shows your results, accuracy and average evaluation after move 12, which tells an
+  opening that goes wrong from one you lose later.
   **Download PGN** / **Copy PGN** export each color's tree as one PGN with side lines as
   variations, for a Lichess study or a chess program (and a readable backup of the repertoire,
   which re-syncing can't rebuild)
@@ -269,9 +271,9 @@ both free and both blocking rather than billing past a limit.
   `/blunders` is the heaviest page; its usage shows on the project's Usage tab.
 - **Slow pages**: database queries and page steps over 100 ms are logged as `[slow] …` in the
   project's runtime logs (the SQL, never your data).
-- **Stored per-game facts**: each analysis's accuracy and drill moves, and the pieces each game
-  reached, are kept in two tables (`analysis_summaries`, `game_material`), so lists don't download
-  every analysis or replay every game. They fill themselves on first use, and refill whenever what
+- **Stored per-game facts**: each analysis's accuracy, drill moves and evaluation after move 12, and the
+  pieces each game reached, are kept in two tables (`analysis_summaries`, `game_material`), so lists
+  don't download every analysis or replay every game. They fill themselves on first use, and refill whenever what
   they're computed from changes; the first visit after adding them takes a few seconds longer.
   They're stored in chunks, so a first fill cut short by Vercel's timeout resumes where it stopped.
 

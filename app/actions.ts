@@ -297,11 +297,15 @@ export async function getGame(id: string): Promise<Game | undefined> {
 }
 
 export async function listOpenings(): Promise<OpeningFamily[]> {
-  const [games, accuracyByGameId] = await Promise.all([
+  const [games, accuracyByGameId, summaries] = await Promise.all([
     cachedStandardStartGames(),
     getGameAccuracyById(),
+    cachedAnalysisSummaries(),
   ])
-  return buildOpeningFamilies(games, accuracyByGameId)
+  const openingEvalByGameId: Record<string, number> = {}
+  for (const { gameId, openingEvalCp } of summaries.values())
+    if (openingEvalCp !== null) openingEvalByGameId[gameId] = openingEvalCp
+  return buildOpeningFamilies(games, accuracyByGameId, openingEvalByGameId)
 }
 
 export async function getLessonGameStats(moves: string[]): Promise<LessonGameStats> {
