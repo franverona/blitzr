@@ -35,7 +35,8 @@ any way that implies endorsement.
   open on demand
 - **Openings** by ECO and a **repertoire** you build, with deviation detection and a quiz.
   Each opening shows your results, accuracy and average evaluation after move 12, which tells an
-  opening that goes wrong from one you lose later.
+  opening that goes wrong from one you lose later (games against the Chess.com coach only count in
+  the number of games).
   **Download PGN** / **Copy PGN** export each color's tree as one PGN with side lines as
   variations, for a Lichess study or a chess program (and a readable backup of the repertoire,
   which re-syncing can't rebuild)
