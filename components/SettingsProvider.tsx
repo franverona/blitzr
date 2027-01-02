@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PieceRenderObject } from 'react-chessboard'
 import { toast } from 'react-hot-toast'
 import { saveSetting } from '@/app/actions'
@@ -8,6 +8,7 @@ import type { SessionSize } from '@/lib/drill'
 import { getStrings } from '@/lib/i18n/strings'
 import { MOVE_SOUNDS, type MoveSound, moveSoundFor } from '@/lib/moveSound'
 import type { SettingKey, Settings } from '@/lib/settings'
+import { changeSetting, receiveSettings } from '@/lib/settingsSync'
 import { type SidebarItem, serializeSidebarLayout } from '@/lib/sidebar'
 import type { AnalysisStrength } from '@/lib/stockfish/analyze'
 import {
@@ -16,6 +17,7 @@ import {
   type MoveNotation,
   type PieceSet,
   type PlaySpeed,
+  THEME_BACKGROUND,
   type TrainingOrientation,
 } from '@/lib/theme'
 import { piecesFor } from './pieceSets'
@@ -69,42 +71,45 @@ export function SettingsProvider({
   initialSettings: Settings
   children: React.ReactNode
 }) {
-  const [settings, setSettings] = useState(initialSettings)
+  const [synced, setSynced] = useState({ settings: initialSettings, replaced: {} })
+  // Every revalidation passes a new object, maybe with another device's changes.
+  const [received, setReceived] = useState(initialSettings)
+  if (received !== initialSettings) {
+    setReceived(initialSettings)
+    setSynced(receiveSettings(synced, initialSettings))
+  }
+  const { settings } = synced
   const { boardColor, sidebar, ...shared } = settings
-  const { moveSounds } = settings
+  const { moveSounds, theme } = settings
   useEffect(() => {
     if (moveSounds) preloadMoveSounds()
   }, [moveSounds])
   const preset = getBoardColorPreset(boardColor)
 
+  // app/layout.tsx sets both for the first paint. On every render, as a revalidation can make React
+  // write the server's values to <html> again.
+  useLayoutEffect(() => {
+    const html = document.documentElement
+    html.classList.toggle('dark', theme === 'dark')
+    html.style.setProperty('--color-accent', preset.dark)
+  })
+
   function update<K extends SettingKey>(key: K, value: Settings[K], stored: string) {
-    setSettings((prev) => ({ ...prev, [key]: value }))
+    setSynced((prev) => changeSetting(prev, key, value))
     void save(key, stored)
   }
   const flag = (on: boolean) => (on ? '1' : '0')
-
-  // The `dark` class lives on <html>, outside this provider.
-  function setTheme(next: Settings['theme']) {
-    update('theme', next, next)
-    document.documentElement.classList.toggle('dark', next === 'dark')
-  }
-
-  function setBoardColorPreset(id: BoardColorPreset['id']) {
-    update('boardColor', id, id)
-    // --color-accent is used via Tailwind classes, so set it on <html> directly.
-    document.documentElement.style.setProperty('--color-accent', getBoardColorPreset(id).dark)
-  }
 
   return (
     <SettingsContext.Provider
       value={{
         ...shared,
-        setTheme,
+        setTheme: (next) => update('theme', next, next),
         presetId: preset.id,
         dark: preset.dark,
         light: preset.light,
         hint: preset.hint,
-        setBoardColorPreset,
+        setBoardColorPreset: (id) => update('boardColor', id, id),
         setPieceSet: (set) => update('pieceSet', set, set),
         pieces: piecesFor(settings.pieceSet),
         setAnalysisStrength: (strength) => update('analysisStrength', strength, strength),
@@ -122,6 +127,7 @@ export function SettingsProvider({
         setSidebarLayout: (layout) => update('sidebar', layout, serializeSidebarLayout(layout)),
       }}
     >
+      <meta name="theme-color" content={THEME_BACKGROUND[theme]} />
       {children}
     </SettingsContext.Provider>
   )

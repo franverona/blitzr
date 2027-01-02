@@ -83,7 +83,9 @@ offer it only over HTTPS or on localhost, so not on a plain-HTTP LAN address.
 
 ## Light/dark theme
 
-The `theme` setting (default `dark`), read in `app/layout.tsx` to set `.dark` before first paint.
+The `theme` setting (default `dark`), read in `app/layout.tsx` to set `.dark` and `--color-accent`
+before first paint. From then on `SettingsProvider` keeps both, and the `theme-color` meta it
+renders, on its own state: never set them elsewhere.
 Signed out on a hosted site, that layout uses the defaults: `/login` must not reach the database.
 Every component needs an explicit light class alongside its `dark:` one. `EvalBar` is deliberately
 not themed. Light surfaces (cards, tables, panels) are `bg-white` with `border-zinc-300 shadow-sm`
@@ -94,8 +96,9 @@ adding the old value as its `dark:` class.
 ## Settings
 
 Stored in the database, one `app_state` row each (`setting.<key>`), so every device shares them: a
-device picks up another's change on its next full load. `getSettings()` (`lib/settingsServer.ts`,
-once per request) reads them server-side, since react-chessboard's square colors are inline-style
+device picks up another's change on its next full load or revalidation (`receiveSettings()`,
+`lib/settingsSync.ts`, which skips values this tab has since replaced: they may predate its save).
+`getSettings()` (`lib/settingsServer.ts`, once per request) reads them server-side, since react-chessboard's square colors are inline-style
 props and must be right on first render; `SettingsProvider` holds them client-side and saves
 through `saveSetting()`. A new one needs a `Settings` field and a parser (`lib/settings.ts`), and a
 setter in the provider, which passes the stored form (`'1'`/`'0'` for a flag). Import only types from
@@ -121,7 +124,8 @@ the first section shown (`homeHref()`).
 
 A component seeding state from props (`useState(initialX)`) needs `key={id}` wherever it can
 receive a different record. Exceptions re-sync from props during render: the games list's filter
-form (so its side panel stays open) and `GameAnalysisProvider` (a bulk run saving the open game).
+form (so its side panel stays open), `GameAnalysisProvider` (a bulk run saving the open game) and
+`SettingsProvider` (another device's change).
 
 ## Boards
 

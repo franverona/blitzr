@@ -84,8 +84,8 @@ any way that implies endorsement.
   orientation, drill size, auto-advancing puzzles, the sidebar's order (drag to reorder; the first
   section is where Blitzr opens) and which sections it shows (hidden ones move under "More").
   They're saved in the database, so every device shares them (an open tab picks up another
-  device's change on reload). The sidebar's arrow collapses it to icons, remembered per browser. On a
-  phone the sidebar becomes a bottom tab bar: the first four sections shown are its tabs, the rest
+  device's change on reload, or the next time something is saved in it). The sidebar's arrow collapses it
+  to icons, remembered per browser. On a phone the sidebar becomes a bottom tab bar: the first four sections shown are its tabs, the rest
   sit under "More". It's hidden on a game's page and in Learn, Drill, Puzzles, Vision and Symbols,
   where a button at the top opens the sections instead. Also backups, resetting puzzle progress, vision stats and symbol stats. English and Spanish UI.
 
