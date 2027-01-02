@@ -374,6 +374,8 @@ export interface AccuracyTrendPoint {
   /** Unix seconds. */
   endTime: number
   accuracy: number
+  /** Own side, as the game's move quality counts them. */
+  blunders: number
   gameLabel: string
 }
 
