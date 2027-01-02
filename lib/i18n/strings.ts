@@ -1054,9 +1054,16 @@ const en = {
     },
   },
   accuracyTrend: {
-    title: 'Accuracy over time',
+    jump: 'Trend',
+    metric: 'Show',
+    metrics: { accuracy: 'Accuracy', blunders: 'Blunders' },
+    titles: { accuracy: 'Accuracy over time', blunders: 'Blunders per game over time' },
     caption: (window: number) =>
       `Each dot is one analyzed game; the line is your rolling average over the last ${window} games.`,
+    blundersHint: 'Lower is better.',
+    blunders: (n: number) => `${n} ${n === 1 ? 'blunder' : 'blunders'}`,
+    chartLabel: (title: string, window: number, average: string) =>
+      `${title}. Latest ${window}-game average: ${average}.`,
     empty: 'No analyzed games in this range yet.',
     tooltipAverage: (n: number) => `${n}-game average`,
     showDots: 'Show individual games',
@@ -2568,9 +2575,19 @@ const es: Strings = {
     },
   },
   accuracyTrend: {
-    title: 'Precisión a lo largo del tiempo',
+    jump: 'Evolución',
+    metric: 'Mostrar',
+    metrics: { accuracy: 'Precisión', blunders: 'Errores graves' },
+    titles: {
+      accuracy: 'Precisión a lo largo del tiempo',
+      blunders: 'Errores graves por partida a lo largo del tiempo',
+    },
     caption: (window: number) =>
       `Cada punto es una partida analizada; la línea es tu media móvil de las últimas ${window} partidas.`,
+    blundersHint: 'Cuanto más baja, mejor.',
+    blunders: (n: number) => `${n} ${n === 1 ? 'error grave' : 'errores graves'}`,
+    chartLabel: (title: string, window: number, average: string) =>
+      `${title}. Última media de ${window} partidas: ${average}.`,
     empty: 'Aún no hay partidas analizadas en este rango.',
     tooltipAverage: (n: number) => `Media de ${n} partidas`,
     showDots: 'Mostrar partidas individuales',
