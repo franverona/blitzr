@@ -375,6 +375,12 @@ async function runMigrations(db: Kysely<DbSchema>): Promise<void> {
       drill_plies TEXT NOT NULL
     )
   `.execute(db)
+  const summaryColumns = await sql<{ name: string }>`PRAGMA table_info(analysis_summaries)`.execute(
+    db,
+  )
+  if (!summaryColumns.rows.some((c) => c.name === 'opening_eval_cp')) {
+    await alter(sql`ALTER TABLE analysis_summaries ADD COLUMN opening_eval_cp INTEGER`)
+  }
   await sql`
     CREATE TABLE IF NOT EXISTS game_material (
       game_id TEXT PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,

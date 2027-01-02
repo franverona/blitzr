@@ -86,6 +86,7 @@ export interface AnalysisSummariesTable {
   blunders: number
   /** JSON `AnalysisSummary['drillPlies']`. */
   drill_plies: string
+  opening_eval_cp: number | null
 }
 
 export interface GameMaterialTable {

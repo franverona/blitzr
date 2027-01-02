@@ -384,11 +384,15 @@ const en = {
       asWhite: 'As White',
       asBlack: 'As Black',
       accuracy: 'Accuracy',
+      openingEval: 'After move 12',
     },
     gameCount: (n: number) => `${n} game${n === 1 ? '' : 's'}`,
     accuracyHelp: 'What is accuracy?',
     accuracyTooltip:
       "Your average accuracy in the analyzed games of this opening (how many in brackets). Unlike the results, it doesn't depend on how strong your opponents were.",
+    openingEvalHelp: 'What is "After move 12"?',
+    openingEvalTooltip:
+      "How you stand on average once the opening is over, in pawns: the engine's evaluation after move 12 (of both sides), in the analyzed games that got that far (how many in brackets). +1.0 means you're about a pawn better, -1.0 a pawn worse. A bad number here means the opening itself needs work, rather than what you play later. Very large advantages and forced mates count as 7 pawns.",
   },
   blunderStats: {
     emptyNoAnalyzed:
@@ -1881,11 +1885,15 @@ const es: Strings = {
       asWhite: 'Con blancas',
       asBlack: 'Con negras',
       accuracy: 'Precisión',
+      openingEval: 'Tras la jugada 12',
     },
     gameCount: (n: number) => `${n} partida${n === 1 ? '' : 's'}`,
     accuracyHelp: '¿Qué es la precisión?',
     accuracyTooltip:
       'Tu precisión media en las partidas analizadas de esta apertura (cuántas, entre paréntesis). A diferencia de los resultados, no depende de lo fuertes que fueran tus rivales.',
+    openingEvalHelp: '¿Qué es «Tras la jugada 12»?',
+    openingEvalTooltip:
+      'Cómo quedas de media al acabar la apertura, en peones: la evaluación del motor tras la jugada 12 (de ambos bandos), en las partidas analizadas que llegaron hasta ahí (cuántas, entre paréntesis). +1.0 significa que estás mejor por más o menos un peón; -1.0, peor por un peón. Un mal número aquí indica que hay que trabajar la propia apertura, no lo que juegas después. Las ventajas muy grandes y los mates forzados cuentan como 7 peones.',
   },
   blunderStats: {
     emptyNoAnalyzed:

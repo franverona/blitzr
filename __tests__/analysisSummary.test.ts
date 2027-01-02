@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   ANALYSIS_SUMMARY_VERSION,
   isSummaryFresh,
+  openingEvalCp,
   summarizeAnalysis,
   summaryAccuracy,
   summaryDrillCandidates,
@@ -92,6 +93,40 @@ describe('summarizeAnalysis', () => {
     const summary = summarizeAnalysis(timedOut, analysis('g1', [cp(0), cp(30)]))
     expect(summary.accuracy).toBeNull()
     expect(summaryAccuracy(summary)).toBeNull()
+  })
+})
+
+describe('openingEvalCp', () => {
+  const moves = (n: number) => Array.from({ length: n }, () => 'e4')
+  // Each eval is its own index, so a wrong ply can't pass.
+  const evals = (n: number) => Array.from({ length: n + 1 }, (_, i) => cp(i))
+  const at24 = (evaluation: PositionEval) => evals(30).with(24, evaluation)
+  const white = makeGame({ movesSan: moves(30) })
+  const black = makeGame({ movesSan: moves(30), myColor: 'black' })
+
+  it("is the eval after both sides' 12th move, from the user's side", () => {
+    expect(openingEvalCp(white, evals(30))).toBe(24)
+    expect(openingEvalCp(black, evals(30))).toBe(-24)
+    expect(summarizeAnalysis(black, analysis('g1', evals(30))).openingEvalCp).toBe(-24)
+  })
+
+  it('needs 24 plies, played and analyzed', () => {
+    expect(openingEvalCp(makeGame({ movesSan: moves(24) }), evals(24))).toBe(24)
+    expect(openingEvalCp(makeGame({ movesSan: moves(23) }), evals(23))).toBeNull()
+    expect(openingEvalCp(makeGame({ movesSan: moves(23) }), evals(30))).toBeNull()
+    expect(openingEvalCp(white, evals(23))).toBeNull()
+  })
+
+  it('skips games from a custom position', () => {
+    const initialFen = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR w KQkq - 2 3'
+    expect(openingEvalCp({ ...white, initialFen }, evals(30))).toBeNull()
+  })
+
+  it('caps mates and large scores', () => {
+    expect(openingEvalCp(white, at24(mate(3)))).toBe(700)
+    expect(openingEvalCp(black, at24(mate(3)))).toBe(-700)
+    expect(openingEvalCp(white, at24(cp(-1500)))).toBe(-700)
+    expect(openingEvalCp(black, at24(cp(-1500)))).toBe(700)
   })
 })
 
