@@ -14,6 +14,7 @@ export const VISION_MODES: readonly VisionMode[] = [
   'middlegame',
   'color',
   'attacks',
+  'forcing',
 ]
 const VISION_ANSWERS: readonly VisionAnswer[] = ['click', 'type']
 export const VISION_TIME_MODES: readonly VisionTimeMode[] = ['time', 'streak']
@@ -39,10 +40,10 @@ export function isGameMode(mode: VisionMode): boolean {
   return mode === 'game' || mode === 'middlegame'
 }
 
-/** Whether a miss is a square, saved for the heatmap; a game mode's click miss is a move, and an
- *  attacks one a piece's reach. */
+/** Whether a miss is a square, saved for the heatmap; a game or forcing mode's click miss is a move,
+ *  and an attacks one a piece's reach. */
 export function missesAreSquares(mode: VisionMode, answer: VisionAnswer): boolean {
-  return answer === 'type' || !(isGameMode(mode) || mode === 'attacks')
+  return answer === 'type' || !(isGameMode(mode) || mode === 'attacks' || mode === 'forcing')
 }
 
 /** Whether `input` names a square, case ignored; it's then lowercased. */
@@ -51,12 +52,12 @@ export function parseSquareInput(input: string): string | null {
   return /^[a-h][1-8]$/.test(square) ? square : null
 }
 
-/** Color mode has its own two buttons, saved as `click`; attacks mode only clicks. */
+/** Color mode has its own two buttons, saved as `click`; attacks and forcing modes only click. */
 export function answersFor(mode: VisionMode): readonly VisionAnswer[] {
-  return mode === 'color' || mode === 'attacks' ? ['click'] : VISION_ANSWERS
+  return mode === 'color' || mode === 'attacks' || mode === 'forcing' ? ['click'] : VISION_ANSWERS
 }
 
-/** A game is played from one side, so `both` is only for squares and piece modes. A square's color
+/** A game is played from one side, so game modes don't have `both`. A square's color
  *  is the same from either side, so color mode has just one. */
 export function sidesFor(mode: VisionMode): VisionSide[] {
   if (mode === 'color') return ['white']
