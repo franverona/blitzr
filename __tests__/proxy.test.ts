@@ -48,10 +48,18 @@ describe('proxy, signed out on a hosted site', () => {
     '/apple-icon',
     '/apple-icon.png/..%2fgames',
     '/games/apple-icon.png',
+    '/stockfish/missing',
+    '/stockfish/stockfish-19-lite-single.js/x',
   ])('sends %s to the login', async (path) => {
     const response = await send(path)
     expect(response.status).toBe(303)
     expect(response.headers.get('location')).toBe(`https://${HOST}/login`)
+  })
+
+  it.each(['js', 'wasm'])('serves the engine .%s, by GET only', async (ext) => {
+    const path = `/stockfish/stockfish-19-lite-single.${ext}`
+    expect((await send(path)).headers.get('x-middleware-next')).toBe('1')
+    expect((await send(path, { method: 'POST' })).status).toBe(401)
   })
 
   it('refuses the manifest to other hosts', async () => {

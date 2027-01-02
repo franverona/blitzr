@@ -47,8 +47,14 @@ const INSTALL_PATHS = new Set([
   '/icon-maskable-512.png',
 ])
 
-// Without a session, an allowed host serves only these: the login page and its assets, the
-// manifest and its icons, and the Stockfish build (a public npm file, no user data), so post-deploy can check the deploy has it.
+// scripts/setup-stockfish.mjs's files: public npm ones, so post-deploy can check the deploy has them.
+const ENGINE_PATHS = new Set([
+  '/stockfish/stockfish-19-lite-single.js',
+  '/stockfish/stockfish-19-lite-single.wasm',
+])
+
+// Without a session, an allowed host serves only these. Exact paths where possible: one with no
+// file behind it renders the app's 404 (app/(app)/layout.tsx checks the session again for those).
 function isPublic(request: NextRequest): boolean {
   const { pathname } = request.nextUrl
   return (
@@ -57,8 +63,8 @@ function isPublic(request: NextRequest): boolean {
     (pathname === '/login' ||
       pathname === '/icon.svg' ||
       INSTALL_PATHS.has(pathname) ||
-      pathname.startsWith('/_next/static/') ||
-      pathname.startsWith('/stockfish/'))
+      ENGINE_PATHS.has(pathname) ||
+      pathname.startsWith('/_next/static/'))
   )
 }
 

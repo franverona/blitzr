@@ -1,4 +1,5 @@
 import { cookies, headers } from 'next/headers'
+import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import { getArchiveSyncStatus } from '@/app/actions'
 import { SettingsProvider } from '@/components/SettingsProvider'
@@ -14,6 +15,7 @@ import { fetchPlayerAvatar } from '@/lib/chesscom/client'
 import { siteUsername } from '@/lib/config'
 import { getRepository } from '@/lib/db'
 import { ONBOARDING_STEP_KEY, onboardingView, type OnboardingStep } from '@/lib/onboarding'
+import { hasAccess } from '@/lib/session'
 import { getSettings } from '@/lib/settingsServer'
 import { profileUrl } from '@/lib/share'
 import { isLoopbackHost } from '@/lib/localHost'
@@ -24,6 +26,9 @@ import { autoSyncMinutes, isSyncStale } from '@/lib/sync'
 export const dynamic = 'force-dynamic'
 
 export default async function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // proxy.ts lets /_next/static/* through, and a missing file there renders this layout's 404.
+  if (!(await hasAccess())) redirect('/login')
+
   let username: string | undefined
   let lichessUsername: string | undefined
   // Null shows the app. Read only with an account: without one, onboarding starts at Welcome.
