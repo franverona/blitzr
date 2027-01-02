@@ -129,14 +129,15 @@ first). Pasted games stay until you remove them in Settings → Data.
 ### Backups
 
 The database is `data/blitzr.db` (or under `BLITZR_DATA_DIR`). Your repertoire, drill schedules and
-progress can't be rebuilt by re-syncing, so back up before updating: `pnpm backup` (writes to
-`data/backups/`) or Settings → Data → **Download backup**. A schema change also saves
+progress can't be rebuilt by re-syncing, so back up before updating: `pnpm backup` (writes
+`data/backups/local-<time>.db`) or Settings → Data → **Download backup**. A schema change also saves
 `data/backups/pre-migration-<time>.db` first, and an account change or pasted-game removal
 `pre-account-change-<time>.db`. Only the newest 10 of each kind (counted separately) are kept: writing a new one deletes the oldest of its
 kind. Set `BLITZR_BACKUPS_KEEP` to change the count (`0` keeps them all). Other files in the folder
-are never touched, so rename a backup (e.g. `keep-….db`) to keep it for good. To restore, stop
-Blitzr, delete `data/blitzr.db-wal` and `data/blitzr.db-shm` if present, and replace
-`data/blitzr.db`.
+are never touched, so rename a backup (e.g. `keep-….db`) to keep it for good. That includes
+`blitzr-<time>.db`, the name `pnpm backup` used to give local and hosted copies alike: delete those
+yourself once you don't need them. To restore a local backup, stop Blitzr, delete
+`data/blitzr.db-wal` and `data/blitzr.db-shm` if present, and replace `data/blitzr.db`.
 
 #### Hosted (Turso)
 
@@ -157,7 +158,7 @@ own machine:
    ```
 
 3. `pnpm backup:hosted` (`node --env-file=.env.backup scripts/backup-db.mjs`) writes
-   `data/backups/blitzr-<time>.db`, pruned like any `pnpm backup`. Run it daily with a launchd
+   `data/backups/hosted-<time>.db`, pruned apart from local backups. Run it daily with a launchd
    agent, `~/Library/LaunchAgents/com.blitzr.backup.plist` (use your own paths; `which node` gives
    the first; it calls node directly, since launchd's `PATH` has no pnpm), then
    `launchctl load ~/Library/LaunchAgents/com.blitzr.backup.plist`:
@@ -190,9 +191,9 @@ To restore, make a new database, point Vercel's `TURSO_DATABASE_URL` (and a new 
 at it, and redeploy:
 
 - Within 24 hours: `turso db create <new> --from-db <db> --timestamp 2026-12-20T09:00:00Z`.
-- From a backup file: `sqlite3 data/backups/blitzr-<time>.db 'PRAGMA journal_mode=WAL'` (Turso
+- From a backup file: `sqlite3 data/backups/hosted-<time>.db 'PRAGMA journal_mode=WAL'` (Turso
   imports only WAL-mode files), then
-  `turso db create <new> --from-file data/backups/blitzr-<time>.db`.
+  `turso db create <new> --from-file data/backups/hosted-<time>.db`.
 
 Settings → Data → **Reset puzzle progress** marks every puzzle unsolved, sets your points to 0
 (clearing the points chart) and clears the queue of puzzles whose solution you viewed. Only a backup brings that progress back.

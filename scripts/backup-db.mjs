@@ -1,8 +1,8 @@
 // `pnpm backup`: copies the database into backups/ in the data dir (BLITZR_DATA_DIR, else data/),
-// then keeps only the newest BLITZR_BACKUPS_KEEP (default 10) of them. That's blitzr.db, with
-// SQLite's online backup API, so it's consistent even while Blitzr is running; or, with
-// TURSO_DATABASE_URL set, the libSQL database there (one read transaction, so a read-only token
-// does).
+// then keeps only the newest BLITZR_BACKUPS_KEEP (default 10) of that kind. That's blitzr.db as
+// local-<time>.db, with SQLite's online backup API, so it's consistent even while Blitzr is running;
+// or, with TURSO_DATABASE_URL set, the libSQL database there as hosted-<time>.db (one read
+// transaction, so a read-only token does).
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -26,7 +26,8 @@ if (!remoteUrl && !fs.existsSync(src)) {
 
 const destDir = path.join(dataDir, 'backups')
 fs.mkdirSync(destDir, { recursive: true })
-const name = `blitzr-${backupStamp(new Date())}.db`
+const kind = remoteUrl ? 'hosted' : 'local'
+const name = `${kind}-${backupStamp(new Date())}.db`
 const dest = path.join(destDir, name)
 
 if (remoteUrl) {
@@ -48,7 +49,7 @@ if (remoteUrl) {
 }
 const relative = path.relative(process.cwd(), dest)
 console.log(`Backed up to ${relative.startsWith('..') ? dest : relative}`)
-const pruned = pruneBackups(destDir, 'manual', name)
+const pruned = pruneBackups(destDir, kind, name)
 if (pruned.length > 0) {
   console.log(
     `Deleted ${pruned.length} older backup${pruned.length === 1 ? '' : 's'}: ${pruned.join(', ')}`,
