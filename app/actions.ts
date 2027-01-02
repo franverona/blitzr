@@ -153,7 +153,8 @@ import {
   type SymbolConfusion,
   type SymbolSummary,
 } from '@/lib/symbolStats'
-import { VISION_MODES, chooseVisionLine, type VisionGameLine } from '@/lib/vision'
+import { VISION_MODES, chooseVisionLine, sidesFor, type VisionGameLine } from '@/lib/vision'
+import { chooseForcingPrompts, type ForcingPrompt } from '@/lib/visionForcing'
 import {
   buildMissedSquares,
   buildVisionStats,
@@ -188,6 +189,7 @@ import type {
   UnanalyzedGame,
   SymbolMode,
   VisionMode,
+  VisionSide,
 } from '@/lib/types'
 
 // Full-table reads, memoized per request since one page can call several
@@ -1775,6 +1777,16 @@ export async function getVisionGame(
   const safeMode = VISION_MODES.includes(mode) ? mode : 'game'
   const exclude = Array.isArray(excludeIds) ? excludeIds.filter((id) => typeof id === 'string') : []
   return chooseVisionLine(await getRepository().listVisionSourceGames(), safeMode, exclude)
+}
+
+/** Positions for /vision's checks and captures; from generated games when there are no synced ones. */
+export async function getForcingPrompts(
+  side: VisionSide,
+  excludeIds: string[],
+): Promise<ForcingPrompt[]> {
+  const safeSide = sidesFor('forcing').includes(side) ? side : 'white'
+  const exclude = Array.isArray(excludeIds) ? excludeIds.filter((id) => typeof id === 'string') : []
+  return chooseForcingPrompts(await getRepository().listVisionSourceGames(), safeSide, exclude)
 }
 
 export async function resetVisionStats(): Promise<ActionResult> {

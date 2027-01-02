@@ -423,7 +423,9 @@ describe('SqliteGameRepository practice games', () => {
   })
 
   it('keeps them out of listVisionSourceGames()', async () => {
-    const ids = (await repo.listVisionSourceGames()).map((g) => g.id)
+    const games = await repo.listVisionSourceGames()
+    expect(games.find((g) => g.id === 'src')?.myColor).toBe((await repo.getGame('src'))?.myColor)
+    const ids = games.map((g) => g.id)
     expect(ids).toContain('src')
     expect(ids).not.toContain('p1')
   })
@@ -629,13 +631,15 @@ describe('SqliteGameRepository vision runs', () => {
       side: 'white',
       missedSquares: [{ square: 'h1', color: 'white' }],
     })
-    await repo.addVisionRun({
-      ...base,
-      mode: 'attacks',
-      answer: 'click',
-      side: 'white',
-      missedSquares: [],
-    })
+    for (const mode of ['attacks', 'forcing'] as const) {
+      await repo.addVisionRun({
+        ...base,
+        mode,
+        answer: 'click',
+        side: 'white',
+        missedSquares: [],
+      })
+    }
     await repo.addVisionRun({
       ...base,
       mode: 'game',

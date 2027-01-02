@@ -511,14 +511,14 @@ export class SqliteGameRepository {
     return rows.map(rowToGame)
   }
 
-  /** Just what `chooseVisionLine()` reads, from the user's own games, practice ones left out. */
+  /** Just what `chooseVisionLine()` and `chooseForcingPrompts()` read, from the user's own games, practice ones left out. */
   async listVisionSourceGames(): Promise<
-    Pick<Game, 'id' | 'rules' | 'initialFen' | 'movesSan' | 'isMine'>[]
+    Pick<Game, 'id' | 'rules' | 'initialFen' | 'movesSan' | 'isMine' | 'myColor'>[]
   > {
     const db = await this.ready()
     const rows = await db
       .selectFrom('games')
-      .select(['id', 'rules', 'initial_fen', 'moves_san', 'is_mine'])
+      .select(['id', 'rules', 'initial_fen', 'moves_san', 'my_color'])
       .where('archive_ym', '!=', 'practice')
       .where('is_mine', '=', 1)
       .execute()
@@ -528,6 +528,7 @@ export class SqliteGameRepository {
       initialFen: row.initial_fen,
       movesSan: row.moves_san ? JSON.parse(row.moves_san) : null,
       isMine: true,
+      myColor: row.my_color as MyColor,
     }))
   }
 
@@ -1112,8 +1113,8 @@ export class SqliteGameRepository {
     }))
   }
 
-  /** The last `limit` runs whose misses are squares, newest first; not color or attacks
-   *  mode's, which don't test finding or naming a square. */
+  /** The last `limit` runs whose misses are squares, newest first; not color, attacks or
+   *  forcing mode's, which don't test finding or naming a square. */
   async listRecentMissRuns(limit: number): Promise<VisionMissRun[]> {
     const db = await this.ready()
     const rows = await db
@@ -1121,7 +1122,7 @@ export class SqliteGameRepository {
         eb
           .selectFrom('vision_runs')
           .select(['id', 'answer', 'side', 'score', 'mistakes'])
-          .where('mode', 'not in', ['color', 'attacks'])
+          .where('mode', 'not in', ['color', 'attacks', 'forcing'])
           .where((w) =>
             w.or([w('answer', '=', 'type'), w('mode', 'not in', VISION_MODES.filter(isGameMode))]),
           )

@@ -1286,6 +1286,7 @@ const en = {
       middlegame: 'From the middlegame',
       color: 'Light or dark?',
       attacks: 'What does it attack?',
+      forcing: 'Checks and captures',
     },
     modeHelp: {
       squares: 'Click the named square on an empty board.',
@@ -1296,6 +1297,8 @@ const en = {
       color: "A square is named; say whether it's light or dark without looking at a board.",
       attacks:
         "Click every square the marked piece attacks, meaning it could capture there (a pawn: only diagonally). The first piece in its way counts, nothing behind it does. You move on once you've found them all; a wrong square, or showing the rest, is a mistake.",
+      forcing:
+        "Find every check and every capture you have in a position from your games: click the piece, then where it goes. Good or bad, they all count; looking at them first, every move, is how you stop missing tactics. You move on once you've found them all; any other move, or showing the rest, is a mistake.",
     },
     weakList: (side: string): string => `${side}, mostly:`,
     weakTooFew: (min: number): string =>
@@ -1322,6 +1325,13 @@ const en = {
     showTheRest: 'Show the rest',
     attacksWere: (squares: readonly string[]): string =>
       `It attacks ${squares.length} square${squares.length === 1 ? '' : 's'}: ${squares.join(', ')}`,
+    findForcing: 'Find every check and capture',
+    forcingStart: 'Click a piece, then where it goes.',
+    forcingFound: (moves: string): string => `Found: ${moves}`,
+    forcingMissed: (moves: string): string => `Not found: ${moves}`,
+    forcingIllegal: (move: string): string =>
+      `${move} isn't legal: the piece can't go there, or your king would be in check.`,
+    forcingQuiet: (move: string): string => `${move} is neither a check nor a capture.`,
     moveThePiece: 'Move the piece',
     viewFrom: (color: 'white' | 'black'): string =>
       color === 'white' ? "From White's side" : "From Black's side",
@@ -1360,7 +1370,7 @@ const en = {
       chartLabel: (mode: string, type: string) => `${mode} — ${type}: score per run`,
       missedTitle: 'Most missed squares',
       missedIntro:
-        "Each miss counts the square you were asked for: in Move the piece, and when naming a move, where the piece went. White's and Black's side are kept apart, since the board is flipped. Playing a game's moves and What does it attack? aren't counted: a miss there is a move or a piece's reach, not one square.",
+        "Each miss counts the square you were asked for: in Move the piece, and when naming a move, where the piece went. White's and Black's side are kept apart, since the board is flipped. Playing a game's moves, What does it attack? and Checks and captures aren't counted: a miss there is a move or a piece's reach, not one square.",
       practiseWeak: 'Practise your weak squares',
       missedNone: 'No misses yet.',
       mostMissed: 'Most missed',
@@ -2815,6 +2825,7 @@ const es: Strings = {
       middlegame: 'Desde el medio juego',
       color: '¿Clara u oscura?',
       attacks: '¿Qué casillas ataca?',
+      forcing: 'Jaques y capturas',
     },
     modeHelp: {
       squares: 'Pulsa la casilla indicada en un tablero vacío.',
@@ -2825,6 +2836,8 @@ const es: Strings = {
       color: 'Se nombra una casilla; di si es clara u oscura sin mirar un tablero.',
       attacks:
         'Pulsa todas las casillas que ataca la pieza marcada, es decir, donde podría capturar (un peón: solo en diagonal). La primera pieza en su camino cuenta; lo que hay detrás, no. Pasas a la siguiente al encontrarlas todas; una casilla equivocada, o ver las que faltan, es un fallo.',
+      forcing:
+        'Encuentra todos los jaques y todas las capturas que tienes en una posición de tus partidas: pulsa la pieza y luego adónde va. Buenos o malos, cuentan todos; mirarlos primero en cada jugada es la forma de no pasar por alto la táctica. Pasas a la siguiente al encontrarlos todos; cualquier otra jugada, o ver las que faltan, es un fallo.',
     },
     weakList: (side: string): string => `${side}, sobre todo:`,
     weakTooFew: (min: number): string =>
@@ -2852,6 +2865,13 @@ const es: Strings = {
     showTheRest: 'Ver las que faltan',
     attacksWere: (squares: readonly string[]): string =>
       `Ataca ${squares.length} casilla${squares.length === 1 ? '' : 's'}: ${squares.join(', ')}`,
+    findForcing: 'Encuentra todos los jaques y capturas',
+    forcingStart: 'Pulsa una pieza y luego adónde va.',
+    forcingFound: (moves: string): string => `Encontradas: ${moves}`,
+    forcingMissed: (moves: string): string => `Faltaban: ${moves}`,
+    forcingIllegal: (move: string): string =>
+      `${move} no es legal: la pieza no puede ir ahí, o tu rey quedaría en jaque.`,
+    forcingQuiet: (move: string): string => `${move} no es jaque ni captura.`,
     moveThePiece: 'Mueve la pieza',
     viewFrom: (color: 'white' | 'black'): string =>
       color === 'white' ? 'Desde las blancas' : 'Desde las negras',
@@ -2890,7 +2910,7 @@ const es: Strings = {
       chartLabel: (mode: string, type: string) => `${mode} — ${type}: puntuación por partida`,
       missedTitle: 'Casillas más falladas',
       missedIntro:
-        'Cada fallo cuenta la casilla que se pedía: en Mueve la pieza, y al nombrar una jugada, adonde fue la pieza. El lado de las blancas y el de las negras van por separado, ya que el tablero está girado. Jugar las jugadas de una partida y ¿Qué casillas ataca? no cuentan: ahí se falla una jugada o el alcance de una pieza, no una casilla.',
+        'Cada fallo cuenta la casilla que se pedía: en Mueve la pieza, y al nombrar una jugada, adonde fue la pieza. El lado de las blancas y el de las negras van por separado, ya que el tablero está girado. Jugar las jugadas de una partida, ¿Qué casillas ataca? y Jaques y capturas no cuentan: ahí se falla una jugada o el alcance de una pieza, no una casilla.',
       practiseWeak: 'Practica tus casillas débiles',
       missedNone: 'Aún no hay fallos.',
       mostMissed: 'Más falladas',

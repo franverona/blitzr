@@ -164,6 +164,10 @@ const data = [
     `INSERT INTO vision_runs (mode, side, time_mode, score, mistakes, duration_ms, created_at)
       VALUES ('attacks', 'white', 'time', 7, 2, 30000, '1970-01-01T00:00:00.000Z')`,
   ],
+  [
+    `INSERT INTO vision_runs (mode, side, time_mode, score, mistakes, duration_ms, created_at)
+      VALUES ('forcing', 'both', 'streak', 5, 1, 40000, '1970-01-01T00:00:00.000Z')`,
+  ],
   // A finished 10-question set, for /symbols/stats' table and chart.
   [
     `INSERT INTO symbol_runs (mode, format, set_size, score, answered, correct, created_at)

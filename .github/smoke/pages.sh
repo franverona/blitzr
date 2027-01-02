@@ -75,6 +75,7 @@ check /vision/stats "Name the game's moves · Streak"
 check /vision/stats "Name the game's moves, From Black's side: misses per square"
 check /vision/stats 'Light or dark? · Streak'
 check /vision/stats 'What does it attack? · Time trial · 30 s'
+check /vision/stats 'Checks and captures · Streak'
 check /vision/stats 'href="/vision?mode=weak&amp;answer=type&amp;side=black"'
 check '/vision?mode=weak' 'Not enough recent misses'
 check /symbols/stats 'Rate the move · Set · 10'

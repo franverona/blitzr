@@ -4,12 +4,12 @@ import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'rea
 import Link from 'next/link'
 import { Chessboard } from 'react-chessboard'
 import type { PieceSymbol } from 'chess.js'
-import { getVisionGame, saveVisionRun } from '@/app/actions'
+import { getForcingPrompts, getVisionGame, saveVisionRun } from '@/app/actions'
 import { getStrings } from '@/lib/i18n/strings'
 import { legalDestinations, moveBetween } from '@/lib/legalMoves'
 import { buildPositions, START_FEN } from '@/lib/positions'
 import { localizeSan, pieceName, type SanPiece } from '@/lib/san'
-import { BOARD_ANIMATION_DURATION_MS } from '@/lib/theme'
+import { BOARD_ANIMATION_DURATION_MS, REVEAL_ARROW_COLOR } from '@/lib/theme'
 import type {
   VisionAnswer,
   VisionMissedSquare,
@@ -46,6 +46,7 @@ import {
   type VisionGameLine,
   type VisionSetup,
 } from '@/lib/vision'
+import { forcingKey, type ForcingMove, type ForcingPrompt } from '@/lib/visionForcing'
 import { visionCategoryKey, visionModeName } from '@/lib/visionStats'
 import {
   MIN_WEAK_SQUARES,
@@ -78,6 +79,7 @@ type Prompt =
   | { kind: 'piece'; piece: PiecePrompt; orientation: Color }
   | { kind: 'color'; square: string; orientation: Color }
   | { kind: 'attacks'; attack: AttackPrompt; orientation: Color }
+  | { kind: 'forcing'; forcing: ForcingPrompt; orientation: Color }
 
 interface GameState {
   line: VisionGameLine
@@ -89,6 +91,8 @@ interface GameState {
 interface Feedback {
   wrong: string[]
   answer: string[]
+  /** Forcing mode: the wrong move, and why it was. */
+  move?: { from: string; to: string; note: string }
 }
 
 const EMPTY_FEN = '8/8/8/8/8/8/8/8 w - - 0 1'
@@ -134,7 +138,7 @@ export function VisionTrainer({
   const [game, setGame] = useState<GameState | null>(null)
   const [loadingGame, setLoadingGame] = useState(false)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
-  /** Attacks mode: the current prompt's squares found so far. */
+  /** Attacks mode: the current prompt's squares found so far; forcing mode: its moves' keys. */
   const [found, setFound] = useState<string[]>([])
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null)
   // A correct click on the empty board, briefly green; keyed so the same square twice restarts it.
@@ -156,6 +160,7 @@ export function VisionTrainer({
   const pausedAtRef = useRef(0)
   const runIdRef = useRef(0)
   const attackPiecesRef = useRef<PieceSymbol[]>([])
+  const forcingQueueRef = useRef<ForcingPrompt[]>([])
   const recentGameIdsRef = useRef<string[]>([])
   const timeoutsRef = useRef(new Set<ReturnType<typeof setTimeout>>())
   const lastRunRef = useRef<VisionRunInput | null>(null)
@@ -171,6 +176,8 @@ export function VisionTrainer({
   const gameMode = isGameMode(mode)
   const colorMode = mode === 'color'
   const attacksMode = mode === 'attacks'
+  const forcingMode = mode === 'forcing'
+  const findsSet = attacksMode || forcingMode
   const tooFewWeak = mode === 'weak' && !hasEnoughWeakSquares(weakSquares[answerBy], side)
   // The board shows the answer and it's typed, so the board itself takes no input.
   const typing = answerBy === 'type'
@@ -220,8 +227,10 @@ export function VisionTrainer({
       ? piecePromptFen(typing ? { ...prompt.piece, from: prompt.piece.to } : prompt.piece)
       : prompt?.kind === 'attacks'
         ? prompt.attack.fen
-        : EMPTY_FEN
-  useMoveSound(isSquareMode(mode) || attacksMode ? EMPTY_FEN : boardFen)
+        : prompt?.kind === 'forcing'
+          ? prompt.forcing.fen
+          : EMPTY_FEN
+  useMoveSound(isSquareMode(mode) || findsSet ? EMPTY_FEN : boardFen)
 
   const orientation: Color = gameMode
     ? userColor
@@ -229,6 +238,7 @@ export function VisionTrainer({
 
   const lastMove = useMemo(() => {
     if (!gameMode) {
+      if (prompt?.kind === 'forcing') return prompt.forcing.lastMove
       return typing && prompt?.kind === 'piece'
         ? { from: prompt.piece.from, to: prompt.piece.to }
         : null
@@ -268,6 +278,13 @@ export function VisionTrainer({
       })
       return
     }
+    if (mode === 'forcing') {
+      const next = forcingQueueRef.current.pop()
+      setFound([])
+      if (next) setPrompt({ kind: 'forcing', forcing: next, orientation: next.color })
+      else void loadForcing(runIdRef.current)
+      return
+    }
     if (mode === 'weak') {
       setPrompt((last) => ({
         kind: 'square',
@@ -286,22 +303,53 @@ export function VisionTrainer({
     )
   }
 
-  async function loadGame(runId: number) {
+  function loadGame(runId: number) {
+    return loadPaused(
+      runId,
+      () => getVisionGame(mode, recentGameIdsRef.current),
+      (line) => {
+        if (line.gameId) {
+          recentGameIdsRef.current = [line.gameId, ...recentGameIdsRef.current].slice(
+            0,
+            RECENT_GAMES,
+          )
+        }
+        setGame({
+          line,
+          positions: buildPositions(line.initialFen, line.movesSan),
+          ply: line.startPly,
+        })
+      },
+    )
+  }
+
+  function loadForcing(runId: number) {
+    return loadPaused(
+      runId,
+      () => getForcingPrompts(side, recentGameIdsRef.current),
+      (prompts) => {
+        if (prompts.length === 0) throw new Error('No positions')
+        recentGameIdsRef.current = prompts.flatMap((p) => p.gameId ?? [])
+        forcingQueueRef.current = prompts
+        nextPrompt()
+      },
+    )
+  }
+
+  /** Loads with the clock stopped, or not started yet on a run's first load. */
+  async function loadPaused<T>(
+    runId: number,
+    load: () => Promise<T>,
+    onLoaded: (loaded: T) => void,
+  ) {
     setLoadingGame(true)
     setSelectedSquare(null)
     if (startedAtRef.current !== 0) pausedAtRef.current = now()
     try {
-      const line = await getVisionGame(mode, recentGameIdsRef.current)
+      const loaded = await load()
       if (runId !== runIdRef.current) return
-      if (line.gameId) {
-        recentGameIdsRef.current = [line.gameId, ...recentGameIdsRef.current].slice(0, RECENT_GAMES)
-      }
+      onLoaded(loaded)
       if (startedAtRef.current === 0) startedAtRef.current = now()
-      setGame({
-        line,
-        positions: buildPositions(line.initialFen, line.movesSan),
-        ply: line.startPly,
-      })
     } catch (err) {
       console.error(err)
       if (runId === runIdRef.current) finish('stopped')
@@ -346,6 +394,7 @@ export function VisionTrainer({
     missedSquaresRef.current = []
     lastRunRef.current = null
     attackPiecesRef.current = []
+    forcingQueueRef.current = []
     pausedAtRef.current = 0
     setScore(0)
     setMistakes(0)
@@ -374,10 +423,10 @@ export function VisionTrainer({
   }
 
   function launch() {
-    // Game modes start the clock once the first game has loaded.
-    startedAtRef.current = isGameMode(mode) ? 0 : now()
+    // These start the clock once the first game or positions have loaded.
+    startedAtRef.current = gameMode || forcingMode ? 0 : now()
     setPhase('running')
-    if (isGameMode(mode)) void loadGame(runIdRef.current)
+    if (gameMode) void loadGame(runIdRef.current)
     else nextPrompt()
   }
 
@@ -471,7 +520,7 @@ export function VisionTrainer({
       hitsRef.current += 1
       setScore(visionScore(mode, timeMode, hitsRef.current, mistakesRef.current))
       if (gameMode) advanceGame(runId)
-      else if (attacksMode) {
+      else if (findsSet) {
         // The whole set stays up for a moment: nothing else says it's complete.
         setFeedback(shown)
         schedule(() => {
@@ -501,9 +550,11 @@ export function VisionTrainer({
       },
       attacksMode
         ? MISSED_ATTACKS_SHOWN_MS
-        : gameMode || colorMode
-          ? MISSED_MOVE_SHOWN_MS
-          : MISSED_SQUARE_SHOWN_MS,
+        : forcingMode
+          ? MISSED_FORCING_SHOWN_MS
+          : gameMode || colorMode
+            ? MISSED_MOVE_SHOWN_MS
+            : MISSED_SQUARE_SHOWN_MS,
     )
   }
 
@@ -530,8 +581,32 @@ export function VisionTrainer({
   }
 
   function showTheRest() {
-    if (locked || prompt?.kind !== 'attacks') return
-    answer(false, { wrong: [], answer: prompt.attack.squares })
+    if (locked) return
+    if (prompt?.kind === 'attacks') answer(false, { wrong: [], answer: prompt.attack.squares })
+    else if (prompt?.kind === 'forcing') {
+      setSelectedSquare(null)
+      answer(false, { wrong: [], answer: [] })
+    }
+  }
+
+  function attemptForcingMove(from: string, to: string) {
+    if (prompt?.kind !== 'forcing') return
+    setSelectedSquare(null)
+    const { fen: position, moves } = prompt.forcing
+    const key = forcingKey(from, to)
+    if (found.includes(key)) return
+    if (boardColors.moveSounds) playMoveSound('move-self')
+    if (!moves.some((m) => forcingKey(m.from, m.to) === key)) {
+      const legal = legalDestinations(position, from).some((m) => m.to === to)
+      const label = `${from} → ${to}`
+      const note = legal ? t.forcingQuiet(label) : t.forcingIllegal(label)
+      answer(false, { wrong: [to], answer: [], move: { from, to, note } })
+      return
+    }
+    setHitFlash((f) => ({ square: to, key: (f?.key ?? 0) + 1 }))
+    const next = [...found, key]
+    setFound(next)
+    if (next.length === moves.length) answer(true, { wrong: [], answer: [] })
   }
 
   /** Typing: the square named for the square, piece or move shown. */
@@ -612,6 +687,13 @@ export function VisionTrainer({
       clickAttacked(square)
       return
     }
+    if (prompt?.kind === 'forcing') {
+      // No legal-move dots: they would give the captures away.
+      if (pieceColorAt(prompt.forcing.fen, square) === prompt.forcing.color) {
+        setSelectedSquare(square === selectedSquare ? null : square)
+      } else if (selectedSquare) attemptForcingMove(selectedSquare, square)
+      return
+    }
     if (selectedSquare) {
       if (selectedSquare === square) {
         setSelectedSquare(null)
@@ -664,7 +746,8 @@ export function VisionTrainer({
       ? movePromptNow.from
       : null
   const best = bests[visionCategoryKey(mode, answerBy, timeMode, timeLimitMs)]
-  const neverDrags = isSquareMode(mode) || attacksMode || colorMode || typing
+  const arrows = prompt?.kind === 'forcing' ? forcingArrows(prompt.forcing, found, feedback) : []
+  const neverDrags = isSquareMode(mode) || findsSet || colorMode || typing
   const marksSquares = !gameMode || typing
   const seconds = Math.ceil(remainingMs / 1000)
 
@@ -694,8 +777,9 @@ export function VisionTrainer({
                     : square === (prompt?.kind === 'piece' ? prompt.piece.from : null),
                 onPieceDrop: handleDrop,
                 onSquareClick: handleSquareClick,
-                // Each attacks prompt is an unrelated position.
-                animationDurationInMs: attacksMode ? 0 : BOARD_ANIMATION_DURATION_MS,
+                arrows,
+                // Each of these prompts is an unrelated position.
+                animationDurationInMs: findsSet ? 0 : BOARD_ANIMATION_DURATION_MS,
                 squareRenderer: ({ square, children }) => (
                   <LegalMoveSquare
                     isSelected={square === selectedSquare}
@@ -892,6 +976,8 @@ export function VisionTrainer({
                 loading={loadingGame}
                 opponentToMove={opponentToMove}
                 missed={feedback !== null}
+                found={found}
+                note={feedback?.move?.note}
               />
             )}
             {colorMode && running && (
@@ -901,7 +987,7 @@ export function VisionTrainer({
                 onSubmit={submitColor}
               />
             )}
-            {attacksMode && running && (
+            {findsSet && running && (
               // aria-disabled, not disabled, so it keeps keyboard focus between prompts.
               <button
                 type="button"
@@ -943,7 +1029,15 @@ export function VisionTrainer({
                 {t.mistakes}: {mistakes}
               </p>
             )}
-            {endReason === 'streak' && feedback && (
+            {endReason === 'streak' && feedback && prompt?.kind === 'forcing' && (
+              <ForcingResult
+                moves={prompt.forcing.moves}
+                found={found}
+                missed
+                note={feedback.move?.note}
+              />
+            )}
+            {endReason === 'streak' && feedback && prompt?.kind !== 'forcing' && (
               <p className="text-sm text-zinc-700 dark:text-zinc-300">
                 {prompt?.kind === 'color'
                   ? t.squareColorIs(prompt.square, squareColor(prompt.square))
@@ -1017,6 +1111,8 @@ const HIT_FLASH_MS = 300
 const MISSED_MOVE_SHOWN_MS = 900
 /** Long enough to compare a whole set, and that skipping a long one saves nothing. */
 const MISSED_ATTACKS_SHOWN_MS = 2000
+/** Adds arrows to follow and a line to read. */
+const MISSED_FORCING_SHOWN_MS = 3500
 const ATTACKS_DONE_SHOWN_MS = 300
 
 function pieceColorAt(fen: string | null, square: string): Color | null {
@@ -1083,6 +1179,8 @@ function PromptView({
   loading,
   opponentToMove,
   missed,
+  found,
+  note,
 }: {
   mode: VisionMode
   typing: boolean
@@ -1091,6 +1189,9 @@ function PromptView({
   loading: boolean
   opponentToMove: boolean
   missed: boolean
+  found: readonly string[]
+  /** Forcing mode: why the move tried was a miss. */
+  note?: string
 }) {
   const t = getStrings().vision
   if (isGameMode(mode)) {
@@ -1112,6 +1213,11 @@ function PromptView({
           {moveLabel(movePrompt)}
         </span>
       </div>
+    )
+  }
+  if (mode === 'forcing' && loading) {
+    return (
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">{getStrings().symbols.loading}</p>
     )
   }
   if (!prompt) return null
@@ -1179,6 +1285,17 @@ function PromptView({
       </div>
     )
   }
+  if (prompt.kind === 'forcing') {
+    const { moves, gameId } = prompt.forcing
+    return (
+      <div className="flex flex-col gap-1">
+        <ViewFrom color={prompt.orientation} />
+        <span className="text-base font-semibold">{t.findForcing}</span>
+        <ForcingResult moves={moves} found={found} missed={missed} note={note} />
+        {!gameId && <p className="text-xs text-zinc-600 dark:text-zinc-400">{t.generatedGame}</p>}
+      </div>
+    )
+  }
   const { piece } = prompt
   return (
     <div className="flex flex-col gap-1">
@@ -1194,6 +1311,68 @@ function PromptView({
         />
         {t.moveTo(pieceName(piece.piece), piece.to)}
       </span>
+    </div>
+  )
+}
+
+const FOUND_ARROW_COLOR = 'rgba(5, 150, 105, 0.9)'
+const WRONG_ARROW_COLOR = 'rgba(225, 29, 72, 0.9)'
+
+/** Arrows, not tinted squares: two pieces can capture on the same one. */
+function forcingArrows(
+  { moves }: ForcingPrompt,
+  found: readonly string[],
+  feedback: Feedback | null,
+): { startSquare: string; endSquare: string; color: string }[] {
+  const arrows = moves.flatMap(({ from, to }) => {
+    const isFound = found.includes(forcingKey(from, to))
+    if (!isFound && !feedback) return []
+    const color = isFound ? FOUND_ARROW_COLOR : REVEAL_ARROW_COLOR
+    return [{ startSquare: from, endSquare: to, color }]
+  })
+  if (feedback?.move) {
+    const { from, to } = feedback.move
+    arrows.push({ startSquare: from, endSquare: to, color: WRONG_ARROW_COLOR })
+  }
+  return arrows
+}
+
+/** The moves found so far and, once missed, what was left. */
+function ForcingResult({
+  moves,
+  found,
+  missed,
+  note,
+}: {
+  moves: readonly ForcingMove[]
+  found: readonly string[]
+  missed: boolean
+  note?: string
+}) {
+  const t = getStrings().vision
+  const list = (shown: readonly ForcingMove[]) => shown.map((m) => localizeSan(m.san)).join(', ')
+  const isFound = (m: ForcingMove) => found.includes(forcingKey(m.from, m.to))
+  const left = missed ? moves.filter((m) => !isFound(m)) : []
+  return (
+    <div
+      aria-live="polite"
+      className="flex flex-col gap-1 text-sm text-zinc-700 dark:text-zinc-300"
+    >
+      {note && <p className="text-rose-700 dark:text-rose-400">{note}</p>}
+      {left.length > 0 && (
+        <p className="font-medium text-amber-700 dark:text-amber-400">
+          {t.forcingMissed(list(left))}
+        </p>
+      )}
+      {found.length > 0 ? (
+        <p>
+          {t.forcingFound(
+            list(found.flatMap((k) => moves.find((m) => forcingKey(m.from, m.to) === k) ?? [])),
+          )}
+        </p>
+      ) : (
+        !missed && <p>{t.forcingStart}</p>
+      )}
     </div>
   )
 }

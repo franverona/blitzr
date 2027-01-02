@@ -8,8 +8,8 @@ paths:
 
 # Board vision
 
-`/vision` (`components/VisionTrainer.tsx`, pure logic in `lib/vision.ts`): seven modes × two answers
-(color and attacks modes have one) × time trial or streak, each finished run a `vision_runs` row (`saveVisionRun()`).
+`/vision` (`components/VisionTrainer.tsx`, pure logic in `lib/vision.ts`): eight modes × two answers
+(color, attacks and forcing modes have one) × time trial or streak, each finished run a `vision_runs` row (`saveVisionRun()`).
 
 - **A run stopped early isn't saved** (a streak ends only on a miss), so a saved time trial's
   `durationMs` is exactly its length: that's how stats and bests keep 30 s, 1 min and 3 min apart
@@ -35,7 +35,7 @@ paths:
   one color: a cap would give the next answer away.
 - **Weak mode** (`lib/visionWeak.ts`) is square mode with weighted prompts: a mode of its own, so its
   easier-or-harder runs keep their own bests, stats and heatmap. 7 prompts in 10 come from up to ten
-  weak squares of the same answer and side (every mode's square misses but color's; attacks runs are left out too), the rest from
+  weak squares of the same answer and side (every mode's square misses but color's; attacks and forcing runs are left out too), the rest from
   any other square. Hits aren't stored per square, so a miss halves in weight every 100 prompts
   answered since with that answer and side, and is dropped below 1/4. A square counts once per run:
   weak runs ask it more, which mustn't make it weaker. Under 4 weak squares on a side the run shows,
@@ -50,6 +50,16 @@ paths:
   king). The rule is chess.js `attackers()`: the first piece in the way counts, either color. All
   the other pieces are the opponent's, so whether a defended piece is "attacked" never comes up. A
   miss is about a piece's reach, not a square, so it saves none and has no heatmap.
+- **Forcing mode** ("Checks and captures", `lib/visionForcing.ts`): attacks mode's flow over every
+  legal check and capture in a position from the user's games. Answers are moves (piece, then
+  destination), not squares, since two pieces can capture on the same one; they're drawn as arrows,
+  the SAN listed beside the board. Click only, no dragging, as the moves aren't played. Selecting a
+  piece shows no legal-move dots, which would give captures away; any other move, illegal ones
+  included, is a miss and says why. A promotion is one answer, in the set if any piece checks.
+  En passant needs `captured` (chess.js's `isCapture()` leaves it out) and the last move on the
+  board. `getForcingPrompts()` sends 20 positions of 1 to `MAX_FORCING_MOVES` answers, each from
+  another game the user played as the chosen side; the clock stops while more load. It saves no
+  missed squares.
 - Today shows `visionSummary()` (days since the last run, the most-played category's best). Runs
   don't count toward Today's streak: it sits on the Drill card and means days with a drill review.
 - **Misses:** each miss's asked-for square (the piece's target) and the side the board was seen
