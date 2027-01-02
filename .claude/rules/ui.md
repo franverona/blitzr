@@ -3,6 +3,7 @@ paths:
   - components/**
   - app/**/*.tsx
   - app/globals.css
+  - lib/settings*.ts
   - lib/sidebar.ts
   - lib/theme.ts
 ---

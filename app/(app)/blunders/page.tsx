@@ -26,7 +26,7 @@ export default async function BlundersPage({
   // Only sections that render: BlunderStats shows none of its own without a blunder.
   const hasBlunders = stats.analyzedGames > 0 && stats.totalBlunders > 0
   const jumps = [
-    ...(stats.trend.length > 0 ? [{ id: 'trend', label: s.accuracyTrend.title }] : []),
+    ...(stats.trend.length > 0 ? [{ id: 'trend', label: s.accuracyTrend.jump }] : []),
     ...(stats.analyzedGames > 0 ? [{ id: 'thrown', label: s.thrownWins.title }] : []),
     ...(hasBlunders
       ? [

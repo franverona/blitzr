@@ -200,7 +200,7 @@ jobs:
         run: |
           pnpm backup
           node -e "
-            const [file] = require('fs').readdirSync('data/backups').filter((f) => f.startsWith('blitzr-'))
+            const [file] = require('fs').readdirSync('data/backups').filter((f) => f.startsWith('local-'))
             const db = new (require('better-sqlite3'))('data/backups/' + file, { readonly: true })
             if (!db.prepare(\"SELECT 1 FROM games WHERE id = 'smoke'\").get()) process.exit(1)
           "
@@ -293,7 +293,7 @@ jobs:
           "
           pnpm backup
           node -e "
-            const [file] = require('fs').readdirSync('data/backups').filter((f) => f.startsWith('blitzr-'))
+            const [file] = require('fs').readdirSync('data/backups').filter((f) => f.startsWith('hosted-'))
             const db = new (require('better-sqlite3'))('data/backups/' + file, { readonly: true })
             if (!db.prepare(\"SELECT 1 FROM backup_smoke WHERE v = 'smoke'\").get()) process.exit(1)
           "
