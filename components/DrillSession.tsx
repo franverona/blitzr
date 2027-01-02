@@ -8,7 +8,7 @@ import { BoardCoordinates } from './BoardCoordinates'
 import { DRAG_STYLES } from './boardTouch'
 import { DrillFilters } from './DrillFilters'
 import { submitDrillAnswer, undoDrillAnswer } from '@/app/actions'
-import { isNearBestMove, keepsForcedMate } from '@/lib/drill'
+import { isNearBestMove, keepsForcedMate, RECALL_DAYS, RECALL_MIN_ANSWERS } from '@/lib/drill'
 import { explainLine } from '@/lib/lineExplanation'
 import { getStrings } from '@/lib/i18n/strings'
 import { legalDestinations, moveBetween } from '@/lib/legalMoves'
@@ -17,7 +17,13 @@ import { StockfishEngine } from '@/lib/stockfish/client'
 import { terminalEval } from '@/lib/stockfish/analyze'
 import { describeBetterMove, describeBlunderReason, detectBlunderReason } from '@/lib/tactics'
 import { REVEAL_ARROW_COLOR } from '@/lib/theme'
-import type { BlunderReason, DrillPrompt, DrillSourceType, DrillUndo } from '@/lib/types'
+import type {
+  BlunderReason,
+  DrillPrompt,
+  DrillRecall,
+  DrillSourceType,
+  DrillUndo,
+} from '@/lib/types'
 import { useSettings, useMoveSound } from './SettingsProvider'
 import { LegalMoveSquare } from './LegalMoveSquare'
 import { Badge } from './Badge'
@@ -189,6 +195,7 @@ function DrillDeck({
   avatars,
   totalCards,
   dueCount,
+  recall = [],
   filtered,
   sourceType,
   opening,
@@ -204,6 +211,7 @@ function DrillDeck({
   totalCards: number
   /** Due cards matching the filter, before the session cap. */
   dueCount: number
+  recall?: DrillRecall[]
   filtered: boolean
   sourceType?: DrillSourceType
   opening?: string
@@ -391,6 +399,7 @@ function DrillDeck({
               ? s.drill.nothingToDrillYet
               : s.drill.noCardsDue(filtered, sessionTotalCards)}
         </p>
+        <RecallStats recall={recall} />
       </div>
     )
   }
@@ -416,6 +425,7 @@ function DrillDeck({
             </a>
           )}
         </div>
+        <RecallStats recall={recall} />
       </div>
     )
   }
@@ -830,8 +840,43 @@ function DrillDeck({
             )}
           </p>
         </div>
+        <RecallStats recall={recall} />
       </div>
     </div>
+  )
+}
+
+/** Nothing until a type has enough answers. */
+function RecallStats({ recall }: { recall: DrillRecall[] }) {
+  if (recall.length === 0) return null
+  const s = getStrings()
+  const labels: Record<DrillSourceType, string> = {
+    deviation: s.drillFilters.deviations,
+    blunder: s.drillFilters.blunders,
+    punish: s.drillFilters.punishes,
+    mate: s.drillFilters.mates,
+  }
+  return (
+    <section className="flex flex-col gap-1.5 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+      <SectionLabel>
+        <Tooltip text={s.drill.recallTooltip(RECALL_MIN_ANSWERS)}>
+          {s.drill.recall(RECALL_DAYS)}
+        </Tooltip>
+      </SectionLabel>
+      <dl className="flex flex-col gap-0.5 text-sm">
+        {recall.map(({ sourceType, correct, total }) => (
+          <div key={sourceType} className="flex justify-between gap-3">
+            <dt className="text-zinc-600 dark:text-zinc-400">{labels[sourceType]}</dt>
+            <dd className="tabular-nums">
+              <span className="font-medium">{Math.round((correct / total) * 100)}%</span>{' '}
+              <span className="text-zinc-600 dark:text-zinc-400">
+                {s.drill.recallCount(correct, total)}
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   )
 }
 

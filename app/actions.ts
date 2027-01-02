@@ -8,6 +8,7 @@ import { revalidatePath } from 'next/cache'
 import { cache } from 'react'
 import { buildAccuracyTrend, recentAccuracy } from '@/lib/accuracyTrend'
 import { buildBlunderStats, type BlunderFactsMemo } from '@/lib/blunders'
+import { buildCastlingStats } from '@/lib/castling'
 import { ChesscomApiError } from '@/lib/chesscom/client'
 import { isValidSetting, type SettingKey } from '@/lib/settings'
 import { getSettings, SETTING_PREFIX } from '@/lib/settingsServer'
@@ -45,10 +46,12 @@ import { getStrings } from '@/lib/i18n/strings'
 import type { ListGamesParams, OnboardingAccountChange } from '@/lib/db/sqlite/repository'
 import {
   buildDrillPrompt,
+  drillRecall,
   buildRetryPrompts,
   dueDrillCards,
   findDeviationCandidates,
   reconcileDrillDeck,
+  recallSince,
   scheduleReview,
   selectSessionCards,
 } from '@/lib/drill'
@@ -168,6 +171,7 @@ import type {
   ArchiveSyncStatus,
   BlunderStats,
   DrillPrompt,
+  DrillRecall,
   DrillSourceType,
   DrillUndo,
   Game,
@@ -299,11 +303,15 @@ export async function getGame(id: string): Promise<Game | undefined> {
 }
 
 export async function listOpenings(): Promise<OpeningFamily[]> {
-  const [games, accuracyByGameId] = await Promise.all([
+  const [games, accuracyByGameId, summaries] = await Promise.all([
     cachedStandardStartGames(),
     getGameAccuracyById(),
+    cachedAnalysisSummaries(),
   ])
-  return buildOpeningFamilies(games, accuracyByGameId)
+  const openingEvalByGameId: Record<string, number> = {}
+  for (const { gameId, openingEvalCp } of summaries.values())
+    if (openingEvalCp !== null) openingEvalByGameId[gameId] = openingEvalCp
+  return buildOpeningFamilies(games, accuracyByGameId, openingEvalByGameId)
 }
 
 export async function getLessonGameStats(moves: string[]): Promise<LessonGameStats> {
@@ -388,6 +396,7 @@ export async function getBlunderStats(filters?: {
     ...buildBlunderStats(games, analysesByGameId, undefined, familyLabels, blunderFactsMemo),
     trend: buildAccuracyTrend(games, accuracyById),
     thrownWins: findThrownWins(games, analysesByGameId),
+    castling: buildCastlingStats(games),
   }
 }
 
@@ -1328,6 +1337,8 @@ export async function getDrillDeck(filters?: {
   avatars: Promise<Record<string, string | null>>
   totalCards: number
   dueCount: number
+  /** Whatever the filters. */
+  recall: DrillRecall[]
 }> {
   const { liveCards, gamesById, repertoireByColor, now } = await reconcileDrillCards()
 
@@ -1340,7 +1351,10 @@ export async function getDrillDeck(filters?: {
   const filteredDue = dueDrillCards(liveCards, now, filters, openingOf)
   const { drillSessionSize: sessionSize } = await getSettings()
   const sessionCards = selectSessionCards(filteredDue, sessionSize)
-  const analysesByGameId = await analysesByGameIdOf(sessionCards.map((c) => c.gameId))
+  const [analysesByGameId, reviews] = await Promise.all([
+    analysesByGameIdOf(sessionCards.map((c) => c.gameId)),
+    getRepository().listDrillReviews(recallSince(now)),
+  ])
 
   const prompts = sessionCards
     .map((card) => {
@@ -1368,6 +1382,7 @@ export async function getDrillDeck(filters?: {
     avatars,
     totalCards: liveCards.length,
     dueCount: filteredDue.length,
+    recall: drillRecall(reviews, now),
   }
 }
 
@@ -1426,20 +1441,25 @@ export async function submitDrillAnswer(
   if (!current) return null
   const now = new Date()
   const next = scheduleReview(current, correct, now)
-  await repo.upsertDrillCard({ ...current, ...next })
-  await repo.recordDrillReviewDay(localDay(now))
+  const reviewId = await repo.recordDrillAnswer(current, next, {
+    day: localDay(now),
+    previousDay: current.lastReviewedAt && localDay(new Date(current.lastReviewedAt)),
+    correct,
+  })
+  if (reviewId === null) return null
   revalidatePath('/drill')
   revalidatePath('/today')
   const { dueAt, intervalDays, easeFactor, repetitions, lastReviewedAt } = current
   return {
     previous: { dueAt, intervalDays, easeFactor, repetitions, lastReviewedAt },
     reviewedAt: next.lastReviewedAt!,
+    reviewId,
   }
 }
 
 /**
- * Puts a card's schedule back as it was before `submitDrillAnswer()`, for a misclick. Only while
- * that answer is still the card's latest review; the streak keeps the day.
+ * Puts a card's schedule back as it was before `submitDrillAnswer()`, for a misclick, and drops its
+ * review. Only while that answer is still the card's latest review; the streak keeps the day.
  */
 export async function undoDrillAnswer(
   gameId: string,
@@ -1452,18 +1472,8 @@ export async function undoDrillAnswer(
     return { ok: false, error }
   }
   try {
-    const repo = getRepository()
-    const current = await repo.getDrillCard(gameId, sourceType, ply)
-    if (!current || current.lastReviewedAt !== undo.reviewedAt) return { ok: false, error }
-    const { dueAt, intervalDays, easeFactor, repetitions, lastReviewedAt } = undo.previous
-    await repo.upsertDrillCard({
-      ...current,
-      dueAt,
-      intervalDays,
-      easeFactor,
-      repetitions,
-      lastReviewedAt,
-    })
+    const undone = await getRepository().undoDrillAnswer({ gameId, sourceType, ply }, undo)
+    if (!undone) return { ok: false, error }
   } catch (err) {
     console.error(err)
     return { ok: false, error }

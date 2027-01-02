@@ -17,7 +17,10 @@ import type {
   ArchiveSyncStatus,
   GameDataCounts,
   DrillCard,
+  DrillReview,
+  DrillSchedule,
   DrillSourceType,
+  DrillUndo,
   Game,
   GameAnalysis,
   LessonProgress,
@@ -296,6 +299,25 @@ function rowToDrillCard(row: DrillCardsTable): DrillCard {
   }
 }
 
+function updateDrillSchedule(
+  db: Kysely<DbSchema>,
+  card: Pick<DrillCard, 'gameId' | 'sourceType' | 'ply'>,
+  schedule: DrillSchedule,
+) {
+  return db
+    .updateTable('drill_cards')
+    .set({
+      due_at: schedule.dueAt,
+      interval_days: schedule.intervalDays,
+      ease_factor: schedule.easeFactor,
+      repetitions: schedule.repetitions,
+      last_reviewed_at: schedule.lastReviewedAt,
+    })
+    .where('game_id', '=', card.gameId)
+    .where('source_type', '=', card.sourceType)
+    .where('ply', '=', card.ply)
+}
+
 function drillCardToRow(card: DrillCard): DrillCardsTable {
   return {
     game_id: card.gameId,
@@ -326,6 +348,7 @@ function rowToAnalysisSummary(row: AnalysisSummariesTable): AnalysisSummary {
     mistakes: row.mistakes,
     blunders: row.blunders,
     drillPlies: JSON.parse(row.drill_plies) as AnalysisSummary['drillPlies'],
+    openingEvalCp: row.opening_eval_cp,
   }
 }
 
@@ -340,6 +363,7 @@ function analysisSummaryToRow(summary: AnalysisSummary): AnalysisSummariesTable 
     mistakes: summary.mistakes,
     blunders: summary.blunders,
     drill_plies: JSON.stringify(summary.drillPlies),
+    opening_eval_cp: summary.openingEvalCp,
   }
 }
 
@@ -877,6 +901,7 @@ export class SqliteGameRepository {
             mistakes: eb.ref('excluded.mistakes'),
             blunders: eb.ref('excluded.blunders'),
             drill_plies: eb.ref('excluded.drill_plies'),
+            opening_eval_cp: eb.ref('excluded.opening_eval_cp'),
           })),
         )
         .execute()
@@ -993,13 +1018,67 @@ export class SqliteGameRepository {
     return rows.map((r) => r.day)
   }
 
-  async recordDrillReviewDay(day: string): Promise<void> {
+  /** Saves a graded card with its review and streak day. Returns the review's id, or null (nothing
+   *  written) when the card is gone. */
+  async recordDrillAnswer(
+    card: Pick<DrillCard, 'gameId' | 'sourceType' | 'ply'>,
+    next: DrillSchedule,
+    review: Pick<DrillReview, 'day' | 'previousDay' | 'correct'>,
+  ): Promise<number | null> {
     const db = await this.ready()
-    await db
-      .insertInto('drill_review_days')
-      .values({ day })
-      .onConflict((oc) => oc.column('day').doNothing())
+    return db.transaction().execute(async (trx) => {
+      const updated = await updateDrillSchedule(trx, card, next).executeTakeFirst()
+      if (Number(updated.numUpdatedRows) === 0) return null
+      await trx
+        .insertInto('drill_review_days')
+        .values({ day: review.day })
+        .onConflict((oc) => oc.column('day').doNothing())
+        .execute()
+      const { id } = await trx
+        .insertInto('drill_reviews')
+        .values({
+          day: review.day,
+          previous_day: review.previousDay,
+          source_type: card.sourceType,
+          correct: review.correct ? 1 : 0,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+      return id
+    })
+  }
+
+  /** Reverts `recordDrillAnswer()` but for the streak day. False, and nothing changes, unless that
+   *  answer is still the card's latest. */
+  async undoDrillAnswer(
+    card: Pick<DrillCard, 'gameId' | 'sourceType' | 'ply'>,
+    undo: DrillUndo,
+  ): Promise<boolean> {
+    const db = await this.ready()
+    return db.transaction().execute(async (trx) => {
+      const updated = await updateDrillSchedule(trx, card, undo.previous)
+        .where('last_reviewed_at', '=', undo.reviewedAt)
+        .executeTakeFirst()
+      if (Number(updated.numUpdatedRows) === 0) return false
+      await trx.deleteFrom('drill_reviews').where('id', '=', undo.reviewId).execute()
+      return true
+    })
+  }
+
+  /** Graded answers from local day `since` on. */
+  async listDrillReviews(since: string): Promise<DrillReview[]> {
+    const db = await this.ready()
+    const rows = await db
+      .selectFrom('drill_reviews')
+      .select(['day', 'previous_day', 'source_type', 'correct'])
+      .where('day', '>=', since)
       .execute()
+    return rows.map((r) => ({
+      day: r.day,
+      previousDay: r.previous_day,
+      sourceType: r.source_type as DrillSourceType,
+      correct: r.correct === 1,
+    }))
   }
 
   /** Oldest solve first. */

@@ -89,6 +89,9 @@ export interface OpeningStats {
   /** Games with an accuracy (analyzed), and their mean own-side accuracy; null with none. */
   analyzedGames: number
   avgAccuracy: number | null
+  /** Analyzed games with an `openingEvalCp()`, and its mean; null with none. */
+  openingEvalGames: number
+  avgOpeningEvalCp: number | null
 }
 
 export interface OpeningLine extends OpeningStats {
@@ -316,10 +319,26 @@ export type DrillSchedule = Pick<
   'dueAt' | 'intervalDays' | 'easeFactor' | 'repetitions' | 'lastReviewedAt'
 >
 
-/** What `undoDrillAnswer()` needs: the schedule before the answer, and when the answer was saved. */
+/** What `undoDrillAnswer()` needs: the schedule before the answer, when the answer was saved and
+ *  its `drill_reviews` row. */
 export interface DrillUndo {
   previous: DrillSchedule
   reviewedAt: string
+  reviewId: number
+}
+
+/** One graded answer. Days are local "YYYY-MM-DD"; `previousDay` is null on a card's first. */
+export interface DrillReview {
+  day: string
+  previousDay: string | null
+  sourceType: DrillSourceType
+  correct: boolean
+}
+
+export interface DrillRecall {
+  sourceType: DrillSourceType
+  correct: number
+  total: number
 }
 
 export interface BlunderGroupStat {
@@ -404,6 +423,16 @@ export interface BlunderStats {
   trend: AccuracyTrendPoint[]
   /** `findThrownWins()`: drawn or lost after reaching a winning position, newest first. */
   thrownWins: ThrownWin[]
+  /** `buildCastlingStats()`: over every game in scope, analyzed or not. */
+  castling: CastlingGroup[]
+}
+
+export type CastlingBucket = 'early' | 'later' | 'never'
+
+export interface CastlingGroup {
+  key: 'other' | 'coach'
+  /** `score`: a win 1, a draw ½, over `games`; null with too few. */
+  buckets: { key: CastlingBucket; games: number; score: number | null }[]
 }
 
 export interface ThrownWin {

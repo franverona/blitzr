@@ -157,25 +157,32 @@ describe('isValidDrillUndo', () => {
     lastReviewedAt: '2026-10-14T09:00:00.000Z',
   }
   const reviewedAt = '2026-10-23T09:00:00.000Z'
+  const reviewId = 3
 
   it('accepts the schedule submitDrillAnswer() returned, including a never-reviewed card', () => {
-    expect(isValidDrillUndo({ previous, reviewedAt })).toBe(true)
-    expect(isValidDrillUndo({ previous: { ...previous, lastReviewedAt: null }, reviewedAt })).toBe(
-      true,
-    )
+    expect(isValidDrillUndo({ previous, reviewedAt, reviewId })).toBe(true)
+    expect(
+      isValidDrillUndo({ previous: { ...previous, lastReviewedAt: null }, reviewedAt, reviewId }),
+    ).toBe(true)
   })
 
   it('rejects malformed schedules', () => {
     expect(isValidDrillUndo(null)).toBe(false)
-    expect(isValidDrillUndo({ previous, reviewedAt: 'soon' })).toBe(false)
-    expect(isValidDrillUndo({ previous: { ...previous, dueAt: 'later' }, reviewedAt })).toBe(false)
-    expect(isValidDrillUndo({ previous: { ...previous, intervalDays: -1 }, reviewedAt })).toBe(
-      false,
-    )
-    expect(isValidDrillUndo({ previous: { ...previous, repetitions: 1.5 }, reviewedAt })).toBe(
-      false,
-    )
-    expect(isValidDrillUndo({ previous: { ...previous, easeFactor: NaN }, reviewedAt })).toBe(false)
+    expect(isValidDrillUndo({ previous, reviewedAt })).toBe(false)
+    expect(isValidDrillUndo({ previous, reviewedAt, reviewId: '3' })).toBe(false)
+    expect(isValidDrillUndo({ previous, reviewedAt: 'soon', reviewId })).toBe(false)
+    expect(
+      isValidDrillUndo({ previous: { ...previous, dueAt: 'later' }, reviewedAt, reviewId }),
+    ).toBe(false)
+    expect(
+      isValidDrillUndo({ previous: { ...previous, intervalDays: -1 }, reviewedAt, reviewId }),
+    ).toBe(false)
+    expect(
+      isValidDrillUndo({ previous: { ...previous, repetitions: 1.5 }, reviewedAt, reviewId }),
+    ).toBe(false)
+    expect(
+      isValidDrillUndo({ previous: { ...previous, easeFactor: NaN }, reviewedAt, reviewId }),
+    ).toBe(false)
   })
 })
 

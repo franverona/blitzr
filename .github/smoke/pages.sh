@@ -53,14 +53,17 @@ check /games/smoke-practice 'practice vs the bot'
 check '/blunders?range=all' smoke-black
 check '/blunders?range=all' 'By time left'
 check '/blunders?range=all' 'href="/games/smoke-thrown/play?ply=2"'
+check '/blunders?range=all' 'By move 10'
 check_absent /blunders 'By time left'
 # No ?elo=, as the thrown-win link goes: the level comes from the game's rating.
 check '/games/smoke-thrown/play?ply=2' 'value="1800" selected=""'
 check '/repertoire?mode=quiz' 'Line 1 of 1, from memory'
 check /drill smoke-black
+check /drill '\"correct\":9,\"total\":12'
 check '/drill?game=smoke' 'Retry your mistakes'
 check '/drill?game=smoke-practice' 'Only your own games can be retried'
 check /today '% accuracy'
+check /openings '+1.3'
 check /learn/sicilian-defense 'Sicilian Defense'
 check /learn/king-and-rook-vs-king 'King and Rook vs. King'
 check /learn/king-and-rook-vs-king smoke-endgame-opponent

@@ -1,6 +1,7 @@
 import { getBlunderStats } from '@/app/actions'
 import { AccuracyTrendChart } from '@/components/AccuracyTrendChart'
 import { BlunderStats } from '@/components/BlunderStats'
+import { CastlingHabits } from '@/components/CastlingHabits'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
 import { DateRangePendingProvider } from '@/components/DateRangePending'
 import { EvalHelp } from '@/components/EvalHelp'
@@ -28,6 +29,7 @@ export default async function BlundersPage({
   const jumps = [
     ...(stats.trend.length > 0 ? [{ id: 'trend', label: s.accuracyTrend.jump }] : []),
     ...(stats.analyzedGames > 0 ? [{ id: 'thrown', label: s.thrownWins.title }] : []),
+    ...(stats.castling.length > 0 ? [{ id: 'castling', label: s.castling.title }] : []),
     ...(hasBlunders
       ? [
           { id: 'by-opening', label: s.blunderStats.byOpening },
@@ -70,6 +72,9 @@ export default async function BlundersPage({
 
         {/* Also outside: a game can be thrown without a blunder (on time, say). */}
         <ThrownWins wins={stats.thrownWins} analyzedGames={stats.analyzedGames} />
+
+        {/* Also outside: it needs no analysis. */}
+        <CastlingHabits groups={stats.castling} />
 
         <BlunderStats stats={stats} />
       </div>

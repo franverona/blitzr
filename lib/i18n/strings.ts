@@ -384,11 +384,15 @@ const en = {
       asWhite: 'As White',
       asBlack: 'As Black',
       accuracy: 'Accuracy',
+      openingEval: 'After move 12',
     },
     gameCount: (n: number) => `${n} game${n === 1 ? '' : 's'}`,
     accuracyHelp: 'What is accuracy?',
     accuracyTooltip:
       "Your average accuracy in the analyzed games of this opening (how many in brackets). Unlike the results, it doesn't depend on how strong your opponents were.",
+    openingEvalHelp: 'What is "After move 12"?',
+    openingEvalTooltip:
+      "How you stand on average once the opening is over, in pawns: the engine's evaluation after move 12 (of both sides), in the analyzed games that got that far (how many in brackets). +1.0 means you're about a pawn better, -1.0 a pawn worse. A bad number here means the opening itself needs work, rather than what you play later. Very large advantages and forced mates count as 7 pawns.",
   },
   blunderStats: {
     emptyNoAnalyzed:
@@ -435,6 +439,20 @@ const en = {
       move ? `${evaluation} after ${move}` : `${evaluation} from the start`,
     playOut: 'Play it out against the bot',
     result: { draw: 'Drawn', loss: 'Lost' },
+  },
+  castling: {
+    title: 'Castling habits',
+    tooltip: (min: number) =>
+      `Your score (a win 1, a draw ½) by when you castled, which tucks the king away and brings a rook out. Games in brackets; a score needs ${min}. Games against the coach are kept apart.`,
+    help: (moves: number) =>
+      `Every game where you made at least ${moves} moves, analyzed or not. A habit to look at, not proof: a hard opening can also keep you from castling.`,
+    groups: { other: 'Other games', coach: 'Against the coach' },
+    buckets: {
+      early: (move: number) => `By move ${move}`,
+      later: () => 'Later',
+      never: () => 'Never',
+    },
+    tooFew: 'Too few',
   },
   evalHelp: {
     summary: 'How to read this',
@@ -865,6 +883,10 @@ const en = {
     undo: 'Undo',
     undoFailed: "Couldn't undo that answer.",
     autoAdvance: 'Go to the next card after a correct answer',
+    recall: (days: number) => `Recall, last ${days} days`,
+    recallTooltip: (min: number) =>
+      `How often you got a card right, without help, when it came back on a later day. First answers and same-day repeats don't count. Each card type appears once it has ${min} answers.`,
+    recallCount: (correct: number, total: number) => `(${correct} of ${total})`,
     saveFailed: (n: number) =>
       n === 1
         ? "Couldn't save an answer, so its card keeps its old schedule."
@@ -1891,11 +1913,15 @@ const es: Strings = {
       asWhite: 'Con blancas',
       asBlack: 'Con negras',
       accuracy: 'Precisión',
+      openingEval: 'Tras la jugada 12',
     },
     gameCount: (n: number) => `${n} partida${n === 1 ? '' : 's'}`,
     accuracyHelp: '¿Qué es la precisión?',
     accuracyTooltip:
       'Tu precisión media en las partidas analizadas de esta apertura (cuántas, entre paréntesis). A diferencia de los resultados, no depende de lo fuertes que fueran tus rivales.',
+    openingEvalHelp: '¿Qué es «Tras la jugada 12»?',
+    openingEvalTooltip:
+      'Cómo quedas de media al acabar la apertura, en peones: la evaluación del motor tras la jugada 12 (de ambos bandos), en las partidas analizadas que llegaron hasta ahí (cuántas, entre paréntesis). +1.0 significa que estás mejor por más o menos un peón; -1.0, peor por un peón. Un mal número aquí indica que hay que trabajar la propia apertura, no lo que juegas después. Las ventajas muy grandes y los mates forzados cuentan como 7 peones.',
   },
   blunderStats: {
     emptyNoAnalyzed:
@@ -1948,6 +1974,20 @@ const es: Strings = {
       move ? `${evaluation} tras ${move}` : `${evaluation} desde el inicio`,
     playOut: 'Juégala contra el bot',
     result: { draw: 'Tablas', loss: 'Derrota' },
+  },
+  castling: {
+    title: 'Cuándo enrocas',
+    tooltip: (min: number) =>
+      `Tus puntos (victoria 1, tablas ½) según cuándo enrocaste, que pone al rey a salvo y activa una torre. Partidas entre paréntesis; hacen falta ${min} para dar un porcentaje. Las partidas contra el entrenador van aparte.`,
+    help: (moves: number) =>
+      `Todas las partidas en las que hiciste al menos ${moves} jugadas, analizadas o no. Es un hábito que revisar, no una prueba: una apertura difícil también puede impedirte enrocar.`,
+    groups: { other: 'Otras partidas', coach: 'Contra el entrenador' },
+    buckets: {
+      early: (move: number) => `Hasta la jugada ${move}`,
+      later: () => 'Más tarde',
+      never: () => 'Nunca',
+    },
+    tooFew: 'Muy pocas',
   },
   evalHelp: {
     summary: 'Cómo interpretar esto',
@@ -2386,6 +2426,10 @@ const es: Strings = {
     undo: 'Deshacer',
     undoFailed: 'No se pudo deshacer la respuesta.',
     autoAdvance: 'Pasar a la siguiente tarjeta tras acertar',
+    recall: (days: number) => `Retención, últimos ${days} días`,
+    recallTooltip: (min: number) =>
+      `Con qué frecuencia aciertas una tarjeta, sin ayuda, cuando vuelve otro día. No cuentan la primera respuesta ni las repeticiones del mismo día. Cada tipo de tarjeta aparece cuando suma ${min} respuestas.`,
+    recallCount: (correct: number, total: number) => `(${correct} de ${total})`,
     saveFailed: (n: number) =>
       n === 1
         ? 'No se pudo guardar una respuesta, así que su tarjeta mantiene su programación anterior.'

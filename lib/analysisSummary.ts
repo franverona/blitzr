@@ -1,3 +1,4 @@
+import { EVAL_BANDS_CP, evalForSide } from './analysis'
 import {
   findBlunderCandidates,
   findMissedMateCandidates,
@@ -5,11 +6,15 @@ import {
   type DrillCandidate,
 } from './drill'
 import { summarizeMoveQuality } from './moveQuality'
-import type { Game, GameAccuracy, GameAnalysis, MyColor } from './types'
+import { startsFromStandardPosition } from './positions'
+import type { Game, GameAccuracy, GameAnalysis, MyColor, PositionEval } from './types'
 
-/** Bump when `summarizeMoveQuality()` or a drill candidate finder changes what it returns, so
- *  every stored summary is recomputed. */
-export const ANALYSIS_SUMMARY_VERSION = 1
+/** Bump when `summarizeMoveQuality()`, `openingEvalCp()` or a drill candidate finder changes what
+ *  it returns, so every stored summary is recomputed. */
+export const ANALYSIS_SUMMARY_VERSION = 2
+
+/** Both sides have played 12 moves. */
+const OPENING_END_PLY = 24
 
 /** What the lists need from one analysis, stored so they never download every `evals`. */
 export interface AnalysisSummary {
@@ -22,8 +27,26 @@ export interface AnalysisSummary {
   accuracy: number | null
   mistakes: number
   blunders: number
+  /** `openingEvalCp()`. */
+  openingEvalCp: number | null
   /** Own-side drill candidates' plies, as the `lib/drill.ts` finders return them. */
   drillPlies: { blunder: number[]; punish: number[]; mate: number[] }
+}
+
+/**
+ * Centipawns after move 12 from the user's side, or null if the game didn't get there or didn't
+ * start from the standard position. A mate or a completely winning score counts as the same cap,
+ * so one game can't swamp an opening's average.
+ */
+export function openingEvalCp(game: Game, evals: PositionEval[]): number | null {
+  // evals[0] is the starting position, so evals[n] is the one after ply n.
+  const after = evals[OPENING_END_PLY]
+  if (!after || (game.movesSan?.length ?? 0) < OPENING_END_PLY) return null
+  if (!startsFromStandardPosition(game)) return null
+  const { cp, mate } = evalForSide(after, game.myColor)
+  const cap = EVAL_BANDS_CP.crushing
+  if (mate !== null) return mate > 0 ? cap : -cap
+  return cp === null ? null : Math.max(-cap, Math.min(cap, cp))
 }
 
 export function summarizeAnalysis(game: Game, analysis: GameAnalysis): AnalysisSummary {
@@ -41,6 +64,7 @@ export function summarizeAnalysis(game: Game, analysis: GameAnalysis): AnalysisS
     accuracy: mine.accuracy,
     mistakes: mine.counts.mistake,
     blunders: mine.counts.blunder,
+    openingEvalCp: openingEvalCp(game, analysis.evals),
     drillPlies: {
       blunder: plies(findBlunderCandidates([game], byId)),
       punish: plies(findPunishCandidates([game], byId)),

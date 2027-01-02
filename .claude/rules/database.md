@@ -45,14 +45,18 @@ paths:
   `blitzr-<time>.db`: they can't be told apart, so nothing prunes them.
 - **Stored per-game facts (#568):** hosted, reading every `game_analysis.evals` from Turso made
   each list slow, and Vercel restarts servers often, so in-memory memos start empty. So
-  `analysis_summaries` (`lib/analysisSummary.ts`: own accuracy, mistakes, blunders and drill
-  candidate plies per analysis) and `game_material` (`piecesReached()`) are tables, filled lazily
-  on read in `app/actions.ts` (`cachedAnalysisSummaries()`, `withEndgameGamesMemo()`), never by a
+  `analysis_summaries` (`lib/analysisSummary.ts`: own accuracy, mistakes, blunders, drill
+  candidate plies and eval after move 12 per analysis) and `game_material` (`piecesReached()`) are
+  tables, filled lazily on read in `app/actions.ts` (`cachedAnalysisSummaries()`, `withEndgameGamesMemo()`), never by a
   write path, and stored per chunk of 100, so a fill cut short by a timeout keeps its work. A summary is used only while its `analyzedAt`, move count, color and version match;
   a stale one is recomputed from just its analysis. **Bump `ANALYSIS_SUMMARY_VERSION` or
   `PIECES_REACHED_VERSION`** when what they store changes meaning. Lists read summaries; only the
   evals a page shows are fetched (`getGameAnalyses(ids)`): the drill session's cards, Today's week
   and last game, a `/blunders` range. `/symbols` and all-time `/blunders` still read them all.
+- **`drill_reviews`** has one row per graded drill answer, for `/drill`'s recall. It stores days and
+  the card type, never the game or card, so the history survives a re-analysis, an account change
+  and a pasted-game removal, like the streak's `drill_review_days`. `recordDrillAnswer()` writes it
+  in the schedule's transaction; `undoDrillAnswer()` deletes it by id.
 - **Search folds:** the games list's `?q=` searches `white_folded`, `black_folded` and
   `note_folded`, copies the repository folds (`foldForSearch()`) whenever it writes their source
   column, since SQLite's `lower()` is ASCII-only and a remote libSQL connection can't call our JS.
