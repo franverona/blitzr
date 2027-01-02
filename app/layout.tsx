@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
-import { cookies, headers } from 'next/headers'
-import { SESSION_COOKIE } from '@/lib/auth'
 import { getLocale } from '@/lib/i18n/locale'
 import { getStrings } from '@/lib/i18n/strings'
-import { isLoopbackHost } from '@/lib/localHost'
+import { hasAccess } from '@/lib/session'
 import { parseSettings } from '@/lib/settings'
 import { getSettings } from '@/lib/settingsServer'
 import { getBoardColorPreset, THEME_BACKGROUND } from '@/lib/theme'
@@ -34,9 +32,7 @@ export const metadata: Metadata = {
 
 // Signed out, this is the public /login, which must not reach the database.
 async function pageSettings() {
-  const signedOut =
-    !isLoopbackHost((await headers()).get('host')) && !(await cookies()).has(SESSION_COOKIE)
-  return signedOut ? parseSettings({}) : getSettings()
+  return (await hasAccess()) ? getSettings() : parseSettings({})
 }
 
 export async function generateViewport(): Promise<Viewport> {

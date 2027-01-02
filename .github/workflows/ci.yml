@@ -149,6 +149,10 @@ jobs:
           # The engine is public, so post-deploy can check the live site serves it; GET only.
           expect '200 ' "$u/stockfish/stockfish-19-lite-single.wasm"
           expect '401 ' -X POST -H 'Next-Action: x' "$u/stockfish/stockfish-19-lite-single.wasm"
+          # A missing file renders the app's 404, which must not show the app shell signed out.
+          expect '303 /login' "$u/stockfish/missing"
+          expect '307 /login' "$u/_next/static/missing"
+          expect '307 /login' -b '__Host-blitzr-session=x' "$u/_next/static/missing"
           # Browsers fetch the manifest and its icons without cookies.
           for path in manifest.webmanifest apple-icon.png icon-192.png icon-512.png icon-maskable-512.png; do
             expect '200 ' "$u/$path"
