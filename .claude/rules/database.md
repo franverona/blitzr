@@ -38,15 +38,16 @@ paths:
   read-only token from `.env.backup`, never `.env.local` (README, Backups).
 - **Backups are pruned** per kind by `pruneBackups()` (`lib/backups.ts`): after writing one, the
   migration, `pnpm backup` and an account change or pasted-game removal keep the newest
-  `BLITZR_BACKUPS_KEEP` (default 10, `0` keeps all) of `pre-migration-*`, `blitzr-*` and
-  `pre-account-change-*` respectively (`backupDatabase()`, `lib/db/sqlite/backup.ts`). Only exact
+  `BLITZR_BACKUPS_KEEP` (default 10, `0` keeps all) of `pre-migration-*`, `local-*`
+  (`hosted-*` from libSQL) and `pre-account-change-*` respectively (`backupDatabase()`, `lib/db/sqlite/backup.ts`). Only exact
   `<kind>-<ISO stamp>.db` names are ever deleted, never the one just written; a pruning error only
-  logs, so it can't block a migration.
+  logs, so it can't block a migration. `pnpm backup` once named local and hosted copies alike,
+  `blitzr-<time>.db`: they can't be told apart, so nothing prunes them.
 - **Stored per-game facts (#568):** hosted, reading every `game_analysis.evals` from Turso made
   each list slow, and Vercel restarts servers often, so in-memory memos start empty. So
-  `analysis_summaries` (`lib/analysisSummary.ts`: own accuracy, mistakes, blunders and drill
-  candidate plies per analysis) and `game_material` (`piecesReached()`) are tables, filled lazily
-  on read in `app/actions.ts` (`cachedAnalysisSummaries()`, `withEndgameGamesMemo()`), never by a
+  `analysis_summaries` (`lib/analysisSummary.ts`: own accuracy, mistakes, blunders, drill
+  candidate plies and eval after move 12 per analysis) and `game_material` (`piecesReached()`) are
+  tables, filled lazily on read in `app/actions.ts` (`cachedAnalysisSummaries()`, `withEndgameGamesMemo()`), never by a
   write path, and stored per chunk of 100, so a fill cut short by a timeout keeps its work. A summary is used only while its `analyzedAt`, move count, color and version match;
   a stale one is recomputed from just its analysis. **Bump `ANALYSIS_SUMMARY_VERSION` or
   `PIECES_REACHED_VERSION`** when what they store changes meaning. Lists read summaries; only the

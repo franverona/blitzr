@@ -5,16 +5,11 @@ import path from 'node:path'
 
 export const DEFAULT_BACKUPS_KEEP = 10
 
-/** `pnpm backup` writes `blitzr-<time>.db`, a schema change `pre-migration-<time>.db`, and an
- *  account change or manual-game removal `pre-account-change-<time>.db`. */
-export type BackupKind = 'manual' | 'pre-migration' | 'pre-account-change'
+/** Each is saved as `<kind>-<time>.db`. `pnpm backup` writes `local`, or `hosted` from libSQL. Its
+ *  older `blitzr-<time>.db` copies could be either, so they match no kind and are never pruned. */
+export type BackupKind = 'local' | 'hosted' | 'pre-migration' | 'pre-account-change'
 
 const STAMP = String.raw`\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z`
-const PATTERNS: Record<BackupKind, RegExp> = {
-  manual: new RegExp(`^blitzr-${STAMP}\\.db$`),
-  'pre-migration': new RegExp(`^pre-migration-${STAMP}\\.db$`),
-  'pre-account-change': new RegExp(`^pre-account-change-${STAMP}\\.db$`),
-}
 
 /** The `<time>` part of a backup's file name, sortable as a string. */
 export function backupStamp(date: Date): string {
@@ -39,7 +34,8 @@ export function backupsToPrune(
   justWritten?: string,
 ): string[] {
   if (keep <= 0) return []
-  const matching = files.filter((f) => PATTERNS[kind].test(f)).sort()
+  const pattern = new RegExp(`^${kind}-${STAMP}\\.db$`)
+  const matching = files.filter((f) => pattern.test(f)).sort()
   return matching.slice(0, Math.max(0, matching.length - keep)).filter((f) => f !== justWritten)
 }
 

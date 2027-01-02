@@ -16,8 +16,8 @@ paths:
 Setup (Vercel project, Turso, env vars, domain) is in README "Hosting".
 
 - `proxy.ts`: 403 unless `Host` is loopback or in `BLITZR_ALLOWED_HOSTS`; the login for the
-  latter; per-request CSP nonce; redirects `/` to the first sidebar section shown (`homeHref()`),
-  since a page's `redirect()` under the root `loading.tsx` would only redirect client-side.
+  latter; per-request CSP nonce. `app/route.ts` redirects `/` (`homeHref()`): a page's `redirect()`
+  under `app/(app)/loading.tsx` would only redirect client-side.
 - **Locally** Server Actions have no auth: they rely on both servers binding `127.0.0.1` and on
   `proxy.ts` rejecting any other `Host` (DNS rebinding sends a matching `Origin`, which Next's
   CSRF check accepts).

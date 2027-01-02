@@ -117,6 +117,27 @@ const data = [
       ]),
     ],
   ],
+  // Twelve moves as Black, analyzed, for /openings' "After move 12".
+  [
+    `INSERT INTO games (id, url, pgn, moves_san, initial_fen, time_control, time_class, rules,
+      rated, end_time, white_username, white_result, black_username, black_result, my_color,
+      my_result, archive_ym, created_at, site)
+      VALUES ('smoke-opening', '', '', ?, ?, '180', 'blitz', 'chess', 0, 0, 'smoke-opening',
+      'agreed', 'smoke', 'agreed', 'black', 'draw', 'manual', '', 'lichess')`,
+    [
+      JSON.stringify(
+        'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O Re1 a6 Bb3 Ba7 h3 h6 Nbd2 Re8 Nf1 Be6 Ng3 Qd7'.split(
+          ' ',
+        ),
+      ),
+      START_FEN,
+    ],
+  ],
+  [
+    `INSERT INTO game_analysis (game_id, evals, analyzed_at, movetime_ms)
+      VALUES ('smoke-opening', ?, '1970-01-01T00:00:01.000Z', 150)`,
+    [JSON.stringify(Array.from({ length: 25 }, () => e(-130, null)))],
+  ],
   // The games list's search and "With a note" filter find it by this.
   [`UPDATE games SET note = 'Threw it, smoke-noted' WHERE id = 'smoke-thrown'`],
   // A white repertoire line the smoke game follows, for the quiz and its per-line game counts.

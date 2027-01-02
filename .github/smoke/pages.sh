@@ -62,6 +62,7 @@ check /drill '\"correct\":9,\"total\":12'
 check '/drill?game=smoke' 'Retry your mistakes'
 check '/drill?game=smoke-practice' 'Only your own games can be retried'
 check /today '% accuracy'
+check /openings '+1.3'
 check /learn/sicilian-defense 'Sicilian Defense'
 check /learn/king-and-rook-vs-king 'King and Rook vs. King'
 check /learn/king-and-rook-vs-king smoke-endgame-opponent

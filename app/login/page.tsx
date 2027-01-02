@@ -1,11 +1,14 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import Image from 'next/image'
 import { Card } from '@/components/Card'
 import { ErrorText } from '@/components/ErrorText'
 import { buttonClass, INPUT_CLASS } from '@/components/styles'
 import { getStrings } from '@/lib/i18n/strings'
+import { THEME_BACKGROUND } from '@/lib/theme'
 
 export const metadata: Metadata = { title: `${getStrings().auth.title} · Blitzr` }
+// Outside SettingsProvider, which sets it everywhere else; signed out, the theme is the default.
+export const viewport: Viewport = { themeColor: THEME_BACKGROUND.dark }
 
 // A plain form: proxy.ts handles the POST, as a Server Action can't be let through unauthenticated.
 export default async function LoginPage({

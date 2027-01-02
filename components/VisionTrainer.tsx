@@ -55,7 +55,7 @@ import {
   type WeakSquares,
 } from '@/lib/visionWeak'
 import { BoardCoordinates } from './BoardCoordinates'
-import { DRAG_STYLES } from './boardTouch'
+import { DRAG_STYLES, STATIC_BOARD_STYLE } from './boardTouch'
 import { ViewFrom } from './ViewFrom'
 import { Card } from './Card'
 import { ErrorText } from './ErrorText'
@@ -664,6 +664,7 @@ export function VisionTrainer({
       ? movePromptNow.from
       : null
   const best = bests[visionCategoryKey(mode, answerBy, timeMode, timeLimitMs)]
+  const neverDrags = isSquareMode(mode) || attacksMode || colorMode || typing
   const marksSquares = !gameMode || typing
   const seconds = Math.ceil(remainingMs / 1000)
 
@@ -686,8 +687,7 @@ export function VisionTrainer({
                 id: boardId,
                 position: boardFen,
                 boardOrientation: orientation,
-                allowDragging:
-                  !boardLocked && !isSquareMode(mode) && !attacksMode && !pendingPromotion,
+                allowDragging: !neverDrags && !boardLocked && !pendingPromotion,
                 canDragPiece: ({ square }) =>
                   gameMode
                     ? pieceColorAt(fen, square ?? '') === userColor
@@ -735,7 +735,7 @@ export function VisionTrainer({
                   : { backgroundColor: boardColors.light },
                 pieces: boardColors.pieces,
                 showNotation: false,
-                ...DRAG_STYLES,
+                ...(neverDrags ? { boardStyle: STATIC_BOARD_STYLE } : DRAG_STYLES),
               }}
             />
             {phase === 'countdown' && (

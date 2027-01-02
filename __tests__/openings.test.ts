@@ -111,6 +111,22 @@ describe('buildOpeningFamilies', () => {
     expect(buildOpeningFamilies([unanalyzed])[0].avgAccuracy).toBeNull()
   })
 
+  it('averages the eval after move 12 per family and line, over the games that have one', () => {
+    const bc5 = makeGame({ ecoName: 'Italian Game: 3...Bc5' })
+    const nf6 = makeGame({ ecoName: 'Italian Game: 3...Nf6' })
+    const short = makeGame({ ecoName: 'Italian Game: 3...Nf6' })
+    const other = makeGame({ ecoCode: 'B20', ecoName: 'Sicilian Defense' })
+    const [family, sicilian] = buildOpeningFamilies(
+      [bc5, nf6, short, other],
+      {},
+      { [bc5.id]: -180, [nf6.id]: 0 },
+    )
+    expect(family).toMatchObject({ openingEvalGames: 2, avgOpeningEvalCp: -90 })
+    const line = family.lines.find((l) => l.ecoName === 'Italian Game: 3...Nf6')
+    expect(line).toMatchObject({ games: 2, openingEvalGames: 1, avgOpeningEvalCp: 0 })
+    expect(sicilian).toMatchObject({ openingEvalGames: 0, avgOpeningEvalCp: null })
+  })
+
   it('nests distinct named lines under their shared ECO code', () => {
     const games = [
       makeGame({ ecoCode: 'C50', ecoName: 'Italian Game: 3...Bc5', myResult: 'win' }),

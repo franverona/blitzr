@@ -89,6 +89,9 @@ export interface OpeningStats {
   /** Games with an accuracy (analyzed), and their mean own-side accuracy; null with none. */
   analyzedGames: number
   avgAccuracy: number | null
+  /** Analyzed games with an `openingEvalCp()`, and its mean; null with none. */
+  openingEvalGames: number
+  avgOpeningEvalCp: number | null
 }
 
 export interface OpeningLine extends OpeningStats {
@@ -390,6 +393,8 @@ export interface AccuracyTrendPoint {
   /** Unix seconds. */
   endTime: number
   accuracy: number
+  /** Own side, as the game's move quality counts them. */
+  blunders: number
   gameLabel: string
 }
 
